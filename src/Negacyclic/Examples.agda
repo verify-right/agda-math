@@ -11,3 +11,8 @@ import Negacyclic.Matrix ℤ.+-*-commutativeRing (λ x → x) (λ x → refl) as
 example : M.apply (M.matrix (+ 1 ∷ + 2 ∷ + 0 ∷ + 0 ∷ []))
   (+ 1 ∷ + 0 ∷ + 0 ∷ + 1 ∷ []) zero ≡ -[1+ 0 ]
 example = refl
+
+import Negacyclic.Gram ℤ.+-*-commutativeRing (λ x → x) (λ x → refl) as G
+
+gram-example : G.gram (+ 1 ∷ + 2 ∷ + 0 ∷ + 0 ∷ []) zero zero ≡ + 5
+gram-example = refl

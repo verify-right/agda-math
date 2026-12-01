@@ -22,3 +22,11 @@ Negacyclic multiplication and its evaluation correspondence are relevant to PQC 
 ## Quest 31.2 progress
 
 `Negacyclic.Matrix.correct` proves coefficientwise agreement of matrix-vector application with existing negacyclic multiplication, for arbitrary vector length and commutative ring, modulo the ring equivalence. `Negacyclic.Examples` checks an integer instance by computation. Both type-check with Agda 2.9.0, `--safe --without-K`. The transpose correspondence is stated as a conjectural next result in the README and remains unproved. The construction reuses the existing convolution rather than defining a new polynomial product.
+
+## Quest 31.3 progress
+
+Branch base `86750299359c87e424feba4b004ffa0f925dbcc0`. `Negacyclic.Gram.gram-symmetric` proves symmetry of the column Gram matrix over the existing commutative-ring interface; an integer example computes a diagonal entry. Both modules type-check with Agda 2.9.0 and `--safe --without-K`. This is a specialization of the usual symmetry of a Gram matrix, not a proof of the remaining Gram identities.
+
+Mathlib's `Matrix.transpose_circulant` and `Matrix.Fin.circulant_injective` use cyclic index subtraction. OpenAI/math `OAI.CirculantHadamard.rowCirculant_gram_apply` relates a cyclic Gram entry to autocorrelation using translation on `Fin n`; its proof is a related cyclic result, not a direct proof for the signed negacyclic wrap. Its finite Fourier developments include separate noncomputable constructions with stronger assumptions. Inspected revisions: Mathlib `3f9fb08b1b67ced646dadf7cf202a43ad5d715a8`; OpenAI/math `3344da59991ed94f9ba711217b29c1d760badfa6`.
+
+The transpose correspondence needs a constructive equivalence between the existing bounded-subtraction matrix entries and signed modular reversal, including the zero-length case. Multiplication-matrix homomorphism, injectivity, autocorrelation, trace, duality, spectral decomposition, Gram–Schmidt and Hermite normal form remain unproved. No security conclusion follows.
