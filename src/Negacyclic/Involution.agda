@@ -17,18 +17,25 @@ conjugate : ∀ {n} → Vec Carrier n → Vec Carrier n
 conjugate [] = []
 conjugate (x ∷ xs) = x ∷ tabulate (λ i → - lookup xs (opposite i))
 
+≡⇒≈ : ∀ {x y} → x E.≡ y → x ≈ y
+≡⇒≈ E.refl = refl
+
+conjugate-tail : ∀ {n} (x : Carrier) (xs : Vec Carrier n) (i : Fin n) →
+  lookup (conjugate (x ∷ xs)) (suc i) ≈ - lookup xs (opposite i)
+conjugate-tail x xs i = ≡⇒≈ (lookup∘tabulate _ i)
+
 conjugate-involutive : ∀ {n} (xs : Vec Carrier n) → conjugate (conjugate xs) ≈ᵖ xs
 conjugate-involutive [] ()
 conjugate-involutive (x ∷ xs) zero = refl
 conjugate-involutive (x ∷ xs) (suc i) =
-  trans (E.subst (λ z → z ≈ lookup xs i) (E.sym (lookup∘tabulate _ i))
-    (-‿cong (E.subst (λ z → z ≈ - lookup xs i) (E.sym (lookup∘tabulate _ (opposite i)))
-      (E.subst (λ j → - lookup xs j ≈ - lookup xs i) (E.sym (FP.opposite-involutive i)) refl))))
-    (Group.⁻¹-involutive (lookup xs i))
+  trans (conjugate-tail x (tabulate (λ j → - lookup xs (opposite j))) i)
+    (trans (-‿cong (≡⇒≈ (lookup∘tabulate _ (opposite i))))
+      (trans (-‿cong (-‿cong (≡⇒≈ (E.cong (lookup xs) (FP.opposite-involutive i)))))
+        (Group.⁻¹-involutive (lookup xs i))))
 
 conjugate-cong : ∀ {n} (xs ys : Vec Carrier n) → xs ≈ᵖ ys → conjugate xs ≈ᵖ conjugate ys
 conjugate-cong [] [] h ()
-conjugate-cong (x ∷ xs) (y ∷ ys) h zero = h zero
+conjugate-cong (x ∷ xs) (y ∷ ys) h F.zero = h F.zero
 conjugate-cong (x ∷ xs) (y ∷ ys) h (suc i) =
   E.subst (λ z → z ≈ lookup (tabulate (λ j → - lookup ys (opposite j))) i)
     (E.sym (lookup∘tabulate _ i))
@@ -39,3 +46,4 @@ conjugate-injective : ∀ {n} (xs ys : Vec Carrier n) → conjugate xs ≈ᵖ co
 conjugate-injective xs ys h i =
   trans (sym (conjugate-involutive xs i))
     (trans (conjugate-cong (conjugate xs) (conjugate ys) h i) (conjugate-involutive ys i))
+
