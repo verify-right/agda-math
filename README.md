@@ -1,0 +1,15 @@
+# Negacyclic multiplication matrices
+
+`Negacyclic.Matrix` represents multiplication by a fixed coefficient vector `b` as a matrix. For a commutative ring, vector length `n`, and coefficient normalizer `nf` satisfying `nf x ≈ x`, theorem `correct` states, for every `i : Fin n`,
+
+```
+apply (matrix b) a i ≈ lookup (mul a b) i
+```
+
+The relation is the ring's equivalence, not necessarily propositional equality. The proof uses the existing convolution sum and negacyclic reduction from `Polynomial.Negacyclic`. `Negacyclic.Examples` evaluates one integer matrix-vector entry. The modules use `--safe --without-K`.
+
+For example, modulo `X⁴ + 1`, multiplication of `1 + X³` by `1 + 2X` has constant coefficient `−1`: the `2X⁴` term contributes `−2` to the constant coefficient. The example computes this entry by reduction.
+
+For the transpose, when `n > 0`, the expected correspondence is `matrix b` transposed equals the multiplication matrix of the vector `(b₀, −bₙ₋₁, …, −b₁)`. This is the involution induced by `X ↦ X⁻¹ = −Xⁿ⁻¹`. It remains to construct the finite-index reversal and prove the correspondence; it is not a theorem of this library yet.
+
+The related ring setting is described in Lyubashevsky, Peikert and Regev, [On Ideal Lattices and Learning with Errors over Rings](https://doi.org/10.1145/2535925), Section 2. This implementation is an independent constructive formulation, not a port of a named theorem from that paper. Matrix agreement is an algebraic correctness result; it is not a cryptographic security proof.
