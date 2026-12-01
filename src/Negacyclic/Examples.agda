@@ -24,3 +24,9 @@ first-column-example = refl
 
 first-column-certified : M.matrix (+ 1 ∷ + 2 ∷ + 0 ∷ + 0 ∷ []) (suc zero) zero ≡ + 2
 first-column-certified = F.first-column (+ 1 ∷ + 2 ∷ + 0 ∷ + 0 ∷ []) (suc zero)
+
+import Negacyclic.Involution ℤ.+-*-commutativeRing as I
+
+conjugate-example : I.conjugate (+ 1 ∷ + 2 ∷ + 3 ∷ + 4 ∷ []) ≡
+  (+ 1 ∷ -[1+ 3 ] ∷ -[1+ 2 ] ∷ -[1+ 1 ] ∷ [])
+conjugate-example = refl
