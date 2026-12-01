@@ -25,3 +25,17 @@ conjugate-involutive (x ∷ xs) (suc i) =
     (-‿cong (E.subst (λ z → z ≈ - lookup xs i) (E.sym (lookup∘tabulate _ (opposite i)))
       (E.subst (λ j → - lookup xs j ≈ - lookup xs i) (E.sym (FP.opposite-involutive i)) refl))))
     (Group.⁻¹-involutive (lookup xs i))
+
+conjugate-cong : ∀ {n} (xs ys : Vec Carrier n) → xs ≈ᵖ ys → conjugate xs ≈ᵖ conjugate ys
+conjugate-cong [] [] h ()
+conjugate-cong (x ∷ xs) (y ∷ ys) h zero = h zero
+conjugate-cong (x ∷ xs) (y ∷ ys) h (suc i) =
+  E.subst (λ z → z ≈ lookup (tabulate (λ j → - lookup ys (opposite j))) i)
+    (E.sym (lookup∘tabulate _ i))
+    (E.subst (λ z → - lookup xs (opposite i) ≈ z)
+      (E.sym (lookup∘tabulate _ i)) (-‿cong (h (suc (opposite i)))))
+
+conjugate-injective : ∀ {n} (xs ys : Vec Carrier n) → conjugate xs ≈ᵖ conjugate ys → xs ≈ᵖ ys
+conjugate-injective xs ys h i =
+  trans (sym (conjugate-involutive xs i))
+    (trans (conjugate-cong (conjugate xs) (conjugate ys) h i) (conjugate-involutive ys i))
