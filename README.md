@@ -69,6 +69,8 @@ This is Lean's [`norm_aeval_intertwine`](https://github.com/anthropics/formal-ma
 | `Equivalent A B` | $UAV=B$ with $U,V$ invertible; `eq-row-step`, `eq-col-step`. |
 | `span-to`, `span-from` | Row-equivalent matrices have the same row lattice $\{c^{\mathsf T}A\}$ (`RowSpan`). |
 
+[Matrix/Corner.agda](src/Matrix/Corner.agda) handles the block matrix `corner x A` $=\begin{pmatrix}x&0\\0&A\end{pmatrix}$: `corner-·` multiplies blocks, and `corner-equivalent` lifts $UAV=B$ to $\operatorname{diag}(1,U)\operatorname{diag}(x,A)\operatorname{diag}(1,V)=\operatorname{diag}(x,B)$. The sweeps `sweep-row q` and `sweep-col q` add $q_i$ times row (column) $0$ to row (column) $1+i$; they are `RowOp` and `ColOp` instances with inverse $-q$.
+
 Inverses are never computed by division: each operation carries its inverse block, and the inverse of a product is the product of inverses in reverse order.
 
 # Integer linear algebra
