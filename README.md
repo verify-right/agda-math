@@ -111,6 +111,8 @@ Uniqueness of the Hermite form is not proved. Mathematical source: C. Hermite, *
 
 [Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`, against an independent Python reference, a full-rank $3\times3$ matrix, $\begin{pmatrix}2&3\\4&5\end{pmatrix}\mapsto\begin{pmatrix}2&0\\0&1\end{pmatrix}$, a singular matrix, a rank-one $2\times3$ matrix and a $2\times3$ matrix with a zero first column.
 
+[Integer/Kernel.agda](src/Integer/Kernel.agda) reads integer kernel vectors off the Hermite form of $A^{\mathsf T}$. If $UA^{\mathsf T}=H$ and row $i$ of $H$ is zero, then row $i$ of $U$ satisfies $Au_i=0$ (`in-kernel`). That these vectors span the integer kernel is not proved: it needs linear independence of the nonzero rows of $H$. The examples give $(-3,2)$ for $\begin{pmatrix}4&6\\6&9\end{pmatrix}$, two vectors for the rank-one $2\times3$ matrix, and none for a full-rank matrix.
+
 ## Gram–Schmidt over the rationals
 
 [Lattice/GramSchmidt.agda](src/Lattice/GramSchmidt.agda) orthogonalizes a family $b_0,\dots,b_{k-1}$ without square roots:

@@ -128,3 +128,15 @@ P-hermite = refl
 -- Rank one, 2×3: [[2, 4, 6], [4, 8, 12]] ↦ [[2, 4, 6], [0, 0, 0]].
 K-hermite : (H (hermite K) zero 2′ ,′ H (hermite K) (suc zero) 1′ ,′ H (hermite K) (suc zero) 2′) ≡ (+ 6 ,′ + 0 ,′ + 0)
 K-hermite = refl
+
+open import Data.List.Base using (length; map; _∷_; [])
+open import Integer.Kernel using (kernel; vector)
+
+-- Kernel vectors: none for the full-rank W, one for the singular S,
+-- two for the rank-one 2×3 matrix K.
+kernel-sizes : (length (kernel W) ,′ length (kernel S) ,′ length (kernel K)) ≡ (0 ,′ 1 ,′ 2)
+kernel-sizes = refl
+
+-- (-3, 2) spans the kernel of [[4, 6], [6, 9]].
+S-kernel : map (λ v → vector v zero ,′ vector v (suc zero)) (kernel S) ≡ (-[1+ 2 ] ,′ + 2) ∷ []
+S-kernel = refl
