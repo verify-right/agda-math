@@ -128,3 +128,23 @@ with $\mu_{ij}=0$ when $\langle b^*_j,b^*_j\rangle=0$. The ring needs a decidabl
 The identity $\prod_i\lVert b^*_i\rVert^2=\det(\text{Gram})$ is not proved; the library has no determinant. [Lattice/Examples.agda](src/Lattice/Examples.agda) checks it by `refl` on a $2\times2$ and a $3\times3$ integer basis ($\det^2 = 1$ and $9$), along with a dependent family, where $b^*_1=0$.
 
 Anthropic's `QL.Lattice.Reduce` works with Gram matrices over a field and defines `gsSq` and `gsMu` from them; the Agda module computes the vectors themselves and is a constructive counterpart, not a port.
+
+## LLL reduction
+
+[Lattice/LLL.agda](src/Lattice/LLL.agda) states the Lenstra–Lenstra–Lovász conditions with $\delta=3/4$ for the rows $b_0,\dots,b_{k-1}$ of an integer matrix, computing $\mu_{ij}$ and $\lVert b^*_i\rVert^2$ exactly over $\mathbb Q$.
+
+| Agda | Statement |
+|---|---|
+| `SizeReduced B` | $\lvert\mu_{ij}\rvert\le\tfrac12$ for $j<i$. |
+| `Lovász B` | $\tfrac34\lVert b^*_i\rVert^2\le\lVert b^*_{i+1}\rVert^2+\mu_{i+1,i}^2\lVert b^*_i\rVert^2$. |
+| `is-lll? : Dec (IsLLL B)` | The conditions are decidable. |
+| `size-step`, `swap-step` | $b_i\leftarrow b_i-\operatorname{round}(\mu_{ij})\,b_j$ and $b_i\leftrightarrow b_{i+1}$, as row operations with inverses. |
+| `lll : ℕ → (B : Matrix k n) → Result B` | Repairs at most `fuel` violations. Returns $C$, a certificate $UB=C$ with $U$ invertible over $\mathbb Z$ (so $B$ and $C$ span the same lattice), and either `reduced p` with `p : IsLLL C` or `out-of-fuel`. |
+
+**Guarantees.**
+- Proved: soundness. A `reduced` answer carries a proof that $C$ is LLL-reduced, and every answer carries a unimodular certificate.
+- Not proved: that some amount of fuel suffices. In the textbook algorithm this follows from the potential $\prod_i\prod_{j\le i}\lVert b^*_j\rVert^2$, which a swap multiplies by less than $3/4$ and size reduction leaves unchanged. `lll` is therefore a certified, fuel-bounded procedure, not a verified total LLL algorithm.
+
+Anthropic's `QL.Lattice.Reduce.LLL` proves the potential decrease (`pot_nbSwap_lt`) and the lower bound `one_le_pot` for Gram matrices over ordered fields; porting them would give a fuel bound.
+
+Mathematical source: A. K. Lenstra, H. W. Lenstra Jr., L. Lovász, *Factoring polynomials with rational coefficients*, Math. Ann. 261 (1982), 515–534, [doi:10.1007/BF01457454](https://doi.org/10.1007/BF01457454). [Lattice/LLLExamples.agda](src/Lattice/LLLExamples.agda) reduces $\begin{pmatrix}1&1&1\\-1&0&2\\3&5&6\end{pmatrix}$ to rows $(0,1,0),(1,0,1),(-1,0,2)$ in six steps, and $\begin{pmatrix}201&37\\1648&297\end{pmatrix}$ to rows $(1,32),(40,1)$ in four, by `refl`. With five steps the first example reports `out-of-fuel`.
