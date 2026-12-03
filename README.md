@@ -48,7 +48,7 @@ This is Lean's [`norm_aeval_intertwine`](https://github.com/anthropics/formal-ma
 
 # Matrices and certified equivalence
 
-[Matrix/Base.agda](src/Matrix/Base.agda) represents an $m\times n$ matrix over a semiring as a function `Fin m → Fin n → Carrier`, with entrywise equality `_≋_`, the product `_·_`, the identity `I` (Kronecker delta by recursion on both indices) and the transpose. `·-assoc`, `·-identityˡ` and `·-identityʳ` are the monoid laws of the product; the proofs use the standard library's `∑-comm` and `*-distribˡ-sum`.
+Matrices are `Matrix.Base` from [agda-probability](../agda-probability#matrices).
 
 [Matrix/Block.agda](src/Matrix/Block.agda), over a commutative ring, applies a 2×2 block $G=\begin{pmatrix}a&b\\c&d\end{pmatrix}$ to two rows $p\ne q$ (`rows`) or two columns (`cols`). Swaps, adding a multiple of one row to another, sign changes and Bézout steps are blocks.
 
@@ -153,48 +153,7 @@ Mathematical source: A. K. Lenstra, H. W. Lenstra Jr., L. Lovász, *Factoring po
 
 ## Finite probability
 
-A finite measure on $\{0,\dots,n-1\}$ is a weight vector $w:\mathrm{Fin}\,n\to R$ over a commutative semiring $R$. A Markov kernel is a matrix $K:\mathrm{Fin}\,n\times\mathrm{Fin}\,m\to R$. With nonnegative rational weights of total $1$, $w$ is a probability distribution; with natural-number weights, it counts outcomes.
-
-[Probability/Weights.agda](src/Probability/Weights.agda) defines $E_w[f]=\sum_i w_if(i)$, bind $(w\gg\!= K)_j=\sum_i w_iK_{ij}$, kernel application $(K\triangleright f)_i=E_{K_i}[f]$, point masses `pure`, deterministic kernels, pushforward `map` and events `Pr`. These are products of row vectors, matrices and column vectors in [Matrix/Base.agda](src/Matrix/Base.agda), so the laws are matrix laws:
-
-| Agda | Statement | From |
-|---|---|---|
-| `E-bind` | $E_{w\gg= K}[f]=E_w[K\triangleright f]$ | `·-assoc` |
-| `bind-pure`, `bind-unit`, `bind-assoc` | monad laws, pointwise | `·-identityˡ`, `·-identityʳ`, `·-assoc` |
-| `E-map`, `map-∘`, `Pr-map` | pushforward along functions | `delta-left` |
-| `extensional` | equal expectations imply equal weights | `delta-right` |
-| `E-+`, `E-scale`, `E-weights` | linearity in $f$ and in $w$ | |
-| `E-permute` | invariance under a permutation of outcomes | stdlib `sum-permute` |
-| `E₂-⊗`, `first-⊗` | product weights and marginals | |
-
-[Probability/Order.agda](src/Probability/Order.agda) assumes only an order compatible with $+$ and with multiplication by nonnegative elements (`Ordered`), so its results hold for both counts and probabilities: `E-mono`, `Pr-mono`, `union-bound` ($\Pr[A\lor B]\le\Pr[A]+\Pr[B]$), `union-bound-many` ($\Pr[\exists k.A_k]\le\sum_k\Pr[A_k]$), and Markov's inequality `markov` in the form $a\cdot\Pr[A]\le E[f]$ when $f\ge0$ and $f\ge a$ on $A$. None of them assumes independence.
-
-[Probability/Rational.agda](src/Probability/Rational.agda) instantiates this for $\mathbb Q$:
-- `Distribution`, with point masses and `bind` for stochastic kernels;
-- `pushforward` and `uniform`, with `uniform-Pr`: $\Pr[A]=|A|/n$;
-- `variance` and Chebyshev's inequality `chebyshev`: $a^2\Pr[|f-E f|\ge a]\le\operatorname{Var}f$.
-
-[Probability/Distance.agda](src/Probability/Distance.agda) defines $\operatorname{SD}(w,v)=\tfrac12\sum_i|w_i-v_i|$ and proves:
-- `SD-triangle`;
-- `event-bound`: $|\Pr_w[A]-\Pr_v[A]|\le\operatorname{SD}(w,v)$ for equal totals;
-- `SD-data-processing`: $\operatorname{SD}(wK,vK)\le\operatorname{SD}(w,v)$ for every stochastic $K$, including pushforward;
-- `coupling-bound`: $\operatorname{SD}(w,v)\le\Pr_C[i\ne j]$ for any `Coupling` $C$ of $w$ and $v$.
-
-The corresponding Mathlib-based Lean statements are Anthropic's `QL.Prob.Pmf.Tv` (`tv_triangle`, `abs_pr_sub_le_tv`, `tv_map_le`) and `QL.Prob.Pmf.Inequalities` (`mul_pr_le_ex`) in [formal-math](https://github.com/anthropics/formal-math/tree/6bb031d7ecd6f25331359cd20e5d4333f389da9b/lattices/proof/QL/Prob), stated there for real-valued PMFs. The Agda versions are finite, rational and computable, and are independent proofs rather than ports. [Probability/Examples.agda](src/Probability/Examples.agda) computes a die, a pushforward, an SD value and a two-step expectation by `refl`.
-
-### Fixed-weight vectors and the hypergeometric distribution
-
-[Probability/FixedWeight.agda](src/Probability/FixedWeight.agda) works with binary vectors $v:\mathrm{Fin}\,n\to\mathrm{Bool}$ and their enumeration `vectors n`, a list of all $2^n$ vectors. Let $A$ have $a$ ones and $m$ zeros.
-
-| Agda | Statement |
-|---|---|
-| `hypergeometric` | $\lvert\{v : \lvert v\rvert=j+k,\ \lvert A\wedge v\rvert=j\}\rvert=\binom aj\binom mk$ |
-| `fixed-weight-count` | there are $\binom nb$ vectors of weight $b$ |
-| `by-common` | partition by the overlap: $\lvert\{v:\lvert v\rvert=b,\ f(\lvert A\wedge v\rvert)\}\rvert=\sum_{j\le b}[f(j)]\,\lvert\{v:\lvert v\rvert=b,\ \lvert A\wedge v\rvert=j\}\rvert$ |
-| `odd-overlap` | $\lvert\{v:\lvert v\rvert=b,\ \lvert A\wedge v\rvert\text{ odd}\}\rvert=\sum_{j\le b,\ j\text{ odd}}\binom aj\binom m{b-j}$ |
-| `choose≡C` | the Pascal-recursive `choose` agrees with stdlib's `_C_` |
-
-So for $v$ uniform among vectors of weight $b$, $\Pr[\lvert A\cap v\rvert=j]=\binom aj\binom{n-a}{b-j}/\binom nb$. The proofs split on the first coordinate and use Pascal's rule; they do not enumerate. The right-hand sides are binomial sums that can be evaluated for cryptographic $n$. [Probability/Examples.agda](src/Probability/Examples.agda) checks the counts for $n=6$, $a=b=3$ against the enumeration by `refl`.
+Finite probability (`Probability.*`) is in [agda-probability](../agda-probability), which this library depends on.
 
 ## Key-encapsulation mechanisms
 
