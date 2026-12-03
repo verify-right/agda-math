@@ -195,3 +195,16 @@ The corresponding Mathlib-based Lean statements are Anthropic's `QL.Prob.Pmf.Tv`
 | `choose≡C` | the Pascal-recursive `choose` agrees with stdlib's `_C_` |
 
 So for $v$ uniform among vectors of weight $b$, $\Pr[\lvert A\cap v\rvert=j]=\binom aj\binom{n-a}{b-j}/\binom nb$. The proofs split on the first coordinate and use Pascal's rule; they do not enumerate. The right-hand sides are binomial sums that can be evaluated for cryptographic $n$. [Probability/Examples.agda](src/Probability/Examples.agda) checks the counts for $n=6$, $a=b=3$ against the enumeration by `refl`.
+
+## Key-encapsulation mechanisms
+
+[KEM/Base.agda](src/KEM/Base.agda) defines a KEM as `keygen`, `encaps` and `decaps` with explicit seeds and coins, following the KeyGen/Encaps/Decaps syntax of [FIPS 203](https://doi.org/10.6028/NIST.FIPS.203) and [RFC 9958](https://www.rfc-editor.org/rfc/rfc9958) §9. `Correct s c` says decapsulation returns the encapsulated key. The modules prove correctness and failure bounds only; they model no security property.
+
+| Agda | Statement |
+|---|---|
+| `KEM.Hybrid.hybrid` | parallel hybrid with ss = Combiner(ss₁, ss₂, ct₁, ct₂, pk₁, pk₂), the inputs RFC 9958 §9.1–9.2.2 asks the combiner to bind |
+| `KEM.Hybrid.correct` | the hybrid is correct wherever both components are, for every combiner |
+| `KEM.Failure.Bounds.failure-bound` | if a KEM is correct outside an event, its failure mass is at most that event's mass |
+| `KEM.Failure.Bounds.hybrid-failure` | Pr[hybrid fails] ≤ Pr[first fails] + Pr[second fails], for any dependence between the components |
+
+The combiner is a parameter. RFC 9958 does not fix one; concrete combiners and their security are the subject of [draft-irtf-cfrg-hybrid-kems](https://datatracker.ietf.org/doc/draft-irtf-cfrg-hybrid-kems/). Failure bounds hold for weights in any ordered semiring, so they cover both counts (ℕ) and probabilities (ℚ). [KEM/Examples.agda](src/KEM/Examples.agda) runs a toy hybrid with no security.
