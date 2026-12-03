@@ -300,3 +300,39 @@ odd-overlap {n} A b = trans (by-common A b odd (vectors n)) (upto-cong′ b (λ 
   ... | false = refl
   ... | true = trans (count-cong (λ v → cong (λ c → (weight v ≡ᵇ c) ∧ (common A v ≡ᵇ j)) (sym (NP.m+[n∸m]≡n j≤b))) (vectors n))
                      (hypergeometric A j (b ℕ.∸ j))
+
+------------------------------------------------------------------------
+-- Weights are invariant under permutations of coordinates.
+
+open import Data.Fin.Permutation using (Permutation; _⟨$⟩ʳ_; _⟨$⟩ˡ_; inverseʳ; inverseˡ)
+import Probability.Counting as Count
+
+-- |v| is the counting-measure weight of v.
+weight-Pr : ∀ {n} (v : Vector n) → weight v ≡ Count.Pr (λ _ → 1) v
+weight-Pr {zero} v = refl
+weight-Pr {suc n} v with v zero
+... | true = cong suc (weight-Pr (tail v))
+... | false = weight-Pr (tail v)
+
+weight-cong : ∀ {n} {u v : Vector n} → (∀ i → u i ≡ v i) → weight u ≡ weight v
+weight-cong {zero} e = refl
+weight-cong {suc n} e = cong₂ _+_ (cong (λ b → if b then 1 else 0) (e zero)) (weight-cong (λ i → e (suc i)))
+
+weight-permute : ∀ {n} (π : Permutation n n) (v : Vector n) → weight (λ i → v (π ⟨$⟩ʳ i)) ≡ weight v
+weight-permute {n} π v = trans (weight-Pr {n} (λ i → v (π ⟨$⟩ʳ i))) (trans (sym (Count.E-permute π (λ _ → 1) (λ i → Count.indicator (v i)))) (sym (weight-Pr v)))
+
+-- |A ∧ (v ∘ π)| = |(A ∘ π⁻¹) ∧ v|.
+common-permute : ∀ {n} (π : Permutation n n) (A v : Vector n) →
+  common A (λ i → v (π ⟨$⟩ʳ i)) ≡ common (λ i → A (π ⟨$⟩ˡ i)) v
+common-permute {n} π A v = trans (weight-cong {n} (λ j → cong (λ k → A k ∧ v (π ⟨$⟩ʳ j)) (sym (inverseˡ π))))
+  (weight-permute π (λ k → A (π ⟨$⟩ˡ k) ∧ v k))
+
+zeros-permute : ∀ {n} (π : Permutation n n) (v : Vector n) → zeros (λ i → v (π ⟨$⟩ʳ i)) ≡ zeros v
+zeros-permute {n} π v = trans (zeros-weight {n} (λ i → v (π ⟨$⟩ʳ i))) (trans (weight-permute π (λ i → Data.Bool.Base.not (v i))) (sym (zeros-weight v)))
+  where
+  import Data.Bool.Base
+  zeros-weight : ∀ {n} (v : Vector n) → zeros v ≡ weight (λ i → Data.Bool.Base.not (v i))
+  zeros-weight {zero} v = refl
+  zeros-weight {suc n} v with v zero
+  ... | true = zeros-weight (tail v)
+  ... | false = cong suc (zeros-weight (tail v))
