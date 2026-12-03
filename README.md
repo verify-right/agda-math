@@ -28,6 +28,8 @@ The related ring setting is described in Lyubashevsky, Peikert and Regev, [On Id
 `Negacyclic.Involution.conjugate` fixes the constant coefficient and reverses and negates the remaining coefficients. `conjugate-involutive` proves that applying it twice gives the original vector coefficientwise, for every length, using the standard library's `Data.Fin.Properties.opposite-involutive`. This is the coefficient action of substituting $X^{-1}$ in the negacyclic quotient; `transpose-conjugate` above relates it to the matrix transpose. Compatibility with multiplication, $\overline{ab}=\bar a\,\bar b$, is not proved. The example computes the action on four integer coefficients.
 `conjugate-cong` respects coefficientwise ring equality, and `conjugate-injective` derives injectivity from the involution law.
 
+`Negacyclic.Change` relates two coefficient rings through a ring homomorphism $f$ (the standard library's `IsRingHomomorphism`): `matrix-map` gives $M(f(b))=f(M(b))$ entrywise and `apply-map` gives $M(f(b))\,f(a)=f(M(b)\,a)$. Reduction $\mathbb Z\to\mathbb Z/q$ is the typical instance.
+
 # Intertwining bounds
 
 `Intertwining.Bound.defect-bound` states, for an $(R,S)$-bimodule $M$, contractions $a\in R$, $b\in S$ ($\lVert a\rVert,\lVert b\rVert\le1$), and coefficient vectors with $p_k w=w q_k$,
