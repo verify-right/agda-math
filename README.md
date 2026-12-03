@@ -30,6 +30,10 @@ The related ring setting is described in Lyubashevsky, Peikert and Regev, [On Id
 
 `Negacyclic.Change` relates two coefficient rings through a ring homomorphism $f$ (the standard library's `IsRingHomomorphism`): `matrix-map` gives $M(f(b))=f(M(b))$ entrywise and `apply-map` gives $M(f(b))\,f(a)=f(M(b)\,a)$. Reduction $\mathbb Z\to\mathbb Z/q$ is the typical instance.
 
+`Negacyclic.Spectrum.eval-product` states that evaluation at a root $x$ of $X^n+1$ sends $M(b)\,a$ to $b(x)\,a(x)$. Applied to all roots, as in a number-theoretic transform or the CRT decomposition of agda-polynomial-algebra's `Polynomial.CRT`, the evaluation map sends $M(b)$ to the diagonal matrix of the values $b(x_k)$. The proof composes `correct` with `negacyclic-mul-eval`.
+
+`Negacyclic.Gram.gram-product` rewrites the Gram matrix as $M(b)^{\mathsf T}M(b)=M(\bar b)\,M(b)$ using `transpose-conjugate`. The further identity $M(\bar b)M(b)=M(b\bar b)$, which makes the Gram matrix the multiplication matrix of the autocorrelation $b\bar b$, needs $M$ to be multiplicative; associativity of the negacyclic product is not yet proved, so this remains open.
+
 # Intertwining bounds
 
 `Intertwining.Bound.defect-bound` states, for an $(R,S)$-bimodule $M$, contractions $a\in R$, $b\in S$ ($\lVert a\rVert,\lVert b\rVert\le1$), and coefficient vectors with $p_k w=w q_k$,
