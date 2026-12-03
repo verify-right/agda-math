@@ -110,3 +110,21 @@ The algorithm clears column 0 below row 0 by Bézout row steps (`clear`) and mak
 Uniqueness of the Hermite form is not proved. Mathematical source: C. Hermite, *Sur l'introduction des variables continues dans la théorie des nombres*, J. reine angew. Math. 41 (1851), 191–216; the algorithm follows Cohen, *A Course in Computational Algebraic Number Theory*, §2.4.2. Anthropic's `QL.LinAlg.Hermite` defines the Hermite form noncomputably; the Agda version is a constructive counterpart, not a port.
 
 [Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`, against an independent Python reference, a full-rank $3\times3$ matrix, $\begin{pmatrix}2&3\\4&5\end{pmatrix}\mapsto\begin{pmatrix}2&0\\0&1\end{pmatrix}$, a singular matrix, a rank-one $2\times3$ matrix and a $2\times3$ matrix with a zero first column.
+
+## Gram–Schmidt over the rationals
+
+[Lattice/GramSchmidt.agda](src/Lattice/GramSchmidt.agda) orthogonalizes a family $b_0,\dots,b_{k-1}$ without square roots:
+$$b^*_i=b_i-\sum_{j<i}\mu_{ij}b^*_j,\qquad \mu_{ij}=\frac{\langle b_i,b^*_j\rangle}{\langle b^*_j,b^*_j\rangle},$$
+with $\mu_{ij}=0$ when $\langle b^*_j,b^*_j\rangle=0$. The ring needs a decidable zero test and inverses of nonzero elements (`Division`). The vectors need a symmetric form that is linear in the first argument (`Form`).
+
+| Agda | Statement |
+|---|---|
+| `reduce-orthogonal` | If $c$ is pairwise orthogonal, then $u-\sum_j \mu_j c_j$ is orthogonal to every $c_l$. |
+| `orthogonal : Anisotropic → ∀ b → Orthogonal (gram-schmidt b)` | Gram–Schmidt vectors are pairwise orthogonal when $\langle c,c\rangle=0$ implies $\langle u,c\rangle=0$. |
+| `dot n : Form (Fin n → Carrier)` | The standard dot product over any commutative ring. |
+| `anisotropic` ([Lattice/Rational.agda](src/Lattice/Rational.agda)) | Over $\mathbb Q$, $\sum_i c_i^2=0$ forces $c=0$. |
+| `orthogonal-ℚ`, `gram`, `covolume²` | Orthogonality over $\mathbb Q^n$, the Gram matrix $\langle b_i,b_j\rangle$, and $\prod_i\lVert b^*_i\rVert^2$. |
+
+The identity $\prod_i\lVert b^*_i\rVert^2=\det(\text{Gram})$ is not proved; the library has no determinant. [Lattice/Examples.agda](src/Lattice/Examples.agda) checks it by `refl` on a $2\times2$ and a $3\times3$ integer basis ($\det^2 = 1$ and $9$), along with a dependent family, where $b^*_1=0$.
+
+Anthropic's `QL.Lattice.Reduce` works with Gram matrices over a field and defines `gsSq` and `gsMu` from them; the Agda module computes the vectors themselves and is a constructive counterpart, not a port.

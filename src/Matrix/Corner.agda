@@ -17,6 +17,7 @@ import Algebra.Properties.Ring ring as RP
 import Algebra.Properties.AbelianGroup +-abelianGroup as G
 import Algebra.Properties.Monoid.Sum +-monoid as Sum
 open import Algebra.Properties.Semiring.Sum semiring using (∑-distrib-+)
+open import Matrix.Ring ring using (sum-neg)
 open import Relation.Binary.Reasoning.Setoid setoid
 
 corner : ∀ {m n} → Carrier → Matrix m n → Matrix (suc m) (suc n)
@@ -162,10 +163,6 @@ private
     sum (λ i → sum (λ l → c i * a i l * b l))   ≈⟨ sum-cong-≋ {m} (λ i → sum-cong-≋ {k} (λ l → *-assoc _ _ _)) ⟩
     sum (λ i → sum (λ l → c i * (a i l * b l))) ≈⟨ sum-cong-≋ {m} (λ i → *-distribˡ-sum {k} (c i) _) ⟨
     sum (λ i → c i * sum (λ l → a i l * b l))   ∎
-
-  sum-neg : ∀ {m} (f : Fin m → Carrier) → sum (λ i → - f i) ≈ - sum f
-  sum-neg {m} f = trans (sum-cong-≋ {m} (λ i → sym (RP.-1*x≈-x (f i))))
-    (trans (sym (*-distribˡ-sum {m} (- 1#) f)) (RP.-1*x≈-x (sum f)))
 
 gather-row : ∀ {m} → (Fin m → Carrier) → RowOp (suc m)
 gather-row {m} c = record
