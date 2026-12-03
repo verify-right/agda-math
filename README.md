@@ -45,3 +45,28 @@ Norms take values in any commutative semiring $V$ with a preorder for which $+$ 
 This is Lean's [`norm_aeval_intertwine`](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/isp-hilbert-spaces/Minimal/Blocks.lean#L237) of Anthropic's formalization of [A counterexample to the invariant subspace problem on ℓ²](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/isp-hilbert-spaces/paper.pdf), generalized from continuous linear maps of complex normed spaces and complex coefficients to bimodules and abstract norm values. The Lean theorem takes $q=p$ with complex coefficients, for which $p_kW=Wp_k$ holds because $W$ is linear.
 
 `Intertwining.Examples` instantiates the bound for ℤ as a bimodule over itself with the absolute value into ℕ. For $p=1+2X+5X^3$, $a=-1$, $b=1$ and $w=3$ it computes the weight $17$ and the defects $-42$ and $-6$ by `refl`, and obtains $42\le17\cdot6$ from `defect-bound`.
+
+# Matrices and certified equivalence
+
+[Matrix/Base.agda](src/Matrix/Base.agda) represents an $m\times n$ matrix over a semiring as a function `Fin m → Fin n → Carrier`, with entrywise equality `_≋_`, the product `_·_`, the identity `I` (Kronecker delta by recursion on both indices) and the transpose. `·-assoc`, `·-identityˡ` and `·-identityʳ` are the monoid laws of the product; the proofs use the standard library's `∑-comm` and `*-distribˡ-sum`.
+
+[Matrix/Block.agda](src/Matrix/Block.agda), over a commutative ring, applies a 2×2 block $G=\begin{pmatrix}a&b\\c&d\end{pmatrix}$ to two rows $p\ne q$ (`rows`) or two columns (`cols`). Swaps, adding a multiple of one row to another, sign changes and Bézout steps are blocks.
+
+| Agda | Mathematical content |
+|---|---|
+| `rows-natural : rows G p q (A · B) ≋ rows G p q A · B` | A row operation is left multiplication by `rows G p q I`. |
+| `cols-natural : cols G p q (A · B) ≋ A · cols G p q B` | A column operation is right multiplication by `cols G p q I`. |
+| `rows-compose`, `cols-compose` | For $p\ne q$, applying $G$ then $H$ applies the block product $HG$. |
+| `rows-inverse`, `cols-inverse` | If $HG=1$, then $H$ undoes $G$. |
+
+[Matrix/Equivalence.agda](src/Matrix/Equivalence.agda) packages the certificates.
+
+| Agda | Mathematical content |
+|---|---|
+| `Invertible U` | A matrix with a two-sided inverse; closed under products (`invertible-·`). |
+| `rows-invertible`, `cols-invertible` | The matrix of an operation by mutually inverse blocks (`Pair`) is invertible. |
+| `RowEquivalent A B` | $UA=B$ with $U$ invertible; `row-step` appends a row operation and updates $U$ by the same operation. |
+| `Equivalent A B` | $UAV=B$ with $U,V$ invertible; `eq-row-step`, `eq-col-step`. |
+| `span-to`, `span-from` | Row-equivalent matrices have the same row lattice $\{c^{\mathsf T}A\}$ (`RowSpan`). |
+
+Inverses are never computed by division: each operation carries its inverse block, and the inverse of a product is the product of inverses in reverse order.
