@@ -10,7 +10,14 @@ The relation is the ring's equivalence, not necessarily propositional equality. 
 
 For example, modulo `X⁴ + 1`, multiplication of `1 + X³` by `1 + 2X` has constant coefficient `−1`: the `2X⁴` term contributes `−2` to the constant coefficient. The example computes this entry by reduction.
 
-For the transpose, when `n > 0`, the expected correspondence is `matrix b` transposed equals the multiplication matrix of the vector `(b₀, −bₙ₋₁, …, −b₁)`. This is the involution induced by `X ↦ X⁻¹ = −Xⁿ⁻¹`. It remains to construct the finite-index reversal and prove the correspondence; it is not a theorem of this library yet.
+`Negacyclic.Entry` computes the entries: for $i,j<n$, `lower` gives $M_{ij}=b_{i-j}$ when $j\le i$ and `upper` gives $M_{ij}=-b_{n+i-j}$ when $i<j$. Consequences:
+
+| Agda | Mathematical content |
+|---|---|
+| `transpose-conjugate : ∀ {n} (b : Vec Carrier n) (i j : Fin n) → matrix (conjugate b) i j ≈ matrix b j i` | $M(b)^{\mathsf T}=M(\bar b)$, where $\bar b=(b_0,-b_{n-1},\dots,-b_1)$ is the image of $b$ under $X\mapsto X^{-1}=-X^{n-1}$. |
+| `diagonal`, `trace-matrix : ∀ {n} (b : Vec Carrier n) → trace (matrix b) ≈ n × at b 0` | Every diagonal entry is $b_0$, so $\operatorname{tr}M(b)=n\,b_0$. |
+
+For cyclic matrices the transpose statement is Mathlib's [`Matrix.transpose_circulant`](https://leanprover-community.github.io/mathlib4_docs/Mathlib/LinearAlgebra/Matrix/Circulant.html#Matrix.transpose_circulant); the negacyclic case adds the sign of the wrap. `Negacyclic.Examples` checks row 0 of $M(1+2X+3X^2+4X^3)$, one transposed entry and the trace $4$ by `refl`.
 
 The related ring setting is described in Lyubashevsky, Peikert and Regev, [On Ideal Lattices and Learning with Errors over Rings](https://doi.org/10.1145/2535925), Section 2. This implementation is an independent constructive formulation, not a port of a named theorem from that paper. Matrix agreement is an algebraic correctness result; it is not a cryptographic security proof.
 
@@ -18,7 +25,7 @@ The related ring setting is described in Lyubashevsky, Peikert and Regev, [On Id
 
 `Negacyclic.Faithful.first-column` proves that column zero of the multiplication matrix recovers every coefficient when the length is positive. Consequently, `injective` shows that pointwise equivalent matrices have coefficientwise equivalent vectors, including the empty vector. This is a constructive negacyclic counterpart of Mathlib's [`Matrix.Fin.circulant_injective`](https://leanprover-community.github.io/mathlib4_docs/Mathlib/LinearAlgebra/Matrix/Circulant.html#Matrix.Fin.circulant_injective); it uses the standard library's finite-index bounds and the existing matrix definition. It does not depend on decidable equality of coefficients.
 
-`Negacyclic.Involution.conjugate` fixes the constant coefficient and reverses and negates the remaining coefficients. `conjugate-involutive` proves that applying it twice gives the original vector coefficientwise, for every length, using the standard library's `Data.Fin.Properties.opposite-involutive`. This implements the coefficient action expected from substituting `X⁻¹` in a negacyclic quotient. Compatibility with multiplication and the matrix transpose remains to be proved. The example computes the action on four integer coefficients.
+`Negacyclic.Involution.conjugate` fixes the constant coefficient and reverses and negates the remaining coefficients. `conjugate-involutive` proves that applying it twice gives the original vector coefficientwise, for every length, using the standard library's `Data.Fin.Properties.opposite-involutive`. This is the coefficient action of substituting $X^{-1}$ in the negacyclic quotient; `transpose-conjugate` above relates it to the matrix transpose. Compatibility with multiplication, $\overline{ab}=\bar a\,\bar b$, is not proved. The example computes the action on four integer coefficients.
 `conjugate-cong` respects coefficientwise ring equality, and `conjugate-injective` derives injectivity from the involution law.
 
 # Intertwining bounds
