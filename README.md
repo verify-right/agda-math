@@ -70,3 +70,9 @@ This is Lean's [`norm_aeval_intertwine`](https://github.com/anthropics/formal-ma
 | `span-to`, `span-from` | Row-equivalent matrices have the same row lattice $\{c^{\mathsf T}A\}$ (`RowSpan`). |
 
 Inverses are never computed by division: each operation carries its inverse block, and the inverse of a product is the product of inverses in reverse order.
+
+# Integer linear algebra
+
+[Integer/Bezout.agda](src/Integer/Bezout.agda) implements the extended Euclidean algorithm. `bezout-of a b : Bezout a b` returns $g\ge0$, cofactors $a',b'$ and coefficients $s,t$ with $a=g\,a'$, $b=g\,b'$ and $s\,a'+t\,b'=1$; hence $g=sa+tb$ divides $a$ and $b$ and is divisible by every common divisor. The recursion $(m,n)\mapsto(n,m\bmod n)$ on magnitudes is structural in a bound `fuel` with the invariant $n<\text{fuel}$, so it is total and evaluates by `refl`. The coefficients are those of the classical algorithm, Knuth, *TAOCP* vol. 2, §4.5.2, Algorithm X.
+
+[Integer/Operations.agda](src/Integer/Operations.agda) gives the integer instances of `Matrix.Equivalence.Pair`: the Bézout block $\begin{pmatrix}s&t\\-b'&a'\end{pmatrix}$ with inverse $\begin{pmatrix}a'&-t\\b'&s\end{pmatrix}$, which sends $(a,b)$ to $(g,0)$ (`bezout-top`, `bezout-bottom`); elimination $\begin{pmatrix}1&0\\-q&1\end{pmatrix}$; row addition; the swap; and the unit $-1$. [Integer/Examples.agda](src/Integer/Examples.agda) computes $\gcd(12,-18)=6=(-1)\cdot12+(-1)\cdot(-18)$ by `refl`.
