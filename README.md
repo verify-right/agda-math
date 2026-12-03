@@ -94,3 +94,19 @@ The algorithm moves a nonzero entry to position $(0,0)$ by swaps. While the pivo
 Mathematical source: H. J. S. Smith, *On systems of linear indeterminate equations and congruences*, Phil. Trans. R. Soc. 151 (1861), 293–326; the elimination is the standard one, e.g. H. Cohen, *A Course in Computational Algebraic Number Theory*, §2.4.4, Algorithm 2.4.14. Anthropic's `QL.LinAlg.Smith` (`smith_spec` in [Rectangular.lean](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/lattices/proof/QL/LinAlg/Smith/Rectangular.lean)) proves existence through Hermite normal forms and Mathlib's `finrank`; the Agda algorithm is an independent constructive counterpart, not a port.
 
 [Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`: $\begin{pmatrix}2&4&4\\-6&6&12\\10&-4&-16\end{pmatrix}\sim\operatorname{diag}(2,6,12)$ (the example of the Wikipedia article *Smith normal form*); $\operatorname{diag}(2,3)\sim\operatorname{diag}(1,6)$; the rank-one $2\times3$ matrix $\begin{pmatrix}2&4&6\\4&8&12\end{pmatrix}\sim\begin{pmatrix}2&0&0\\0&0&0\end{pmatrix}$; the singular $\begin{pmatrix}4&6\\6&9\end{pmatrix}\sim\operatorname{diag}(1,0)$; and a zero matrix.
+
+## Hermite normal form
+
+[Integer/Hermite.agda](src/Integer/Hermite.agda) computes the row-style Hermite normal form of an integer matrix of any shape and rank, using row operations only.
+
+| Agda | Mathematical content |
+|---|---|
+| `Hermite H ps` | $H$ is in row echelon form with pivot list `ps`. Each pivot is positive, the entries below it are zero, and the entries above it lie in $[0,\text{pivot})$. |
+| `hermite : ∀ {m n} (A : Matrix m n) → Result A` | Returns $H$, a `RowEquivalent A H` certificate $UA=H$ with $U$ invertible over $\mathbb Z$, and a proof of `Hermite H (pivots …)`. Because $U$ is invertible, $A$ and $H$ have the same row lattice (`span-to`, `span-from`). |
+| `reduce-row` | Given $H$ in Hermite form and a row $r$, finds $c$ such that $r+\sum_i c_i H_i$ is reduced against the pivots of $H$. |
+
+The algorithm clears column 0 below row 0 by Bézout row steps (`clear`) and makes the top entry nonnegative. If the top entry is zero, the whole column is zero, and the algorithm recurses on the remaining columns (`drop-lift`). Otherwise it recurses on the lower block (`lower-lift`) and reduces row 0 against the result in one `gather-row` step. Each step is structural recursion on the matrix size, so `hermite` is total. The certificate and the normal form are proved for every input.
+
+Uniqueness of the Hermite form is not proved. Mathematical source: C. Hermite, *Sur l'introduction des variables continues dans la théorie des nombres*, J. reine angew. Math. 41 (1851), 191–216; the algorithm follows Cohen, *A Course in Computational Algebraic Number Theory*, §2.4.2. Anthropic's `QL.LinAlg.Hermite` defines the Hermite form noncomputably; the Agda version is a constructive counterpart, not a port.
+
+[Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`, against an independent Python reference, a full-rank $3\times3$ matrix, $\begin{pmatrix}2&3\\4&5\end{pmatrix}\mapsto\begin{pmatrix}2&0\\0&1\end{pmatrix}$, a singular matrix, a rank-one $2\times3$ matrix and a $2\times3$ matrix with a zero first column.

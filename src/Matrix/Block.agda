@@ -70,6 +70,12 @@ pick-q p q p≢q with q ≟ p | q ≟ q
 ... | no _ | yes _ = E.refl
 ... | no _ | no q≢q = contradiction E.refl q≢q
 
+pick-other : ∀ {m} {X : Set r} (p q i : Fin m) {xp xq x : X} → i E.≢ p → i E.≢ q → pick p q i xp xq x E.≡ x
+pick-other p q i i≢p i≢q with i ≟ p | i ≟ q
+... | yes i≡p | _ = contradiction i≡p i≢p
+... | no _ | yes i≡q = contradiction i≡q i≢q
+... | no _ | no _ = E.refl
+
 private
   ≡⇒≈ : ∀ {x y} → x E.≡ y → x ≈ y
   ≡⇒≈ E.refl = refl

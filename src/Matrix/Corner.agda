@@ -146,3 +146,90 @@ sweep-col {n} q = record
   redo q A i zero = refl
   redo q A i (suc j) = trans (+-assoc _ _ _) (trans (+-cong refl
     (trans (+-cong (neg-mul _ _) refl) (-‿inverseˡ _))) (+-identityʳ _))
+
+-- row 0 ← row 0 + Σᵢ cᵢ·row (1+i).
+gather-rows : ∀ {m n} → (Fin m → Carrier) → Matrix (suc m) n → Matrix (suc m) n
+gather-rows c A zero j = A zero j + sum (λ i → c i * A (suc i) j)
+gather-rows c A (suc i) j = A (suc i) j
+
+private
+  -- Σ_l (Σ_i cᵢ·aᵢₗ)·bₗ = Σ_i cᵢ·(Σ_l aᵢₗ·bₗ).
+  exchange : ∀ {m k} (c : Fin m → Carrier) (a : Fin m → Fin k → Carrier) (b : Fin k → Carrier) →
+    sum (λ l → sum (λ i → c i * a i l) * b l) ≈ sum (λ i → c i * sum (λ l → a i l * b l))
+  exchange {m} {k} c a b = begin
+    sum (λ l → sum (λ i → c i * a i l) * b l)   ≈⟨ sum-cong-≋ {k} (λ l → *-distribʳ-sum {m} (b l) _) ⟩
+    sum (λ l → sum (λ i → c i * a i l * b l))   ≈⟨ ∑-comm {k} {m} _ ⟩
+    sum (λ i → sum (λ l → c i * a i l * b l))   ≈⟨ sum-cong-≋ {m} (λ i → sum-cong-≋ {k} (λ l → *-assoc _ _ _)) ⟩
+    sum (λ i → sum (λ l → c i * (a i l * b l))) ≈⟨ sum-cong-≋ {m} (λ i → *-distribˡ-sum {k} (c i) _) ⟨
+    sum (λ i → c i * sum (λ l → a i l * b l))   ∎
+
+  sum-neg : ∀ {m} (f : Fin m → Carrier) → sum (λ i → - f i) ≈ - sum f
+  sum-neg {m} f = trans (sum-cong-≋ {m} (λ i → sym (RP.-1*x≈-x (f i))))
+    (trans (sym (*-distribˡ-sum {m} (- 1#) f)) (RP.-1*x≈-x (sum f)))
+
+gather-row : ∀ {m} → (Fin m → Carrier) → RowOp (suc m)
+gather-row {m} c = record
+  { act = gather-rows c ; act⁻¹ = gather-rows (λ i → - c i)
+  ; act-cong = cong c ; act⁻¹-cong = cong (λ i → - c i)
+  ; natural = natural c ; natural⁻¹ = natural (λ i → - c i)
+  ; undo = λ A → undo c A ; redo = λ A → redo c A
+  }
+  where
+  cong : ∀ c {n} {A B : Matrix (suc m) n} → A ≋ B → gather-rows c A ≋ gather-rows c B
+  cong c e zero j = +-cong (e zero j) (sum-cong-≋ {m} (λ i → *-cong refl (e (suc i) j)))
+  cong c e (suc i) j = e (suc i) j
+  natural : ∀ c {k n} (A : Matrix (suc m) k) (B : Matrix k n) → gather-rows c (A · B) ≋ gather-rows c A · B
+  natural c {k} A B zero j = sym (begin
+    sum (λ l → (A zero l + sum (λ i → c i * A (suc i) l)) * B l j)
+      ≈⟨ sum-cong-≋ {k} (λ l → distribʳ (B l j) _ _) ⟩
+    sum (λ l → A zero l * B l j + sum (λ i → c i * A (suc i) l) * B l j)
+      ≈⟨ ∑-distrib-+ {k} _ _ ⟩
+    sum (λ l → A zero l * B l j) + sum (λ l → sum (λ i → c i * A (suc i) l) * B l j)
+      ≈⟨ +-cong refl (exchange c (λ i → A (suc i)) (λ l → B l j)) ⟩
+    sum (λ l → A zero l * B l j) + sum (λ i → c i * sum (λ l → A (suc i) l * B l j)) ∎)
+  natural c A B (suc i) j = refl
+  undo : ∀ c {n} (A : Matrix (suc m) n) → gather-rows (λ i → - c i) (gather-rows c A) ≋ A
+  undo c A zero j = trans (+-cong refl (trans (sum-cong-≋ {m} (λ i → neg-mul (c i) _)) (sum-neg {m} _)))
+    (cancel _ _)
+  undo c A (suc i) j = refl
+  redo : ∀ c {n} (A : Matrix (suc m) n) → gather-rows c (gather-rows (λ i → - c i) A) ≋ A
+  redo c A zero j = trans (+-assoc _ _ _) (trans (+-cong refl
+    (trans (+-cong (trans (sum-cong-≋ {m} (λ i → neg-mul (c i) _)) (sum-neg {m} _)) refl) (-‿inverseˡ _))) (+-identityʳ _))
+  redo c A (suc i) j = refl
+
+-- Removing a zero first column, and the block below row 0 and right of column 0.
+drop-col : ∀ {m n} → Matrix m (suc n) → Matrix m n
+drop-col A i j = A i (suc j)
+
+zero-col : ∀ {m n} → Matrix m n → Matrix m (suc n)
+zero-col A i zero = 0#
+zero-col A i (suc j) = A i j
+
+lower : ∀ {m n} → Matrix (suc m) (suc n) → Matrix m n
+lower A i j = A (suc i) (suc j)
+
+-- Row 0 is r; below it a zero column and the block A.
+on-top : ∀ {m n} → (Fin (suc n) → Carrier) → Matrix m n → Matrix (suc m) (suc n)
+on-top r A zero j = r j
+on-top r A (suc i) zero = 0#
+on-top r A (suc i) (suc j) = A i j
+
+-- A row equivalence of the matrix without its zero first column.
+drop-lift : ∀ {m n} {A : Matrix m (suc n)} {H : Matrix m n} → (∀ i → A i zero ≈ 0#) →
+  RowEquivalent (drop-col A) H → RowEquivalent A (zero-col H)
+drop-lift {m} {A = A} z e = record
+  { U = U e ; U-invertible = U-invertible e
+  ; row-certificate = λ { i zero → zeros {m} _ (λ l → trans (*-cong refl (z l)) (zeroʳ _))
+                        ; i (suc j) → row-certificate e i j } }
+
+-- A row equivalence of the lower block, when column 0 is zero below row 0.
+lower-lift : ∀ {m n} {A : Matrix (suc m) (suc n)} {H : Matrix m n} → (∀ i → A (suc i) zero ≈ 0#) →
+  RowEquivalent (lower A) H → RowEquivalent A (on-top (A zero) H)
+lower-lift {m} {A = A} z e = record
+  { U = corner 1# (U e) ; U-invertible = corner-invertible (U-invertible e)
+  ; row-certificate = cert }
+  where
+  cert : corner 1# (U e) · A ≋ on-top (A zero) _
+  cert zero j = trans (+-cong (*-identityˡ _) (zeros {m} _ (λ l → zeroˡ _))) (+-identityʳ _)
+  cert (suc i) zero = trans (+-cong (zeroˡ _) (zeros {m} _ (λ l → trans (*-cong refl (z l)) (zeroʳ _)))) (+-identityˡ _)
+  cert (suc i) (suc j) = trans (+-cong (zeroˡ _) refl) (trans (+-identityˡ _) (row-certificate e i j))
