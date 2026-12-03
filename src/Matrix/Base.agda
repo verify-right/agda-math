@@ -48,9 +48,8 @@ _ᵀ : ∀ {m n} → Matrix m n → Matrix n m
 ·-cong : ∀ {m k n} {A A′ : Matrix m k} {B B′ : Matrix k n} → A ≋ A′ → B ≋ B′ → A · B ≋ A′ · B′
 ·-cong {k = k} e f i j = sum-cong-≋ {k} (λ l → *-cong (e i l) (f l j))
 
-private
-  sum-zero : ∀ n → sum {n} (λ _ → 0#) ≈ 0#
-  sum-zero = Sum.sum-replicate-zero
+sum-zero : ∀ n → sum {n} (λ _ → 0#) ≈ 0#
+sum-zero = Sum.sum-replicate-zero
 
 -- Σ_l δ_il f_l = f_i and Σ_l f_l δ_lj = f_j.
 delta-left : ∀ {n} (i : Fin n) (f : Fin n → Carrier) → sum (λ l → I i l * f l) ≈ f i

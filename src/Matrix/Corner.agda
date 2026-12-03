@@ -39,9 +39,6 @@ corner-I (suc i) zero = refl
 corner-I (suc i) (suc j) = refl
 
 private
-  sum-zero : ∀ n → sum {n} (λ _ → 0#) ≈ 0#
-  sum-zero = Sum.sum-replicate-zero
-
   zeros : ∀ {n} (f : Fin n → Carrier) → (∀ l → f l ≈ 0#) → sum f ≈ 0#
   zeros {n} f e = trans (sum-cong-≋ {n} e) (sum-zero n)
 
