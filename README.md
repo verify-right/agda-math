@@ -58,14 +58,14 @@ This is Lean's [`norm_aeval_intertwine`](https://github.com/anthropics/formal-ma
 | `cols-natural : cols G p q (A · B) ≋ A · cols G p q B` | A column operation is right multiplication by `cols G p q I`. |
 | `rows-compose`, `cols-compose` | For $p\ne q$, applying $G$ then $H$ applies the block product $HG$. |
 | `rows-inverse`, `cols-inverse` | If $HG=1$, then $H$ undoes $G$. |
+| `scale-rows`, `scale-cols` | Multiplication of one row or column by $u$; `scale-rows-inverse` undoes it when $vu=1$. |
 
-[Matrix/Equivalence.agda](src/Matrix/Equivalence.agda) packages the certificates.
+[Matrix/Equivalence.agda](src/Matrix/Equivalence.agda) packages the certificates. A `RowOp m` is an operation on matrices with $m$ rows, together with its inverse, that commutes with right multiplication; `as-product` shows it is left multiplication by `act I`, and `row-invertible` that this matrix is invertible. `ColOp` is the column version. Block operations (`block-row`, `block-col`, from a `Pair` of mutually inverse blocks) and scalings by a unit (`scale-row`, `scale-col`) are instances.
 
 | Agda | Mathematical content |
 |---|---|
 | `Invertible U` | A matrix with a two-sided inverse; closed under products (`invertible-·`). |
-| `rows-invertible`, `cols-invertible` | The matrix of an operation by mutually inverse blocks (`Pair`) is invertible. |
-| `RowEquivalent A B` | $UA=B$ with $U$ invertible; `row-step` appends a row operation and updates $U$ by the same operation. |
+| `RowEquivalent A B` | $UA=B$ with $U$ invertible; `row-step` applies a `RowOp` to $B$ and the same operation to $U$. |
 | `Equivalent A B` | $UAV=B$ with $U,V$ invertible; `eq-row-step`, `eq-col-step`. |
 | `span-to`, `span-from` | Row-equivalent matrices have the same row lattice $\{c^{\mathsf T}A\}$ (`RowSpan`). |
 

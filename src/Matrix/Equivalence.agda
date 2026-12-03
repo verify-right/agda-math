@@ -44,39 +44,55 @@ invertible-cong e u = record
   ; right = ≋-trans (·-cong (≋-sym e) ≋-refl) (right u)
   }
 
--- G and H are mutually inverse 2×2 blocks.
-record Pair : Set (r ⊔ ℓ) where
+-- An invertible operation on the rows of m-row matrices that commutes
+-- with right multiplication; it is left multiplication by act I.
+record RowOp (m : ℕ) : Set (r ⊔ ℓ) where
   field
-    forward backward : Block
-    back-forth : backward ∘ forward ≈ᴮ one
-    forth-back : forward ∘ backward ≈ᴮ one
-open Pair public
+    act act⁻¹ : ∀ {n} → Matrix m n → Matrix m n
+    act-cong : ∀ {n} {A B : Matrix m n} → A ≋ B → act A ≋ act B
+    act⁻¹-cong : ∀ {n} {A B : Matrix m n} → A ≋ B → act⁻¹ A ≋ act⁻¹ B
+    natural : ∀ {k n} (A : Matrix m k) (B : Matrix k n) → act (A · B) ≋ act A · B
+    natural⁻¹ : ∀ {k n} (A : Matrix m k) (B : Matrix k n) → act⁻¹ (A · B) ≋ act⁻¹ A · B
+    undo : ∀ {n} (A : Matrix m n) → act⁻¹ (act A) ≋ A
+    redo : ∀ {n} (A : Matrix m n) → act (act⁻¹ A) ≋ A
 
-flip : Pair → Pair
-flip P = record { forward = backward P ; backward = forward P ; back-forth = forth-back P ; forth-back = back-forth P }
+-- The same for columns: right multiplication by act I.
+record ColOp (n : ℕ) : Set (r ⊔ ℓ) where
+  field
+    act act⁻¹ : ∀ {m} → Matrix m n → Matrix m n
+    act-cong : ∀ {m} {A B : Matrix m n} → A ≋ B → act A ≋ act B
+    act⁻¹-cong : ∀ {m} {A B : Matrix m n} → A ≋ B → act⁻¹ A ≋ act⁻¹ B
+    natural : ∀ {m k} (A : Matrix m k) (B : Matrix k n) → act (A · B) ≋ A · act B
+    natural⁻¹ : ∀ {m k} (A : Matrix m k) (B : Matrix k n) → act⁻¹ (A · B) ≋ A · act⁻¹ B
+    undo : ∀ {m} (A : Matrix m n) → act⁻¹ (act A) ≋ A
+    redo : ∀ {m} (A : Matrix m n) → act (act⁻¹ A) ≋ A
 
--- The matrix of a row operation, as an invertible matrix.
-rows-invertible : ∀ {n} (P : Pair) {p q : Fin n} → p E.≢ q → Invertible (rows (forward P) p q I)
-rows-invertible P {p} {q} p≢q = record
-  { inverse = rows (backward P) p q I
-  ; left = undo (backward P) (forward P) (back-forth P)
-  ; right = undo (forward P) (backward P) (forth-back P)
-  }
-  where
-  undo : ∀ H G → H ∘ G ≈ᴮ one → rows H p q I · rows G p q I ≋ I
-  undo H G e = ≋-trans (≋-sym (rows-natural H p q I (rows G p q I)))
-    (≋-trans (rows-cong H p q (·-identityˡ _)) (rows-inverse H G p≢q e I))
+module _ {m} (O : RowOp m) where
+  open RowOp O
 
-cols-invertible : ∀ {n} (P : Pair) {p q : Fin n} → p E.≢ q → Invertible (cols (forward P) p q I)
-cols-invertible P {p} {q} p≢q = record
-  { inverse = cols (backward P) p q I
-  ; left = undo (forward P) (backward P) (forth-back P)
-  ; right = undo (backward P) (forward P) (back-forth P)
-  }
-  where
-  undo : ∀ H G → H ∘ G ≈ᴮ one → cols G p q I · cols H p q I ≋ I
-  undo H G e = ≋-trans (≋-sym (cols-natural H p q (cols G p q I) I))
-    (≋-trans (cols-cong H p q (·-identityʳ _)) (cols-inverse H G p≢q e I))
+  -- act A = act I · A.
+  as-product : ∀ {n} (A : Matrix m n) → act A ≋ act I · A
+  as-product A = ≋-trans (act-cong (≋-sym (·-identityˡ A))) (natural I A)
+
+  row-invertible : Invertible (act I)
+  row-invertible = record
+    { inverse = act⁻¹ I
+    ; left = ≋-trans (≋-sym (natural⁻¹ I (act I))) (≋-trans (act⁻¹-cong (·-identityˡ _)) (undo I))
+    ; right = ≋-trans (≋-sym (natural I (act⁻¹ I))) (≋-trans (act-cong (·-identityˡ _)) (redo I))
+    }
+
+module _ {n} (O : ColOp n) where
+  open ColOp O
+
+  col-as-product : ∀ {m} (A : Matrix m n) → act A ≋ A · act I
+  col-as-product A = ≋-trans (act-cong (≋-sym (·-identityʳ A))) (natural A I)
+
+  col-invertible : Invertible (act I)
+  col-invertible = record
+    { inverse = act⁻¹ I
+    ; left = ≋-trans (≋-sym (natural (act⁻¹ I) I)) (≋-trans (act-cong (·-identityʳ _)) (redo I))
+    ; right = ≋-trans (≋-sym (natural⁻¹ (act I) I)) (≋-trans (act⁻¹-cong (·-identityʳ _)) (undo I))
+    }
 
 -- U·A = B with U invertible.
 record RowEquivalent {m n} (A B : Matrix m n) : Set (r ⊔ ℓ) where
@@ -102,25 +118,21 @@ row-refl = record { U = I ; U-invertible = invertible-I ; row-certificate = ·-i
 row-≋ : ∀ {m n} {A B C : Matrix m n} → RowEquivalent A B → B ≋ C → RowEquivalent A C
 row-≋ e f = record { U = U e ; U-invertible = U-invertible e ; row-certificate = ≋-trans (row-certificate e) f }
 
--- Apply a row operation to B; U is updated by the same operation.
-row-step : ∀ {m n} {A B : Matrix m n} (P : Pair) {p q : Fin m} → p E.≢ q →
-  RowEquivalent A B → RowEquivalent A (rows (forward P) p q B)
-row-step P {p} {q} p≢q e = record
-  { U = rows (forward P) p q (U e)
-  ; U-invertible = invertible-cong same (invertible-· (rows-invertible P p≢q) (U-invertible e))
-  ; row-certificate = ≋-trans (≋-sym (rows-natural (forward P) p q (U e) _))
-      (rows-cong (forward P) p q (row-certificate e))
-  }
-  where
-  same : rows (forward P) p q I · U e ≋ rows (forward P) p q (U e)
-  same = ≋-trans (≋-sym (rows-natural (forward P) p q I (U e))) (rows-cong (forward P) p q (·-identityˡ _))
-
 row-trans : ∀ {m n} {A B C : Matrix m n} → RowEquivalent A B → RowEquivalent B C → RowEquivalent A C
 row-trans {A = A} e f = record
   { U = U f · U e
   ; U-invertible = invertible-· (U-invertible f) (U-invertible e)
   ; row-certificate = ≋-trans (·-assoc (U f) (U e) A) (≋-trans (·-cong ≋-refl (row-certificate e)) (row-certificate f))
   }
+
+-- Apply a row operation to B; U is updated by the same operation.
+row-step : ∀ {m n} {A B : Matrix m n} (O : RowOp m) → RowEquivalent A B → RowEquivalent A (RowOp.act O B)
+row-step O e = record
+  { U = act (U e)
+  ; U-invertible = invertible-cong (≋-sym (as-product O (U e))) (invertible-· (row-invertible O) (U-invertible e))
+  ; row-certificate = ≋-trans (≋-sym (natural (U e) _)) (act-cong (row-certificate e))
+  }
+  where open RowOp O
 
 refl-equivalent : ∀ {m n} {A : Matrix m n} → Equivalent A A
 refl-equivalent = record
@@ -139,33 +151,75 @@ from-rows e = record
   { left-factor = U e ; right-factor = I ; left-invertible = U-invertible e ; right-invertible = invertible-I
   ; certificate = ≋-trans (·-identityʳ _) (row-certificate e) }
 
--- Apply a row or a column operation to B.
-eq-row-step : ∀ {m n} {A B : Matrix m n} (P : Pair) {p q : Fin m} → p E.≢ q →
-  Equivalent A B → Equivalent A (rows (forward P) p q B)
-eq-row-step {A = A} P {p} {q} p≢q e = record
-  { left-factor = rows (forward P) p q (left-factor e) ; right-factor = right-factor e
-  ; left-invertible = invertible-cong same (invertible-· (rows-invertible P p≢q) (left-invertible e))
+eq-row-step : ∀ {m n} {A B : Matrix m n} (O : RowOp m) → Equivalent A B → Equivalent A (RowOp.act O B)
+eq-row-step {A = A} O e = record
+  { left-factor = act (left-factor e) ; right-factor = right-factor e
+  ; left-invertible = invertible-cong (≋-sym (as-product O (left-factor e))) (invertible-· (row-invertible O) (left-invertible e))
   ; right-invertible = right-invertible e
-  ; certificate = ≋-trans (·-cong (≋-sym (rows-natural (forward P) p q (left-factor e) A)) ≋-refl)
-      (≋-trans (≋-sym (rows-natural (forward P) p q (left-factor e · A) (right-factor e)))
-        (rows-cong (forward P) p q (certificate e)))
+  ; certificate = ≋-trans (·-cong (≋-sym (natural (left-factor e) A)) ≋-refl)
+      (≋-trans (≋-sym (natural (left-factor e · A) (right-factor e))) (act-cong (certificate e)))
   }
-  where
-  same : rows (forward P) p q I · left-factor e ≋ rows (forward P) p q (left-factor e)
-  same = ≋-trans (≋-sym (rows-natural (forward P) p q I (left-factor e))) (rows-cong (forward P) p q (·-identityˡ _))
+  where open RowOp O
 
-eq-col-step : ∀ {m n} {A B : Matrix m n} (P : Pair) {p q : Fin n} → p E.≢ q →
-  Equivalent A B → Equivalent A (cols (forward P) p q B)
-eq-col-step {A = A} P {p} {q} p≢q e = record
-  { left-factor = left-factor e ; right-factor = cols (forward P) p q (right-factor e)
+eq-col-step : ∀ {m n} {A B : Matrix m n} (O : ColOp n) → Equivalent A B → Equivalent A (ColOp.act O B)
+eq-col-step {A = A} O e = record
+  { left-factor = left-factor e ; right-factor = act (right-factor e)
   ; left-invertible = left-invertible e
-  ; right-invertible = invertible-cong same (invertible-· (right-invertible e) (cols-invertible P p≢q))
-  ; certificate = ≋-trans (≋-sym (cols-natural (forward P) p q (left-factor e · A) (right-factor e)))
-      (cols-cong (forward P) p q (certificate e))
+  ; right-invertible = invertible-cong (≋-sym (col-as-product O (right-factor e))) (invertible-· (right-invertible e) (col-invertible O))
+  ; certificate = ≋-trans (≋-sym (natural (left-factor e · A) (right-factor e))) (act-cong (certificate e))
   }
-  where
-  same : right-factor e · cols (forward P) p q I ≋ cols (forward P) p q (right-factor e)
-  same = ≋-trans (≋-sym (cols-natural (forward P) p q (right-factor e) I)) (cols-cong (forward P) p q (·-identityʳ _))
+  where open ColOp O
+
+-- Instances: block operations on two rows or columns, and scalings.
+record Pair : Set (r ⊔ ℓ) where
+  field
+    forward backward : Block
+    back-forth : backward ∘ forward ≈ᴮ one
+    forth-back : forward ∘ backward ≈ᴮ one
+open Pair public
+
+block-row : ∀ {m} (P : Pair) {p q : Fin m} → p E.≢ q → RowOp m
+block-row P {p} {q} p≢q = record
+  { act = rows (forward P) p q ; act⁻¹ = rows (backward P) p q
+  ; act-cong = rows-cong (forward P) p q ; act⁻¹-cong = rows-cong (backward P) p q
+  ; natural = rows-natural (forward P) p q ; natural⁻¹ = rows-natural (backward P) p q
+  ; undo = rows-inverse (backward P) (forward P) p≢q (back-forth P)
+  ; redo = rows-inverse (forward P) (backward P) p≢q (forth-back P)
+  }
+
+block-col : ∀ {n} (P : Pair) {p q : Fin n} → p E.≢ q → ColOp n
+block-col P {p} {q} p≢q = record
+  { act = cols (forward P) p q ; act⁻¹ = cols (backward P) p q
+  ; act-cong = cols-cong (forward P) p q ; act⁻¹-cong = cols-cong (backward P) p q
+  ; natural = cols-natural (forward P) p q ; natural⁻¹ = cols-natural (backward P) p q
+  ; undo = cols-inverse (backward P) (forward P) p≢q (back-forth P)
+  ; redo = cols-inverse (forward P) (backward P) p≢q (forth-back P)
+  }
+
+record Unit : Set (r ⊔ ℓ) where
+  field
+    unit unit⁻¹ : Carrier
+    unit-left : unit⁻¹ * unit ≈ 1#
+    unit-right : unit * unit⁻¹ ≈ 1#
+open Unit public
+
+scale-row : ∀ {m} (u : Unit) (p : Fin m) → RowOp m
+scale-row u p = record
+  { act = scale-rows (unit u) p ; act⁻¹ = scale-rows (unit⁻¹ u) p
+  ; act-cong = scale-rows-cong (unit u) p ; act⁻¹-cong = scale-rows-cong (unit⁻¹ u) p
+  ; natural = scale-rows-natural (unit u) p ; natural⁻¹ = scale-rows-natural (unit⁻¹ u) p
+  ; undo = scale-rows-inverse (unit u) (unit⁻¹ u) p (unit-left u)
+  ; redo = scale-rows-inverse (unit⁻¹ u) (unit u) p (unit-right u)
+  }
+
+scale-col : ∀ {n} (u : Unit) (p : Fin n) → ColOp n
+scale-col u p = record
+  { act = scale-cols (unit u) p ; act⁻¹ = scale-cols (unit⁻¹ u) p
+  ; act-cong = scale-cols-cong (unit u) p ; act⁻¹-cong = scale-cols-cong (unit⁻¹ u) p
+  ; natural = scale-cols-natural (unit u) p ; natural⁻¹ = scale-cols-natural (unit⁻¹ u) p
+  ; undo = scale-cols-inverse (unit u) (unit⁻¹ u) p (unit-left u)
+  ; redo = scale-cols-inverse (unit⁻¹ u) (unit u) p (unit-right u)
+  }
 
 -- The row lattice: x is an integral combination cᵀA of the rows of A.
 RowSpan : ∀ {m n} → Matrix m n → (Fin n → Carrier) → Set (r ⊔ ℓ)

@@ -185,3 +185,42 @@ rows-inverse H G p≢q e A = ≋-trans (rows-compose H G p≢q A) (≋-trans (bl
 cols-inverse : ∀ {m n} H G {p q : Fin n} → p E.≢ q → H ∘ G ≈ᴮ one → (A : Matrix m n) →
   cols H p q (cols G p q A) ≋ A
 cols-inverse H G p≢q e A = ≋-trans (cols-compose H G p≢q A) (≋-trans (cblocks-cong _ _ A e) (cols-one p≢q A))
+
+-- Scaling one row or column by u.
+scale-rows : ∀ {m n} → Carrier → Fin m → Matrix m n → Matrix m n
+scale-rows u p A i j = pick p p i (u * A p j) (u * A p j) (A i j)
+
+scale-cols : ∀ {m n} → Carrier → Fin n → Matrix m n → Matrix m n
+scale-cols u p A i j = pick p p j (u * A i p) (u * A i p) (A i j)
+
+scale-rows-cong : ∀ {m n} u (p : Fin m) {A B : Matrix m n} → A ≋ B → scale-rows u p A ≋ scale-rows u p B
+scale-rows-cong u p e i j = pick-cong p p i (*-cong refl (e p j)) (*-cong refl (e p j)) (e i j)
+
+scale-cols-cong : ∀ {m n} u (p : Fin n) {A B : Matrix m n} → A ≋ B → scale-cols u p A ≋ scale-cols u p B
+scale-cols-cong u p e i j = pick-cong p p j (*-cong refl (e i p)) (*-cong refl (e i p)) (e i j)
+
+scale-rows-natural : ∀ {m k n} u (p : Fin m) (A : Matrix m k) (B : Matrix k n) →
+  scale-rows u p (A · B) ≋ scale-rows u p A · B
+scale-rows-natural {k = k} u p A B i j with i ≟ p
+... | yes _ = trans (*-distribˡ-sum {k} u _) (sum-cong-≋ {k} (λ l → sym (*-assoc _ _ _)))
+... | no _ = refl
+
+scale-cols-natural : ∀ {m k n} u (p : Fin n) (A : Matrix m k) (B : Matrix k n) →
+  scale-cols u p (A · B) ≋ A · scale-cols u p B
+scale-cols-natural {k = k} u p A B i j with j ≟ p
+... | yes _ = trans (*-distribˡ-sum {k} u _) (sum-cong-≋ {k} (λ l →
+    trans (sym (*-assoc _ _ _)) (trans (*-cong (*-comm u _) refl) (*-assoc _ _ _))))
+... | no _ = refl
+
+-- If v·u = 1, scaling by v undoes scaling by u.
+scale-rows-inverse : ∀ {m n} u v (p : Fin m) → v * u ≈ 1# → (A : Matrix m n) →
+  scale-rows v p (scale-rows u p A) ≋ A
+scale-rows-inverse u v p e A i j with i ≟ p
+... | yes E.refl = trans (*-cong refl (≡⇒≈ (pick-p p p))) (trans (sym (*-assoc v u _)) (trans (*-cong e refl) (*-identityˡ _)))
+... | no _ = refl
+
+scale-cols-inverse : ∀ {m n} u v (p : Fin n) → v * u ≈ 1# → (A : Matrix m n) →
+  scale-cols v p (scale-cols u p A) ≋ A
+scale-cols-inverse u v p e A i j with j ≟ p
+... | yes E.refl = trans (*-cong refl (≡⇒≈ (pick-p p p))) (trans (sym (*-assoc v u _)) (trans (*-cong e refl) (*-identityˡ _)))
+... | no _ = refl
