@@ -2,7 +2,9 @@
 -- Executable checks of the integer algorithms, by refl.
 module Integer.Examples where
 
-open import Data.Integer.Base using (ℤ; +_; -[1+_])
+open import Data.Integer.Base as ℤ using (ℤ; +_; -[1+_])
+open import Data.Product.Base using (_,′_)
+import Data.Fin.Base
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Integer.Bezout
 
@@ -24,3 +26,64 @@ coefficients = refl
 
 coefficients′ : Bezout.t b ≡ -[1+ 0 ]
 coefficients′ = refl
+
+open import Data.Fin.Base using (Fin; zero; suc)
+open import Integer.Smith
+
+-- Matrices are listed by rows.
+private
+  1′ 2′ : Fin 3
+  1′ = suc zero
+  2′ = suc (suc zero)
+
+-- The 3×3 example of the Wikipedia article "Smith normal form":
+-- [[2, 4, 4], [-6, 6, 12], [10, -4, -16]] has invariant factors 2, 6, 12.
+W : Fin 3 → Fin 3 → ℤ
+W zero zero = + 2
+W zero (suc zero) = + 4
+W zero (suc (suc zero)) = + 4
+W (suc zero) zero = -[1+ 5 ]
+W (suc zero) (suc zero) = + 6
+W (suc zero) (suc (suc zero)) = + 12
+W (suc (suc zero)) zero = + 10
+W (suc (suc zero)) (suc zero) = -[1+ 3 ]
+W (suc (suc zero)) (suc (suc zero)) = -[1+ 15 ]
+
+W-diagonal : (D (smith W) zero zero ,′ D (smith W) 1′ 1′ ,′ D (smith W) 2′ 2′) ≡ (+ 2 ,′ + 6 ,′ + 12)
+W-diagonal = refl
+
+W-off : (D (smith W) zero 1′ ,′ D (smith W) 1′ 2′ ,′ D (smith W) 2′ zero) ≡ (+ 0 ,′ + 0 ,′ + 0)
+W-off = refl
+
+-- diag(2, 3) is not in Smith form: 2 ∤ 3. Its Smith form is diag(1, 6).
+T : Fin 2 → Fin 2 → ℤ
+T zero zero = + 2
+T zero (suc zero) = + 0
+T (suc zero) zero = + 0
+T (suc zero) (suc zero) = + 3
+
+T-diagonal : (D (smith T) zero zero ,′ D (smith T) (suc zero) (suc zero)) ≡ (+ 1 ,′ + 6)
+T-diagonal = refl
+
+-- A rectangular matrix of rank one: [[2, 4, 6], [4, 8, 12]] ~ [[2, 0, 0], [0, 0, 0]].
+K : Fin 2 → Fin 3 → ℤ
+K zero j = + 2 ℤ.* (+ 1 ℤ.+ + Data.Fin.Base.toℕ j)
+K (suc zero) j = + 4 ℤ.* (+ 1 ℤ.+ + Data.Fin.Base.toℕ j)
+
+K-form : (D (smith K) zero zero ,′ D (smith K) (suc zero) 1′ ,′ D (smith K) (suc zero) 2′ ,′ D (smith K) zero 2′)
+  ≡ (+ 2 ,′ + 0 ,′ + 0 ,′ + 0)
+K-form = refl
+
+-- A singular square matrix: [[4, 6], [6, 9]] ~ diag(1, 0).
+S : Fin 2 → Fin 2 → ℤ
+S zero zero = + 4
+S zero (suc zero) = + 6
+S (suc zero) zero = + 6
+S (suc zero) (suc zero) = + 9
+
+S-diagonal : (D (smith S) zero zero ,′ D (smith S) (suc zero) (suc zero)) ≡ (+ 1 ,′ + 0)
+S-diagonal = refl
+
+-- The zero matrix is its own Smith form.
+Z-form : D (smith (λ (i : Fin 2) (j : Fin 3) → + 0)) (suc zero) 2′ ≡ + 0
+Z-form = refl

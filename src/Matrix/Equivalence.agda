@@ -145,6 +145,22 @@ equivalent-≋ e f = record
   ; left-invertible = left-invertible e ; right-invertible = right-invertible e
   ; certificate = ≋-trans (certificate e) f }
 
+eq-trans : ∀ {m n} {A B C : Matrix m n} → Equivalent A B → Equivalent B C → Equivalent A C
+eq-trans {A = A} e f = record
+  { left-factor = left-factor f · left-factor e
+  ; right-factor = right-factor e · right-factor f
+  ; left-invertible = invertible-· (left-invertible f) (left-invertible e)
+  ; right-invertible = invertible-· (right-invertible e) (right-invertible f)
+  ; certificate = ≋-trans (≋-sym (·-assoc (Uf · Ue · A) Ve Vf))
+      (≋-trans (·-cong (≋-trans (·-cong (·-assoc Uf Ue A) ≋-refl) (·-assoc Uf (Ue · A) Ve)) ≋-refl)
+        (≋-trans (·-cong (·-cong ≋-refl (certificate e)) ≋-refl) (certificate f)))
+  }
+  where
+  Ue = left-factor e
+  Ve = right-factor e
+  Uf = left-factor f
+  Vf = right-factor f
+
 -- A row equivalence is an equivalence with V = I.
 from-rows : ∀ {m n} {A B : Matrix m n} → RowEquivalent A B → Equivalent A B
 from-rows e = record

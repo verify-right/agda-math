@@ -78,3 +78,19 @@ Inverses are never computed by division: each operation carries its inverse bloc
 [Integer/Bezout.agda](src/Integer/Bezout.agda) implements the extended Euclidean algorithm. `bezout-of a b : Bezout a b` returns $g\ge0$, cofactors $a',b'$ and coefficients $s,t$ with $a=g\,a'$, $b=g\,b'$ and $s\,a'+t\,b'=1$; hence $g=sa+tb$ divides $a$ and $b$ and is divisible by every common divisor. The recursion $(m,n)\mapsto(n,m\bmod n)$ on magnitudes is structural in a bound `fuel` with the invariant $n<\text{fuel}$, so it is total and evaluates by `refl`. The coefficients are those of the classical algorithm, Knuth, *TAOCP* vol. 2, §4.5.2, Algorithm X.
 
 [Integer/Operations.agda](src/Integer/Operations.agda) gives the integer instances of `Matrix.Equivalence.Pair`: the Bézout block $\begin{pmatrix}s&t\\-b'&a'\end{pmatrix}$ with inverse $\begin{pmatrix}a'&-t\\b'&s\end{pmatrix}$, which sends $(a,b)$ to $(g,0)$ (`bezout-top`, `bezout-bottom`); elimination $\begin{pmatrix}1&0\\-q&1\end{pmatrix}$; row addition; the swap; and the unit $-1$. [Integer/Examples.agda](src/Integer/Examples.agda) computes $\gcd(12,-18)=6=(-1)\cdot12+(-1)\cdot(-18)$ by `refl`.
+
+## Smith normal form
+
+[Integer/Smith.agda](src/Integer/Smith.agda) computes the Smith normal form of an integer matrix of any shape and rank.
+
+| Agda | Mathematical content |
+|---|---|
+| `Smith D` | $D$ is `corner` $(d_1)$ (`corner` $(d_2)$ (…)) followed by a zero block: the diagonal entries $d_1,\dots,d_r$ are positive and each divides every entry of the block after it, so $d_1\mid d_2\mid\dots\mid d_r$. |
+| `smith : ∀ {m n} (A : Matrix m n) → Result A` | Returns $D$, an `Equivalent A D` certificate $UAV=D$ with $U$, $V$ and their inverses, and a proof of `Smith D`. |
+| `off-diagonal : Smith A → ∀ i j → toℕ i ≢ toℕ j → A i j ≡ + 0` | The Smith form is diagonal. |
+
+The algorithm moves a nonzero entry to position $(0,0)$ by swaps. While the pivot $p$ fails to divide an entry of its column, of its row, or (after both are cleared) of the remaining block, it applies a Bézout step, which replaces $p$ by $\gcd$ of $p$ and that entry; then $|\gcd|<|p|$ (`smaller`). The loop is structural in a bound on $|p|$, so `smith` is total, and it recurses on the lower block. When $p$ divides everything, sweeps clear its row and column and a sign change makes it positive. Divisibility passes to $UD'V$ by `∣-sandwich`. Correctness is proved for every input; termination is by structural recursion.
+
+Mathematical source: H. J. S. Smith, *On systems of linear indeterminate equations and congruences*, Phil. Trans. R. Soc. 151 (1861), 293–326; the elimination is the standard one, e.g. H. Cohen, *A Course in Computational Algebraic Number Theory*, §2.4.4, Algorithm 2.4.14. Anthropic's `QL.LinAlg.Smith` (`smith_spec` in [Rectangular.lean](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/lattices/proof/QL/LinAlg/Smith/Rectangular.lean)) proves existence through Hermite normal forms and Mathlib's `finrank`; the Agda algorithm is an independent constructive counterpart, not a port.
+
+[Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`: $\begin{pmatrix}2&4&4\\-6&6&12\\10&-4&-16\end{pmatrix}\sim\operatorname{diag}(2,6,12)$ (the example of the Wikipedia article *Smith normal form*); $\operatorname{diag}(2,3)\sim\operatorname{diag}(1,6)$; the rank-one $2\times3$ matrix $\begin{pmatrix}2&4&6\\4&8&12\end{pmatrix}\sim\begin{pmatrix}2&0&0\\0&0&0\end{pmatrix}$; the singular $\begin{pmatrix}4&6\\6&9\end{pmatrix}\sim\operatorname{diag}(1,0)$; and a zero matrix.
