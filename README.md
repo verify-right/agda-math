@@ -181,3 +181,17 @@ A finite measure on $\{0,\dots,n-1\}$ is a weight vector $w:\mathrm{Fin}\,n\to R
 - `coupling-bound`: $\operatorname{SD}(w,v)\le\Pr_C[i\ne j]$ for any `Coupling` $C$ of $w$ and $v$.
 
 The corresponding Mathlib-based Lean statements are Anthropic's `QL.Prob.Pmf.Tv` (`tv_triangle`, `abs_pr_sub_le_tv`, `tv_map_le`) and `QL.Prob.Pmf.Inequalities` (`mul_pr_le_ex`) in [formal-math](https://github.com/anthropics/formal-math/tree/6bb031d7ecd6f25331359cd20e5d4333f389da9b/lattices/proof/QL/Prob), stated there for real-valued PMFs. The Agda versions are finite, rational and computable, and are independent proofs rather than ports. [Probability/Examples.agda](src/Probability/Examples.agda) computes a die, a pushforward, an SD value and a two-step expectation by `refl`.
+
+### Fixed-weight vectors and the hypergeometric distribution
+
+[Probability/FixedWeight.agda](src/Probability/FixedWeight.agda) works with binary vectors $v:\mathrm{Fin}\,n\to\mathrm{Bool}$ and their enumeration `vectors n`, a list of all $2^n$ vectors. Let $A$ have $a$ ones and $m$ zeros.
+
+| Agda | Statement |
+|---|---|
+| `hypergeometric` | $\lvert\{v : \lvert v\rvert=j+k,\ \lvert A\wedge v\rvert=j\}\rvert=\binom aj\binom mk$ |
+| `fixed-weight-count` | there are $\binom nb$ vectors of weight $b$ |
+| `by-common` | partition by the overlap: $\lvert\{v:\lvert v\rvert=b,\ f(\lvert A\wedge v\rvert)\}\rvert=\sum_{j\le b}[f(j)]\,\lvert\{v:\lvert v\rvert=b,\ \lvert A\wedge v\rvert=j\}\rvert$ |
+| `odd-overlap` | $\lvert\{v:\lvert v\rvert=b,\ \lvert A\wedge v\rvert\text{ odd}\}\rvert=\sum_{j\le b,\ j\text{ odd}}\binom aj\binom m{b-j}$ |
+| `choose≡C` | the Pascal-recursive `choose` agrees with stdlib's `_C_` |
+
+So for $v$ uniform among vectors of weight $b$, $\Pr[\lvert A\cap v\rvert=j]=\binom aj\binom{n-a}{b-j}/\binom nb$. The proofs split on the first coordinate and use Pascal's rule; they do not enumerate. The right-hand sides are binomial sums that can be evaluated for cryptographic $n$. [Probability/Examples.agda](src/Probability/Examples.agda) checks the counts for $n=6$, $a=b=3$ against the enumeration by `refl`.

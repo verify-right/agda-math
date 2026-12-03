@@ -50,3 +50,28 @@ value i = + toℕ i / 1
 
 two-step : E (weights (uniform 1) >>= step) value ≡ ½
 two-step = refl
+
+------------------------------------------------------------------------
+-- Fixed-weight vectors, by enumerating all 2⁶ vectors.
+
+open import Probability.FixedWeight as FW using (vectors; Event; weight; common; choose) renaming (count to countList)
+open import Data.Nat.Base using (_≡ᵇ_)
+open import Data.Bool.Base using (_∧_)
+
+-- A = 111000.
+A₆ : FW.Vector 6
+A₆ i = toℕ i Data.Nat.Base.<ᵇ 3
+  where import Data.Nat.Base
+
+-- Weight-3 vectors meeting A₆ in exactly j = 0, 1, 2, 3 positions:
+-- C(3,j)·C(3,3−j) = 1, 9, 9, 1, out of C(6,3) = 20.
+overlaps : (countList (Event A₆ 3 0) (vectors 6) ,′ countList (Event A₆ 3 1) (vectors 6) ,′
+            countList (Event A₆ 3 2) (vectors 6) ,′ countList (Event A₆ 3 3) (vectors 6)) ≡ (1 ,′ 9 ,′ 9 ,′ 1)
+overlaps = refl
+
+weight-three : countList (λ v → weight v ≡ᵇ 3) (vectors 6) ≡ 20
+weight-three = refl
+
+-- An odd overlap occurs for 9 + 1 = 10 of the 20 vectors.
+odd-overlaps : countList (λ v → (weight v ≡ᵇ 3) ∧ FW.odd (common A₆ v)) (vectors 6) ≡ 10
+odd-overlaps = refl
