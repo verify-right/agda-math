@@ -21,7 +21,7 @@ open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Product.Base using (Σ-syntax; _,_; ∃)
 open import Relation.Binary.PropositionalEquality as E using (_≢_)
 open import Relation.Binary.Reasoning.Setoid setoid
-open import Ring.IntegerSolver R using (solve; _:+_; _:*_; _:-_; _:=_)
+open import Ring.IntegerSolver R using (solve; _:+_; _:*_; _:-_; :-_; _:=_)
 
 Bezout : Carrier → Carrier → Set (c ⊔ ℓ)
 Bezout a b = ∃ λ s → ∃ λ t → s * a + t * b ≈ 1#
@@ -123,3 +123,29 @@ clear w u v p eq i with coprime-others w p i
     wi * (ui * s + t * (v * o - r)) + t * (ui * o + wi * r - v * (wi * o))
   key = solve 7 (λ ui s wi t o r v → ui :* (s :* wi :+ t :* o) :=
     wi :* (ui :* s :+ t :* (v :* o :- r)) :+ t :* (ui :* o :+ wi :* r :- v :* (wi :* o))) refl
+
+------------------------------------------------------------------------
+-- Powers of distinct linear factors are coprime.
+
+bezout-sym : ∀ a b → Bezout a b → Bezout b a
+bezout-sym a b (s , t , e) = t , s , trans (+-comm _ _) e
+
+power : Carrier → ℕ → Carrier
+power x zero = 1#
+power x (suc m) = x * power x m
+
+bezout-powerʳ : ∀ a b m → Bezout a b → Bezout a (power b m)
+bezout-powerʳ a b zero h = bezout-one a
+bezout-powerʳ a b (suc m) h = bezout-product a b _ h (bezout-powerʳ a b m h)
+
+bezout-powers : ∀ a b m m′ → Bezout a b → Bezout (power a m) (power b m′)
+bezout-powers a b m m′ h =
+  bezout-sym _ _ (bezout-powerʳ (power b m′) a m (bezout-sym _ _ (bezout-powerʳ a b m′ h)))
+
+-- If d·(b − a) = 1 then d·(X − a) + (−d)·(X − b) = 1: X − a and X − b are
+-- coprime in any ring containing X (e.g. R[X] with a, b constants).
+linear : ∀ X a b d → d * (b - a) ≈ 1# → Bezout (X - a) (X - b)
+linear X a b d inv = d , - d , trans (id X a b d) inv
+  where
+  id : ∀ X a b d → d * (X - a) + - d * (X - b) ≈ d * (b - a)
+  id = solve 4 (λ X a b d → d :* (X :- a) :+ (:- d) :* (X :- b) := d :* (b :- a)) refl
