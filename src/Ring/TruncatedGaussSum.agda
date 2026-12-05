@@ -64,3 +64,28 @@ two-units = refl
 -- |R|·Σ_{c−1 ∈ K} χ(c) − |m|·Σ_{c−1 ∈ J} χ(c) with K = {0}, J = {0, x²}.
 corrected : + 8 * χ ⟨ true , false , false ⟩ + - (+ 4 * (χ ⟨ true , false , false ⟩ + χ ⟨ true , false , true ⟩)) ≡ + 0
 corrected = refl
+
+------------------------------------------------------------------------
+-- arXiv:2601.18691v1, §2: in S = F₂[x, y]/(x, y)², x + y is not a monomial
+-- times a unit. Elements a + bx + cy; units have a = 1; x·u = x and
+-- y·u = y for every unit u, and 1·u is a unit.
+
+record S : Set where
+  constructor ⟪_,_,_⟫
+  field s₀ s₁ s₂ : Bool
+
+mulS : S → S → S
+mulS ⟪ a₀ , a₁ , a₂ ⟫ ⟪ b₀ , b₁ , b₂ ⟫ = ⟪ a₀ ∧ b₀ , (a₀ ∧ b₁) xor (a₁ ∧ b₀) , (a₀ ∧ b₂) xor (a₂ ∧ b₀) ⟫
+
+unitsS monomials : List S
+unitsS = ⟪ true , false , false ⟫ ∷ ⟪ true , true , false ⟫ ∷ ⟪ true , false , true ⟫ ∷ ⟪ true , true , true ⟫ ∷ []
+monomials = ⟪ true , false , false ⟫ ∷ ⟪ false , true , false ⟫ ∷ ⟪ false , false , true ⟫ ∷ []
+
+is-x+y : S → Bool
+is-x+y ⟪ false , true , true ⟫ = true
+is-x+y _ = false
+
+open import Data.List.Base using (concatMap; any)
+
+not-monomial-times-unit : any is-x+y (concatMap (λ m → map (mulS m) unitsS) monomials) ≡ false
+not-monomial-times-unit = refl
