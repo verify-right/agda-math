@@ -6,7 +6,9 @@
 --   * orthogonality Σₓ χ u x · χ v x = δ u v, where δ u u = 2ⁿ and
 --     δ u v = 0 for u ≠ v (`orthogonality`, `δ-diag`, `δ-off`);
 --   * inversion W (W f) = 2ⁿ · f (`inversion`);
---   * Plancherel Σᵤ W f u · W g u = 2ⁿ · Σₓ f x · g x (`plancherel`).
+--   * Plancherel Σᵤ W f u · W g u = 2ⁿ · Σₓ f x · g x (`plancherel`);
+--   * the XOR convolution (f ⋆ g) x = Σ_y f y · g (x ⊕ y) is mapped to the
+--     pointwise product: W (f ⋆ g) = W f · W g (`convolution`).
 -- Dividing by 2^(n/2) gives the normalized statements of the source,
 -- which works over ℝ.
 -- Provenance:
@@ -14,7 +16,8 @@
 --   (removed in 658b2fb), PaperLib/Data/BitVec/GrayPopcountWalsh.lean,
 --   namespace PaperLib.Data.BitVec.GrayPopcountWalsh: `walshCharacter`,
 --   `walshCharacter_comm`, `sum_walshCharacter_mul`,
---   `booleanWalshTransform_involutive`, `booleanWalshTransform_plancherel`
+--   `booleanWalshTransform_involutive`, `booleanWalshTransform_plancherel`,
+--   `booleanWalshTransform_convolution`
 --   (generalized from ℝ to commutative rings, without normalization).
 -- Reference: R. O'Donnell, Analysis of Boolean Functions (2014), §1.2,
 -- Theorem 1.5 and Plancherel's Theorem 1.17, arXiv:2105.10386.
@@ -22,10 +25,10 @@ open import Algebra.Bundles using (CommutativeRing)
 module Bits.Walsh {c ℓ} (R : CommutativeRing c ℓ) where
 
 open CommutativeRing R
-open import Data.Bool.Base using (Bool; true; false; _∧_)
+open import Data.Bool.Base using (Bool; true; false; _∧_; _xor_)
 open import Data.Bool.Properties using (∧-comm)
 open import Data.Nat.Base using (ℕ; zero; suc)
-open import Data.Vec.Base using (Vec; []; _∷_)
+open import Data.Vec.Base using (Vec; []; _∷_; zipWith)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (¬_)
 import Relation.Binary.PropositionalEquality as P
@@ -201,3 +204,66 @@ plancherel {n} f g = begin
   Σ (λ x → pow2 n * (f x * g x))
     ≈⟨ Σ-*ˡ {n} _ _ ⟩
   pow2 n * Σ (λ x → f x * g x)  ∎
+
+------------------------------------------------------------------------
+-- XOR convolution
+
+_⊕_ : ∀ {n} → Bits n → Bits n → Bits n
+_⊕_ = zipWith _xor_
+
+⊕-cancel : ∀ {n} (x y : Bits n) → (x ⊕ y) ⊕ y P.≡ x
+⊕-cancel [] [] = P.refl
+⊕-cancel (false ∷ xs) (false ∷ ys) = P.cong (false ∷_) (⊕-cancel xs ys)
+⊕-cancel (false ∷ xs) (true ∷ ys) = P.cong (false ∷_) (⊕-cancel xs ys)
+⊕-cancel (true ∷ xs) (false ∷ ys) = P.cong (true ∷_) (⊕-cancel xs ys)
+⊕-cancel (true ∷ xs) (true ∷ ys) = P.cong (true ∷_) (⊕-cancel xs ys)
+
+-- Σ is invariant under translation.
+Σ-translate : ∀ {n} (h : Bits n → Carrier) y → Σ (λ x → h (x ⊕ y)) ≈ Σ h
+Σ-translate {zero} h [] = refl
+Σ-translate {suc n} h (false ∷ ys) = +-cong (Σ-translate {n} _ ys) (Σ-translate {n} _ ys)
+Σ-translate {suc n} h (true ∷ ys) = trans (+-cong (Σ-translate {n} _ ys) (Σ-translate {n} _ ys)) (+-comm _ _)
+
+private
+  sign-xor : ∀ u a b → sign (u ∧ (a xor b)) ≈ sign (u ∧ a) * sign (u ∧ b)
+  sign-xor false a b = sym (*-identityˡ 1#)
+  sign-xor true false false = sym (*-identityˡ 1#)
+  sign-xor true false true = sym (*-identityˡ _)
+  sign-xor true true false = sym (*-identityʳ _)
+  sign-xor true true true = solve 0 (con (+ 1) := (:- con (+ 1)) :* (:- con (+ 1))) refl
+
+χ-⊕ : ∀ {n} (u x y : Bits n) → χ u (x ⊕ y) ≈ χ u x * χ u y
+χ-⊕ [] [] [] = sym (*-identityˡ 1#)
+χ-⊕ (u ∷ us) (x ∷ xs) (y ∷ ys) = trans (*-cong (sign-xor u x y) (χ-⊕ us xs ys))
+  (solve 4 (λ a b c d → (a :* b) :* (c :* d) := (a :* c) :* (b :* d)) refl _ _ _ _)
+
+_⋆_ : ∀ {n} → (Bits n → Carrier) → (Bits n → Carrier) → Bits n → Carrier
+(f ⋆ g) x = Σ (λ y → f y * g (x ⊕ y))
+
+convolution : ∀ {n} (f g : Bits n → Carrier) u → W (f ⋆ g) u ≈ W f u * W g u
+convolution {n} f g u = begin
+  Σ (λ x → χ u x * Σ (λ y → f y * g (x ⊕ y)))
+    ≈⟨ Σ-cong {n} (λ x → sym (Σ-*ˡ {n} _ _)) ⟩
+  Σ (λ x → Σ (λ y → χ u x * (f y * g (x ⊕ y))))
+    ≈⟨ Σ-swap {n} {n} _ ⟩
+  Σ (λ y → Σ (λ x → χ u x * (f y * g (x ⊕ y))))
+    ≈⟨ Σ-cong {n} (λ y → inner y) ⟩
+  Σ (λ y → (χ u y * f y) * W g u)
+    ≈⟨ Σ-cong {n} (λ y → *-comm _ _) ⟩
+  Σ (λ y → W g u * (χ u y * f y))
+    ≈⟨ Σ-*ˡ {n} _ _ ⟩
+  W g u * W f u
+    ≈⟨ *-comm _ _ ⟩
+  W f u * W g u  ∎
+  where
+  inner : ∀ y → Σ (λ x → χ u x * (f y * g (x ⊕ y))) ≈ (χ u y * f y) * W g u
+  inner y = begin
+    Σ (λ x → χ u x * (f y * g (x ⊕ y)))
+      ≈⟨ Σ-translate {n} (λ x → χ u x * (f y * g (x ⊕ y))) y ⟨
+    Σ (λ x → χ u (x ⊕ y) * (f y * g ((x ⊕ y) ⊕ y)))
+      ≈⟨ Σ-cong {n} (λ x → *-cong (χ-⊕ u x y) (*-congˡ (reflexive (P.cong g (⊕-cancel x y))))) ⟩
+    Σ (λ x → (χ u x * χ u y) * (f y * g x))
+      ≈⟨ Σ-cong {n} (λ x → solve 4 (λ a b c d → (a :* b) :* (c :* d) := (b :* c) :* (a :* d)) refl _ _ _ _) ⟩
+    Σ (λ x → (χ u y * f y) * (χ u x * g x))
+      ≈⟨ Σ-*ˡ {n} _ _ ⟩
+    (χ u y * f y) * W g u  ∎
