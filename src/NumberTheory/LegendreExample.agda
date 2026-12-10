@@ -5,7 +5,7 @@
 -- 2·4 + 2 = 10.
 module NumberTheory.LegendreExample where
 
-open import Data.Nat.Base using (ℕ; _!; _^_)
+open import Data.Nat.Base using (ℕ; _!; _^_; _≤_; _*_; s≤s; z≤n)
 open import Data.Nat.Divisibility using (_∣_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 import NumberTheory.Legendre as Legendre
@@ -30,3 +30,7 @@ three-L = refl
 
 three-digits : Three.digit-sum 10 ≡ 2
 three-digits = refl
+
+-- 10 < 2⁴, so the binary digit sum is at most 4.
+two-bound : Two.digit-sum 10 ≤ 4 * 1
+two-bound = Two.digit-sum-bound 4 10 (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s (s≤s z≤n)))))))))))

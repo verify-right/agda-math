@@ -6,7 +6,9 @@
 --   * L(n) = Σ_{i≥1} ⌊n/pⁱ⌋ (`legendre-sum`, with i ≤ n; later terms are 0);
 --   * (p − 1)·L(n) + s(n) = n (`legendre-digits`), so
 --     L(n) = (n − s_p(n))/(p − 1);
---   * p^L(n) divides n! (`legendre-divides`), with an explicit quotient.
+--   * p^L(n) divides n! (`legendre-divides`), with an explicit quotient;
+--   * s(n) ≤ K·(p − 1) when n < p^K (`digit-sum-bound`), so
+--     n − K·(p − 1) ≤ (p − 1)·L(n) ≤ n.
 -- For p prime, L(n) is exactly the p-adic valuation of n!; the upper
 -- bound (p^(L(n)+1) ∤ n!) needs Euclid's lemma and is not proved here.
 -- Recursion is bounded by fuel f ≥ n, which suffices since ⌊n/p⌋ < n for
@@ -18,7 +20,11 @@
 --   Mathlib/NumberTheory/Padics/PadicVal/Basic.lean, `multiplicity_factorial`;
 --   Mathlib/Data/Nat/Multiplicity.lean,
 --   `Nat.Prime.sub_one_mul_multiplicity_factorial` (constructive
---   counterpart: divisibility half and digit identity, for any base p ≥ 2).
+--   counterpart: divisibility half and digit identity, for any base p ≥ 2);
+--   lsernau/grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
+--   grh/src/Lib/General/Algebra/IntegralPowerSeries.lean,
+--   `New.padicValNat_factorial_mem_Icc` (cross-multiplied counterpart of
+--   n/(p − 1) − K ≤ v_p(n!) ≤ n/(p − 1)).
 -- Reference: A.-M. Legendre, Essai sur la théorie des nombres, 2nd ed.,
 -- 1808, p. 10.
 open import Data.Nat.Base using (ℕ)
@@ -26,7 +32,7 @@ module NumberTheory.Legendre (q : ℕ) where
 
 open import Data.Nat.Base
 open import Data.Nat.Properties
-open import Data.Nat.DivMod using (/-congʳ; _/_; _%_; m≡m%n+[m/n]*n; m/n<m; m/n/o≡m/[n*o]; m/n≤m)
+open import Data.Nat.DivMod using (/-congʳ; m%n<n; m<n*o⇒m/o<n; _/_; _%_; m≡m%n+[m/n]*n; m/n<m; m/n/o≡m/[n*o]; m/n≤m)
 open import Data.Nat.Divisibility using (_∣_; divides; ∣-trans; *-monoʳ-∣; *-pres-∣; ∣-refl; n∣m*n; m∣m*n)
 open import Data.Nat.Combinatorics using (k![n∸k]!∣n!)
 open import Relation.Binary.PropositionalEquality
@@ -136,3 +142,23 @@ legendre-divides′ (suc f) n h = subst (_∣ n !) (sym (^-distribˡ-+-* p (n / 
 
 legendre-divides : ∀ n → p ^ legendre n ∣ n !
 legendre-divides n = legendre-divides′ n n ≤-refl
+
+------------------------------------------------------------------------
+-- At most K digits, each at most p − 1
+
+private
+  s-zero : ∀ f → s f 0 ≡ 0
+  s-zero zero = refl
+  s-zero (suc f) = s-zero f
+
+digit-sum-bound′ : ∀ f K n → n < p ^ K → s f n ≤ K * suc q
+digit-sum-bound′ zero K n _ = z≤n
+digit-sum-bound′ (suc f) zero zero _ = ≤-reflexive (s-zero f)
+digit-sum-bound′ (suc f) zero (suc n) (s≤s ())
+digit-sum-bound′ (suc f) (suc K) n n< = +-mono-≤ (≤-pred (m%n<n n p))
+  (digit-sum-bound′ f K (n / p) (m<n*o⇒m/o<n (subst (n <_) (*-comm p (p ^ K)) n<)))
+
+-- s_p(n) ≤ K·(p − 1) for n < p^K. With `legendre-digits`:
+-- n − K·(p − 1) ≤ (p − 1)·L(n) ≤ n.
+digit-sum-bound : ∀ K n → n < p ^ K → digit-sum n ≤ K * suc q
+digit-sum-bound K n = digit-sum-bound′ n K n
