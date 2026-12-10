@@ -19,8 +19,8 @@
 --   (fusc n, fusc (n + 1)) for exactly one n);
 --   PaperLib/NumberTheory/ContinuedFractions/SternDiatomic/CalkinWilf.lean,
 --   `calkinWilfLeft`, `calkinWilfRight` (related result: the tree on pairs
---   instead of Stern's sequence; the identification of n with a path is not
---   ported).
+--   instead of Stern's sequence; `Rational.SternDiatomic.node-fusc`
+--   identifies nodes with consecutive Stern values).
 -- Reference: N. Calkin, H. S. Wilf, "Recounting the rationals",
 -- Amer. Math. Monthly 107 (2000), 360–363.
 module Rational.CalkinWilf where
