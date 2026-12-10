@@ -7,6 +7,9 @@
 -- Flipping square J adds J to the syndrome (`syndrome-flip`). Hence for
 -- every board and target w, flipping J = syndrome τ ⊕ w gives syndrome w
 -- (`reach`), and J is the only square that does (`reach-unique`).
+-- Boards with syndrome 0 form a binary Hamming code (extended by the
+-- square 0, whose flip leaves the syndrome unchanged); flipping the square
+-- named by the syndrome corrects any single flip (`decode-correct`).
 -- Provenance:
 --   google-deepmind/formal-papers e40841e338ca701766205118b02a9f4339ceef94
 --   (removed in 658b2fb), PaperLib/InformationTheory/Coding/ChessboardSyndrome.lean,
@@ -17,6 +20,7 @@
 module Bits.Chessboard where
 
 open import Data.Bool.Base using (Bool; true; false; _xor_)
+open import Data.Bool.Properties using (xor-assoc; xor-same; xor-identityʳ)
 open import Data.Nat.Base using (ℕ)
 open import Relation.Binary.PropositionalEquality
 open import Bits.Xor
@@ -48,3 +52,18 @@ reach-unique τ {J} {J′} e = begin
   syndrome τ ⊕ (syndrome τ ⊕ J′)     ≡⟨ ⊕-cancelˡ (syndrome τ) J′ ⟩
   J′  ∎
   where open ≡-Reasoning
+
+decode : ∀ {k} → (Bits k → Bool) → Bits k → Bool
+decode r = flip r (syndrome r)
+
+decode-correct : ∀ {k} (τ : Bits k → Bool) J → syndrome τ ≡ zeros → ∀ x → decode (flip τ J) x ≡ τ x
+decode-correct τ J zero x = begin
+  (τ x xor (x == J)) xor (x == syndrome (flip τ J))  ≡⟨ cong (λ s → (τ x xor (x == J)) xor (x == s)) s≡J ⟩
+  (τ x xor (x == J)) xor (x == J)                    ≡⟨ xor-assoc (τ x) _ _ ⟩
+  τ x xor ((x == J) xor (x == J))                    ≡⟨ cong (τ x xor_) (xor-same (x == J)) ⟩
+  τ x xor false                                      ≡⟨ xor-identityʳ (τ x) ⟩
+  τ x  ∎
+  where
+  open ≡-Reasoning
+  s≡J : syndrome (flip τ J) ≡ J
+  s≡J = trans (syndrome-flip τ J) (trans (cong (_⊕ J) zero) (⊕-identityˡ J))
