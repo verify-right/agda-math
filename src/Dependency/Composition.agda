@@ -14,7 +14,9 @@
 --   * Dependency matrices (row t = dependencies of output t) compose by
 --     Boolean matrix product `_⊙_` (`compose-matrix`), with identity rows
 --     ⁅ j ⁆ (`⊙-identityˡ`, `⊙-identityʳ`), associativity (`⊙-assoc`)
---     and monotonicity (`⋃-mono`).
+--     monotonicity (`⋃-mono`, `⊙-mono`) and distributivity over unions
+--     (`⊙-distribˡ-∪`, `⊙-distribʳ-∪`): the relation algebra of finite
+--     relations.
 -- Elementary; the dependency calculus of information-flow analyses
 -- (D. E. Denning, A lattice model of secure information flow, CACM 19(5),
 -- 1976).
@@ -132,3 +134,33 @@ private
   (λ i∈ → let j , j∈ , i∈NPj = ⋃⁻ {J = M t} i∈
               a , a∈ , i∈Pa = ⋃⁻ {J = N j} i∈NPj
           in ⋃⁺ {J = (M ⊙ N) t} (⋃⁺ {J = M t} j∈ a∈) i∈Pa)
+
+------------------------------------------------------------------------
+-- Composition of dependency matrices (relations) is monotone and
+-- distributes over unions.
+
+⊙-mono : ∀ {M M′ : Matrix l k} {N N′ : Matrix k n} → (∀ t → M t ⊆ M′ t) → (∀ j → N j ⊆ N′ j) →
+  ∀ t → (M ⊙ N) t ⊆ (M′ ⊙ N′) t
+⊙-mono {M = M} {M′} {N} {N′} hM hN t = ⋃-mono {J = M t} {J′ = M′ t} {D = N} {D′ = N′} (hM t) hN
+
+⊙-distribʳ-∪ : ∀ (M M′ : Matrix l k) (N : Matrix k n) t → ((λ s → M s ∪ M′ s) ⊙ N) t ≡ ((M ⊙ N) t ∪ (M′ ⊙ N) t)
+⊙-distribʳ-∪ M M′ N t = ext
+  (λ i∈ → let j , j∈ , i∈Nj = ⋃⁻ {J = M t ∪ M′ t} i∈ in case (x∈p∪q⁻ (M t) (M′ t) j∈) j i∈Nj)
+  (λ i∈ → [ (λ i∈M → let j , j∈ , i∈Nj = ⋃⁻ {J = M t} i∈M in ⋃⁺ {J = M t ∪ M′ t} (x∈p∪q⁺ (inj₁ j∈)) i∈Nj)
+          , (λ i∈M′ → let j , j∈ , i∈Nj = ⋃⁻ {J = M′ t} i∈M′ in ⋃⁺ {J = M t ∪ M′ t} (x∈p∪q⁺ {p = M t} (inj₂ j∈)) i∈Nj) ]′
+          (x∈p∪q⁻ ((M ⊙ N) t) ((M′ ⊙ N) t) i∈))
+  where
+  open import Data.Sum.Base using ([_,_]′)
+  case : ∀ {i j} → j ∈ M t ⊎ j ∈ M′ t → ∀ jj → i ∈ N j → i ∈ (M ⊙ N) t ∪ (M′ ⊙ N) t
+  case (inj₁ j∈) _ i∈ = x∈p∪q⁺ (inj₁ (⋃⁺ {J = M t} j∈ i∈))
+  case {i} {j} (inj₂ j∈) _ i∈ = x∈p∪q⁺ {p = (M ⊙ N) t} (inj₂ (⋃⁺ {J = M′ t} j∈ i∈))
+
+⊙-distribˡ-∪ : ∀ (M : Matrix l k) (N N′ : Matrix k n) t → (M ⊙ (λ j → N j ∪ N′ j)) t ≡ ((M ⊙ N) t ∪ (M ⊙ N′) t)
+⊙-distribˡ-∪ M N N′ t = ext
+  (λ i∈ → let j , j∈ , i∈NN = ⋃⁻ {J = M t} i∈ in
+     [ (λ i∈N → x∈p∪q⁺ (inj₁ (⋃⁺ {J = M t} {D = N} j∈ i∈N))) , (λ i∈N′ → x∈p∪q⁺ {p = (M ⊙ N) t} (inj₂ (⋃⁺ {J = M t} {D = N′} j∈ i∈N′))) ]′
+     (x∈p∪q⁻ (N j) (N′ j) i∈NN))
+  (λ i∈ → [ (λ i∈M → let j , j∈ , i∈Nj = ⋃⁻ {J = M t} i∈M in ⋃⁺ {J = M t} {D = λ j → N j ∪ N′ j} j∈ (x∈p∪q⁺ (inj₁ i∈Nj)))
+          , (λ i∈M → let j , j∈ , i∈Nj = ⋃⁻ {J = M t} i∈M in ⋃⁺ {J = M t} {D = λ j → N j ∪ N′ j} j∈ (x∈p∪q⁺ {p = N j} (inj₂ i∈Nj))) ]′
+          (x∈p∪q⁻ ((M ⊙ N) t) ((M ⊙ N′) t) i∈))
+  where open import Data.Sum.Base using ([_,_]′)
