@@ -15,9 +15,9 @@
 -- `Super` with equality, so E[C(X, j)] ≤ [zʲ] exp(Σ_s D_s zˢ), and
 -- Pr[X ≥ T] ≤ c_j / C(T, j) by agda-probability
 -- `Probability.FactorialMoments.factorial-markov`.
--- Not formalized here: the rooted decomposition for a concrete hypergraph
--- (components of the edge-intersection graph); it is the hypothesis
--- `Rooted`.
+-- For hypergraph edge counts with a submultiplicative weight q, `Rooted`
+-- is proved in `Combinatorics.ClusterRooted.rooted` (components of the
+-- edge-intersection graph).
 -- Source: Harel, Mousset, Samotij, arXiv:1904.08212v2, Lemma 8.5 (finite
 --   fixed-weight version, HQC seed-free report §4).
 open import Algebra.Bundles using (CommutativeRing)
