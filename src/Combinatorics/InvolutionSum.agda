@@ -60,6 +60,12 @@ side-suc i j p q r with <-cmp i j
 ... | tri≈ _ P.refl _ = P.refl
 ... | tri> _ _ _ = P.refl
 
+side-cong : ∀ {n} (i j : Fin n) {p p′ q q′ r r′} → p ≈ p′ → q ≈ q′ → r ≈ r′ → side i j p q r ≈ side i j p′ q′ r′
+side-cong i j ep eq er with <-cmp i j
+... | tri< _ _ _ = ep
+... | tri≈ _ _ _ = eq
+... | tri> _ _ _ = er
+
 -- Every value splits into its three pieces.
 side-split : ∀ {n} (i j : Fin n) x → x ≈ side i j x 0# 0# + side i j 0# x 0# + side i j 0# 0# x
 side-split i j x with <-cmp i j
