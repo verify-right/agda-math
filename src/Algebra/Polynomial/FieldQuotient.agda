@@ -10,6 +10,8 @@
 --     inverse modulo f. With `Congruence.quotient f` this makes F[X]/(f)
 --     a field: a field extension of F of degree d + 1, with basis
 --     1, X, …, X^d given by remainders (`reduce`, `unique-representative`).
+--   * `euclid-lemma`: an irreducible f dividing a·b divides a or b
+--     (via `irreducible-coprime` and Bézout).
 --   * `hermite`: for distinct points aᵢ with multiplicities mᵢ and target
 --     residues uᵢ, some x satisfies x ≡ uᵢ mod (X − aᵢ)^mᵢ (Hermite
 --     interpolation; the residue mod (X − a)^m records the Hasse derivatives
@@ -322,3 +324,28 @@ hermite ns distinct = crt-many (residues ns) (separated ns distinct)
   separated : ∀ ns → AllPairs _≢_ (points ns) → Separated (residues ns)
   separated [] [] = []
   separated (node a m u ns) (fresh ∷ rest) = separate a m ns fresh ∷ separated ns rest
+
+------------------------------------------------------------------------
+-- Euclid's lemma.
+
+-- An irreducible f not dividing a is coprime to a.
+irreducible-coprime : ∀ {f d a} → Irreducible f d → ¬ (f ∣ a) → Coprime f a
+irreducible-coprime {f} {d} {a} I f∤a with field-inverse I f∤a
+... | s , mod (divides c e) = bezout-data (-ₚ c) s (≈-sym (begin
+    (-ₚ c) *ₚ f +ₚ s *ₚ a                          ≈⟨ P.solve 5 (λ c f s a o → (:- c) :* f :+ s :* a := ((s :* a :- o) :- c :* f) :+ o) ≈-refl c f s a (const 1#) ⟩
+    ((s *ₚ a +ₚ (-ₚ const 1#)) +ₚ (-ₚ (c *ₚ f))) +ₚ const 1#   ≈⟨ +-cong (+-cong e ≈-refl) ≈-refl ⟩
+    ((c *ₚ f) +ₚ (-ₚ (c *ₚ f))) +ₚ const 1#        ≈⟨ +-cong (sub-self (c *ₚ f)) ≈-refl ⟩
+    const 1#                                       ∎))
+
+-- f irreducible and f ∣ a·b give f ∣ a or f ∣ b.
+euclid-lemma : ∀ {f d} a b → Irreducible f d → f ∣ a *ₚ b → (f ∣ a) ⊎ (f ∣ b)
+euclid-lemma {f} {d} a b I (divides k ek) with divides? f a (Irreducible.f-degree I)
+... | yes f∣a = inj₁ f∣a
+... | no f∤a with irreducible-coprime I f∤a
+...   | bezout-data s t e = inj₂ (divides (s *ₚ b +ₚ t *ₚ k) (begin
+    b                                     ≈⟨ ≈-sym (*-identityˡ b) ⟩
+    const 1# *ₚ b                         ≈⟨ *-congˡ b e ⟩
+    (s *ₚ f +ₚ t *ₚ a) *ₚ b               ≈⟨ P.solve 5 (λ s f t a b → (s :* f :+ t :* a) :* b := s :* b :* f :+ t :* (a :* b)) ≈-refl s f t a b ⟩
+    s *ₚ b *ₚ f +ₚ t *ₚ (a *ₚ b)          ≈⟨ +-cong ≈-refl (*-congʳ t ek) ⟩
+    s *ₚ b *ₚ f +ₚ t *ₚ (k *ₚ f)          ≈⟨ P.solve 5 (λ s b t k f → s :* b :* f :+ t :* (k :* f) := (s :* b :+ t :* k) :* f) ≈-refl s b t k f ⟩
+    (s *ₚ b +ₚ t *ₚ k) *ₚ f               ∎))
