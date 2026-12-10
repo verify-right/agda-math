@@ -37,9 +37,10 @@ record _≈_ (a b : ℤ) : Set where
   field divisible : + N ∣ a - b
 open _≈_ public
 
+lift : ∀ {a b} → a ≡ b → a ≈ b
+lift {a} P.refl = mod (divides (+ 0) (ZP.+-inverseʳ a))
+
 private
-  lift : ∀ {a b} → a ≡ b → a ≈ b
-  lift {a} P.refl = mod (divides (+ 0) (ZP.+-inverseʳ a))
 
   -- a − b written in two ways, for transporting divisibility.
   via : ∀ {a b} {x} → x ≡ a - b → + N ∣ x → a ≈ b
