@@ -59,10 +59,7 @@ open ≡-Reasoning
 private
   variable n k : ℕ
 
-data RREF : ℕ → ℕ → Set where
-  []    : RREF zero zero
-  pivot : RREF n k → RREF (suc n) (suc k)
-  free  : Vec A k → RREF n k → RREF (suc n) k
+open import LinearAlgebra.ReducedEchelon.Shape A public
 
 -- Entry (i, j).
 row : RREF n k → Fin k → Fin n → A
