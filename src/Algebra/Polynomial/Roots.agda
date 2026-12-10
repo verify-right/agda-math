@@ -70,13 +70,6 @@ pow : Poly → ℕ → Poly
 pow p zero = const 1#
 pow p (suc m) = p *ₚ pow p m
 
-infix 4 _∣_
-record _∣_ (d p : Poly) : Set where
-  constructor divides
-  field
-    quotient : Poly
-    equation : p ≈ₚ quotient *ₚ d
-
 eval-lin : ∀ a b → eval (lin a) b ≡ b + (- a)
 eval-lin a b = solve 2 (λ a b → :- a :+ b :* (con (+ 1) :+ b :* con (+ 0)) := b :+ (:- a)) refl a b
 

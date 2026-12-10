@@ -127,6 +127,14 @@ const a = a ∷ []
 X : Poly
 X = 0# ∷ 1# ∷ []
 
+-- Divisibility: d ∣ p when p ≈ₚ c·d for some c.
+infix 4 _∣_
+record _∣_ (d p : Poly) : Set where
+  constructor divides
+  field
+    quotient : Poly
+    equation : p ≈ₚ quotient *ₚ d
+
 ------------------------------------------------------------------------
 -- Coefficients of the operations.
 

@@ -37,7 +37,6 @@ module Algebra.Polynomial.Euclid {A : Set}
 
 open import Algebra.Polynomial.Base isField
 open import Algebra.Polynomial.Degree isField _≟_ hiding (module Domain)
-open import Algebra.Polynomial.Roots isField _≟_ using (_∣_; divides)
 open import Algebra.Bundles using (CommutativeRing)
 open CommutativeRing Ring using (+-identityʳ; zeroʳ) renaming (*-identityʳ to *-1)
 open import Ring.IntegerSolver Ring using (solve; _:=_; _:*_; con)
