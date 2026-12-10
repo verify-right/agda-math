@@ -46,3 +46,8 @@ size = refl
 
 bound : (1ℚ ℚ.+ 1ℚ) ℚ.* sum q ℚ.- 2 × (1ℚ ℚ.* 1ℚ) ≤ sum (λ i → q i ℚ.* q i)
 bound = support-bound 1ℚ q 2 (s≤s (s≤s z≤n))
+
+-- c = 1, p = 2, n = 1/2: 1·2 + g₁(2) − 2·(1/2) = 2 ≤ (3/2)² = 9/4.
+termwise : 1ℚ ℚ.* two ℚ.+ g 1ℚ two ℚ.- (1ℚ ℚ.+ 1ℚ) ℚ.* ½ ≤ (two ℚ.- ½) ℚ.* (two ℚ.- ½)
+termwise = sq-sub-ge-g 1ℚ {two} {½} (toWitness {a? = 0ℚ QP.≤? ½} _)
+  where open import Relation.Nullary.Decidable using (toWitness)

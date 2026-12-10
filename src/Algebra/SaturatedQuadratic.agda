@@ -10,14 +10,17 @@
 --   g_c(Σ wᵢμᵢ) ≤ Σ wᵢ g_c(μᵢ)                       (`jensen`).
 -- Also, if at most b of the qᵢ are nonzero, then
 --   2cΣqᵢ − b·c² ≤ Σqᵢ²                              (`support-bound`),
--- since 2cq − c² ≤ q² termwise and the term is 0 when q = 0.
+-- since 2cq − c² ≤ q² termwise and the term is 0 when q = 0. For n ≥ 0,
+--   c·p + g_c(p) − 2c·n ≤ (p − n)²                    (`sq-sub-ge-g`),
+-- and summed over i (`sum-sq-sub-ge-g`).
 -- The order is `Probability.Order.Ordered` with nonnegative squares and a
 -- totality witness (computational for ℚ).
 -- Provenance:
 --   anthropics/formal-math 6bb031d7ecd6f25331359cd20e5d4333f389da9b,
 --   zeta23/Zeta23/ZeroSide/RankTraceMult.lean, `gc`, `gc_of_le`,
---   `gc_of_ge`, `affine_le_gc`, `affine_eq_gc`, `gc_sum_le` (direct port
---   to ordered commutative rings, with g_c defined by cases);
+--   `gc_of_ge`, `affine_le_gc`, `affine_eq_gc`, `gc_sum_le`, `sq_sub_ge_gc`,
+--   `sum_sq_sub_ge_gc` (direct port to ordered commutative rings, g_c
+--   defined by cases; `sq_sub_ge_gc` needs only n ≥ 0, not p, c ≥ 0);
 --   zeta23/Zeta23/LinAlg/RankTrace.lean, `sum_sq_lower_of_card_pos_le`
 --   (direct port; the support count is the number of i with qᵢ ≉ 0).
 open import Algebra.Bundles using (CommutativeRing)
@@ -128,6 +131,29 @@ module _ (k : Carrier) where
     x̄ = sum (λ i → w i * μ i)
     x̄≥0 = sum-nonneg (λ i → mul-nonneg (w≥0 i) (μ≥0 i))
     t = touch x̄
+
+  -- (p − n)² ≥ k·p + g(p) − 2k·n for p, n ≥ 0.
+  sq-sub-ge-g : ∀ {p n} → 0# ≤ n → k * p + g p - (k + k) * n ≤ (p - n) * (p - n)
+  sq-sub-ge-g {p} {n} n≥0 with total p k
+  ... | inj₁ p≤k = from-difference (≤-trans
+        (add-nonneg (square-nonneg n) (mul-nonneg (add-nonneg n≥0 n≥0) (to-difference p≤k)))
+        (≤-reflexive (solve 3 (λ p n k → n :* n :+ (n :+ n) :* (k :- p)
+          := (p :- n) :* (p :- n) :- (k :* p :+ (p :* p :- k :* p) :- (k :+ k) :* n)) refl p n k)))
+  ... | inj₂ _ = from-difference (≤-trans (square-nonneg (p - n - k))
+        (≤-reflexive (solve 3 (λ p n k → (p :- n :- k) :* (p :- n :- k)
+          := (p :- n) :* (p :- n) :- (k :* p :+ (k :* p :- k :* k) :- (k :+ k) :* n)) refl p n k)))
+
+  sum-sq-sub-ge-g : ∀ {N} (p m : Fin N → Carrier) → (∀ i → 0# ≤ m i) →
+    k * sum p + sum (λ i → g (p i)) - (k + k) * sum m ≤ sum (λ i → (p i - m i) * (p i - m i))
+  sum-sq-sub-ge-g p m m≥0 = ≤-trans (≤-reflexive (sym (begin
+      sum (λ i → k * p i + g (p i) - (k + k) * m i)
+        ≈⟨ CSum.∑-distrib-+ (λ i → k * p i + g (p i)) (λ i → - ((k + k) * m i)) ⟩
+      sum (λ i → k * p i + g (p i)) + sum (λ i → - ((k + k) * m i))
+        ≈⟨ +-cong (CSum.∑-distrib-+ (λ i → k * p i) (λ i → g (p i))) (sum-neg (λ i → (k + k) * m i)) ⟩
+      sum (λ i → k * p i) + sum (λ i → g (p i)) - sum (λ i → (k + k) * m i)
+        ≈⟨ +-cong (+-congʳ (sym (*-distribˡ-sum k p))) (-‿cong (sym (*-distribˡ-sum (k + k) m))) ⟩
+      k * sum p + sum (λ i → g (p i)) - (k + k) * sum m ∎)))
+    (sum-mono (λ i → sq-sub-ge-g (m≥0 i)))
 
 ------------------------------------------------------------------------
 -- Support bound
