@@ -57,3 +57,10 @@ direct = refl
 
 parametrized-count : count (vectors 3 2) (λ x → solves? A b x₀ (λ { 0F → refl }) B c x ×? is2 (view c B x)) ≡ 1
 parametrized-count = conditional A b x₀ (λ { 0F → refl }) B c is2
+
+-- B·N is the nonzero 1×1 matrix, so each reachable value has 3⁰ = 1 preimage.
+open import LinearAlgebra.ConditionalFibre (CommutativeRing.isCommutativeRing 𝔽₃) inverse (λ ())
+  using (fibre; target; _≟y_)
+
+one-preimage : count (vectors 3 2) (λ x → solves? A b x₀ (λ { 0F → refl }) B c x ×? (view c B x ≟y target A b x₀ (λ { 0F → refl }) B c (λ _ → 1F))) ≡ 1
+one-preimage = fibre A b x₀ (λ { 0F → refl }) B c (λ _ → 1F)
