@@ -4,6 +4,7 @@
 -- multiples of 3.
 module NumberTheory.KernelCountExample where
 
+import Data.Nat.Base
 open import Data.Nat.Base using (ℕ)
 open import Data.Nat.Divisibility using (_∣?_)
 open import Relation.Nullary using (does)
@@ -21,3 +22,15 @@ four = refl
 
 general : kernel 2 2 3 ≡ 9
 general = kernel-count 2 2 3
+
+-- diag(3, 9) on (ℤ/9)²: 3·9 = 27 kernel elements (p = 3, k = 2).
+open import Data.Vec.Base using ([]; _∷_; map)
+diagonal : countBox 9 (allOf (map (λ e x → does (9 ∣? (3 Data.Nat.Base.^ e) Data.Nat.Base.* x)) (1 ∷ 2 ∷ []))) ≡ 27
+diagonal = refl
+
+diagonal′ : product (map (λ e → 3 Data.Nat.Base.^ (e Data.Nat.Base.⊓ 2)) (1 ∷ 2 ∷ [])) ≡ 27
+diagonal′ = refl
+
+diagonal-general : countBox 9 (allOf (map (λ e x → does (9 ∣? (3 Data.Nat.Base.^ e) Data.Nat.Base.* x)) (1 ∷ 2 ∷ [])))
+  ≡ product (map (λ e → 3 Data.Nat.Base.^ (e Data.Nat.Base.⊓ 2)) (1 ∷ 2 ∷ []))
+diagonal-general = diagonal-kernel 2 (1 ∷ 2 ∷ []) 2

@@ -6,16 +6,20 @@
 -- each block [jm, jm + m). Since pᵏ = pᵉ·p^(k−e) for e ≤ k, pᵏ divides
 -- pᵉ·x exactly when p^(k−e) divides x, so the kernel of x ↦ pᵉx on ℤ/pᵏ
 -- has p^min(e,k) elements (`kernel-count`); for e ≥ k every x lies in it.
--- Any base p ≥ 1 works; primality is not used. For a diagonal matrix the
--- kernel is the product of these coordinate kernels.
+-- Any base p ≥ 1 works; primality is not used. A count over the box
+-- {0, …, N − 1}ᵐ of a coordinatewise test is the product of the counts
+-- (`box-product`), so diag(p^e₁, …, p^eₘ) has ∏ᵢ p^min(eᵢ,k) kernel
+-- elements on (ℤ/pᵏ)ᵐ (`diagonal-kernel`).
 -- Provenance: lsernau/grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
 --   grh/src/Lib/General/Algebra/SharpMinors.lean,
---   `New.Selmer.isLeast_length_matrixKernel` (special case: the 1×1 matrix
---   (pᵉ) with a = pᵏ, whose kernel on ℤ/pᵏ has length min(e, k); here the
---   kernel is counted instead of measured by length).
+--   `New.Selmer.isLeast_length_matrixKernel` (special case: a diagonal
+--   matrix diag(p^eᵢ) with a = pᵏ, whose kernel on (ℤ/pᵏ)ᵐ has length
+--   Σᵢ min(eᵢ, k); here the kernel is counted instead of measured by length).
 module NumberTheory.KernelCount where
 
-open import Data.Bool.Base using (Bool; true; false; if_then_else_)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_; _∧_)
+open import Data.Vec.Base using (Vec; []; _∷_)
+import Data.Vec.Base
 open import Data.Nat.Base
 open import Data.Nat.Properties
 open import Data.Nat.Divisibility using (_∣_; _∣?_; ∣⇒≤; ∣m+n∣m⇒∣n; n∣m*n; ∣-trans; *-monoʳ-∣; *-cancelˡ-∣; ∣-refl; divides)
@@ -87,6 +91,70 @@ multiples m (suc n) = begin
     from r refl = subst (suc m ∣_) (sym (+-identityʳ _)) (n∣m*n n)
 
 ------------------------------------------------------------------------
+-- Counting on boxes {0, …, N − 1}ᵐ
+
+-- Σ_{a<N} f a.
+total : ℕ → (ℕ → ℕ) → ℕ
+total zero f = 0
+total (suc N) f = total N f + f N
+
+total-cong : ∀ N {f g : ℕ → ℕ} → (∀ a → f a ≡ g a) → total N f ≡ total N g
+total-cong zero h = refl
+total-cong (suc N) h = cong₂ _+_ (total-cong N h) (h N)
+
+-- #{x ∈ {0, …, N − 1}ᵐ : P x}.
+countBox : ∀ {m} → ℕ → (Vec ℕ m → Bool) → ℕ
+countBox {zero} N P = if P [] then 1 else 0
+countBox {suc m} N P = total N (λ a → countBox N (λ x → P (a ∷ x)))
+
+-- The conjunction of one test per coordinate.
+allOf : ∀ {m} → Vec (ℕ → Bool) m → Vec ℕ m → Bool
+allOf [] [] = true
+allOf (A ∷ As) (a ∷ x) = A a ∧ allOf As x
+
+product : ∀ {m} → Vec ℕ m → ℕ
+product [] = 1
+product (n ∷ ns) = n * product ns
+
+private
+  total-zero : ∀ N → total N (λ _ → 0) ≡ 0
+  total-zero zero = refl
+  total-zero (suc N) = cong (_+ 0) (total-zero N)
+
+  countBox-false : ∀ {m} N → countBox {m} N (λ _ → false) ≡ 0
+  countBox-false {zero} N = refl
+  countBox-false {suc m} N = trans (total-cong N (λ _ → countBox-false {m} N)) (total-zero N)
+
+  -- Σ_{a<N} [A a]·c = #{a < N : A a}·c.
+  total-select : ∀ N A c → total N (λ a → if A a then c else 0) ≡ count N A * c
+  total-select zero A c = refl
+  total-select (suc N) A c with A N
+  ... | true = begin
+    total N (λ a → if A a then c else 0) + c ≡⟨ cong (_+ c) (total-select N A c) ⟩
+    count N A * c + c                         ≡⟨ cong (count N A * c +_) (sym (+-identityʳ c)) ⟩
+    count N A * c + 1 * c                     ≡⟨ sym (*-distribʳ-+ c (count N A) 1) ⟩
+    (count N A + 1) * c ∎
+    where open ≡-Reasoning
+  ... | false = trans (+-identityʳ _) (trans (total-select N A c) (cong (_* c) (sym (+-identityʳ (count N A)))))
+
+  select : ∀ {m} N (b : Bool) (Q : Vec ℕ m → Bool) → countBox N (λ x → b ∧ Q x) ≡ (if b then countBox N Q else 0)
+  select N true Q = refl
+  select {m} N false Q = countBox-false {m} N
+
+-- A box count of a coordinatewise test is the product of the counts.
+box-product : ∀ {m} N (As : Vec (ℕ → Bool) m) → countBox N (allOf As) ≡ product (Data.Vec.Base.map (count N) As)
+box-product N [] = refl
+box-product N (A ∷ As) = begin
+  total N (λ a → countBox N (λ x → A a ∧ allOf As x))
+    ≡⟨ total-cong N (λ a → select N (A a) (allOf As)) ⟩
+  total N (λ a → if A a then countBox N (allOf As) else 0)
+    ≡⟨ total-select N A _ ⟩
+  count N A * countBox N (allOf As)
+    ≡⟨ cong (count N A *_) (box-product N As) ⟩
+  count N A * product (Data.Vec.Base.map (count N) As) ∎
+  where open ≡-Reasoning
+
+------------------------------------------------------------------------
 -- Kernels of x ↦ pᵉx on ℤ/pᵏ
 
 module _ (q : ℕ) where
@@ -130,3 +198,15 @@ module _ (q : ℕ) where
     always : ∀ x → p ^ k ∣ p ^ e * x
     always x = ∣-trans (subst (p ^ k ∣_) (sym (split-power k≤e)) (m∣m*n (p ^ (e ∸ k)))) (m∣m*n x)
       where open import Data.Nat.Divisibility using (m∣m*n)
+
+  -- Kernel of diag(p^e₁, …, p^eₘ) on (ℤ/pᵏ)ᵐ: ∏ᵢ p^min(eᵢ,k) elements.
+  diagonal-kernel : ∀ {m} (es : Vec ℕ m) k →
+    countBox (p ^ k) (allOf (Data.Vec.Base.map (λ e x → does (p ^ k ∣? p ^ e * x)) es))
+      ≡ product (Data.Vec.Base.map (λ e → p ^ (e ⊓ k)) es)
+  diagonal-kernel es k = trans (box-product (p ^ k) (Data.Vec.Base.map (λ e x → does (p ^ k ∣? p ^ e * x)) es)) (cong product (map-kernels es))
+    where
+    map-kernels : ∀ {m} (es : Vec ℕ m) →
+      Data.Vec.Base.map (count (p ^ k)) (Data.Vec.Base.map (λ e x → does (p ^ k ∣? p ^ e * x)) es)
+        ≡ Data.Vec.Base.map (λ e → p ^ (e ⊓ k)) es
+    map-kernels [] = refl
+    map-kernels (e ∷ es) = cong₂ _∷_ (kernel-count e k) (map-kernels es)
