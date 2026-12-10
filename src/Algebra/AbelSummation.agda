@@ -11,10 +11,16 @@
 -- {0, …, N − 1}, H(k) ≥ 0 is first-order stochastic dominance of p over
 -- q, and the conclusion is E_p f ≥ E_q f for every nonnegative increasing
 -- f. Only the tails of p − q enter, not its marginal bounds.
+-- Applying `abel` twice: if f = accumulate (accumulate h), then
+--   Σ_{x<N} w(x)·f(x) = Σ_{k<N} h(k)·H₂(k),  H₂ = tail (tail w)   (`abel₂`),
+-- and h ≥ 0 with H₂ ≥ 0 gives Σ w·f ≥ 0 (`abel₂-nonneg`): with w = p − q,
+-- H₂ ≥ 0 is the increasing convex order, tested by increasing convex f.
 -- Provenance: the one-dimensional case of the iterated Abel summation in
 --   anthropics/formal-math 6bb031d7ecd6f25331359cd20e5d4333f389da9b,
 --   zeta23 (H(k) = Σ_{x ≥ k}(p − q)(x), f = Σ_{k≤x} g(k)), derived
---   extension. The prefix-sum form is Mathlib
+--   extension. `abel₂` is a discrete counterpart of the second-order
+--   identity zeta23/Zeta23/PairCeiling/Stability.lean `abel_ibp_second`
+--   (two integrations by parts). The prefix-sum form is Mathlib
 --   35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
 --   Mathlib/Algebra/BigOperators/Module.lean, `Finset.sum_range_by_parts`.
 open import Algebra.Bundles using (CommutativeSemiring)
@@ -54,6 +60,13 @@ abel (suc N) w g = begin
   first = trans (+-cong (*-comm _ _) (trans (sum-cong N (λ x → *-comm _ _)) (sum-scaleˡ N (g 0) _)))
     (sym (distribˡ (g 0) _ _))
 
+-- Second order: f = accumulate (accumulate h), so h is the second
+-- difference of f, and H₂ = tail (tail w).
+abel₂ : ∀ N (w h : ℕ → Carrier) →
+  sum N (λ x → w x * accumulate (accumulate h) x) ≈ sum N (λ k → h k * tail N (tail N w) k)
+abel₂ N w h = trans (abel N w (accumulate h))
+  (trans (sum-cong N (λ k → *-comm (accumulate h k) (tail N w k))) (abel N (tail N w) h))
+
 module Order {ℓ′} (O : Probability.Order.Ordered R ℓ′) where
   open Probability.Order.Ordered O
   open import Probability.Order R using (module Properties)
@@ -69,3 +82,11 @@ module Order {ℓ′} (O : Probability.Order.Ordered R ℓ′) where
   abel-nonneg N w g g≥0 H≥0 = ≤-trans
     (sum-nonneg N _ (λ k → ≤-trans (≤-reflexive (sym (zeroʳ (g k)))) (*-mono-nonneg (g≥0 k) (H≥0 k))))
     (≤-reflexive (sym (abel N w g)))
+
+  -- Nonnegative second differences (h ≥ 0: f convex with f(0), f(1) − f(0)
+  -- ≥ 0) and nonnegative second tails give Σ w·f ≥ 0.
+  abel₂-nonneg : ∀ N (w h : ℕ → Carrier) → (∀ k → 0# ≤ h k) → (∀ k → 0# ≤ tail N (tail N w) k) →
+    0# ≤ sum N (λ x → w x * accumulate (accumulate h) x)
+  abel₂-nonneg N w h h≥0 H≥0 = ≤-trans
+    (sum-nonneg N _ (λ k → ≤-trans (≤-reflexive (sym (zeroʳ (h k)))) (*-mono-nonneg (h≥0 k) (H≥0 k))))
+    (≤-reflexive (sym (abel₂ N w h)))

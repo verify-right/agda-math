@@ -46,3 +46,17 @@ dominance = Order.abel-nonneg ordered 3 w g g≥0 H≥0
   H≥0 1 = decided
   H≥0 2 = decided
   H≥0 (ℕ.suc (ℕ.suc (ℕ.suc k))) rewrite NP.0∸n≡0 k = decided
+
+-- Second order: f(x) = x² = (0, 1, 4) has second differences h = (0, 1, 2);
+-- the second tails of w are H₂ = (1/2, 1/2, 1/4), and
+-- Σ w·f = 1 = 0·1/2 + 1·1/2 + 2·1/4.
+h : ℕ → ℚ
+h 0 = 0ℚ
+h 1 = 1ℚ
+h _ = + 2 / 1
+
+square : sum 3 (λ x → w x * accumulate (accumulate h) x) ≡ 1ℚ
+square = refl
+
+second-tails : sum 3 (λ k → h k * tail 3 (tail 3 w) k) ≡ 1ℚ
+second-tails = refl
