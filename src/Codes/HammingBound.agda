@@ -4,7 +4,7 @@
 -- The Hamming ball of radius t around any word of length n has
 -- vol n t words (`ball-volume`), where
 --   vol 0 t = 1,   vol (n + 1) t = vol n t + vol n (t − 1)   (vol n (−1) = 0),
--- that is, vol n t = Σ_{i ≤ t} C(n, i). If distinct positions of a code C
+-- that is, vol n t = Σ_{i ≤ t} C(n, i) (`vol-binomial`). If distinct positions of a code C
 -- are at distance at least d and 2t < d, the balls of radius t around
 -- codewords are disjoint, so |C| · vol n t ≤ 2ⁿ (`hamming-bound`).
 -- Proof: count pairs (y, c) with dist c y ≤ t in two orders over the
@@ -28,6 +28,8 @@ open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.Nat.Base
 open import Data.Nat.Properties
+open import Data.Nat.Tactic.RingSolver using (solve-∀)
+open import Combinatorics.SubsetRank using (C)
 open import Data.Vec.Base using (Vec; []; _∷_)
 open import Relation.Binary.PropositionalEquality
 open import Codes.Plotkin using (Word; ind; dist; Far; Σ; Σ-cong; Σ-+; Σ-map; Σ-zero)
@@ -113,6 +115,31 @@ ball-volume {suc n} (a ∷ c) t = trans (Σ-words n (λ y → within (dist (a �
   go false (suc t) = cong₂ _+_ (ball-volume c (suc t)) (shifted (suc t))
   go true zero = trans (cong₂ _+_ (shifted zero) (ball-volume c zero)) refl
   go true (suc t) = trans (cong₂ _+_ (shifted (suc t)) (ball-volume c (suc t))) (+-comm (vol n t) _)
+
+-- Σ_{i ≤ t} C(n, i).
+binomials : ℕ → ℕ → ℕ
+binomials n zero = C n zero
+binomials n (suc t) = binomials n t + C n (suc t)
+
+binomials-zero : ∀ t → binomials zero t ≡ 1
+binomials-zero zero = refl
+binomials-zero (suc t) = trans (+-identityʳ _) (binomials-zero t)
+
+binomials-pascal : ∀ n t → binomials (suc n) (suc t) ≡ binomials n (suc t) + binomials n t
+binomials-pascal n zero = arith (C n 1)
+  where
+  arith : ∀ a → 1 + (1 + a) ≡ (1 + a) + 1
+  arith = solve-∀
+binomials-pascal n (suc t) rewrite binomials-pascal n t =
+  arith (binomials n t) (C n (suc t)) (C n (suc (suc t)))
+  where
+  arith : ∀ s a b → ((s + a) + s) + (a + b) ≡ ((s + a) + b) + (s + a)
+  arith = solve-∀
+
+vol-binomial : ∀ n t → vol n t ≡ binomials n t
+vol-binomial zero t = sym (binomials-zero t)
+vol-binomial (suc n) zero = vol-binomial n zero
+vol-binomial (suc n) (suc t) = trans (cong₂ _+_ (vol-binomial n (suc t)) (vol-binomial n t)) (sym (binomials-pascal n t))
 
 ------------------------------------------------------------------------
 -- The bound
