@@ -10,11 +10,9 @@
 --   W_f(a)² = Σ_h χ_a(h)(−1)^q(h) δ(v_h, 0) = 2ⁿ Σ_{h∈K} (−1)^(q(h) + a·h)
 -- (`spectrum-square`). For nondegenerate q (K = 0) this is W_f(a)² = 2ⁿ:
 -- q is bent.
--- Provenance: the case of finite quadratic Fourier spectra in the
---   Cohen–Lenstra report (Proposition C.8(i)) cited by the quest file;
---   standard, e.g. C. Carlet, Boolean Functions for Cryptography and
---   Coding Theory, Cambridge University Press, 2021, Section 5.2
---   (quadratic functions). Derived from `Bits.Walsh.convolution`.
+-- Reference: C. Carlet, Boolean Functions for Cryptography and Coding
+--   Theory, Cambridge University Press, 2021, Section 5.2 (quadratic
+--   functions). Derived from `Bits.Walsh.convolution`.
 open import Algebra.Bundles using (CommutativeRing)
 module Bits.QuadraticSpectrum {c ℓ} (R : CommutativeRing c ℓ) where
 
