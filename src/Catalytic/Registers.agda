@@ -11,6 +11,9 @@
 --     τ, it adds f(x) to rₒ and restores every other register — the other
 --     registers are catalytic: arbitrary, used, and given back;
 --   * if P computes f into o then inv P computes −f into o (`computes-inv`);
+--     P ++ Q computes f + g if P, Q compute f, g into o (`computes-++`);
+--     single instructions compute constants and scaled inputs
+--     (`computes-const`, `computes-input`);
 --   * Ben-Or–Cleve product: from programs computing g into a and h into b
 --     (a, b, o distinct), eight blocks compute g·h into o (`computes-mul`).
 -- Equalities between states are pointwise setoid equalities (`_≋_`).
@@ -20,7 +23,8 @@
 --   PaperLib/Computability/Complexity/Catalytic/Defs.lean,
 --   namespace PaperLib.Computability.Catalytic: `Instr`, `Instr.delta`,
 --   `Instr.inv`, `Program.exec`, `Program.inv`, `Program.exec_inv_left`,
---   `Program.Computes`, `Program.Computes.inv`;
+--   `Program.Computes`, `Program.Computes.inv`, `Program.Computes.add`,
+--   `Program.Computes.const`, `Program.Computes.input`;
 --   PaperLib/Computability/Complexity/Catalytic/Multiplication.lean,
 --   `Program.mulCompile`, `Program.Computes.mulCompile` (direct ports;
 --   programs are lists of instructions).
@@ -219,3 +223,24 @@ computes-inv {prog} {o} {f} comp x τ j = begin
     ≈⟨ exec-inv x σ prog j ⟩
   σ j  ∎
   where σ = τ [ o += - f x ]
+
+-- Two updates of the same register merge.
+upd-merge : ∀ τ i d e → ((τ [ i += d ]) [ i += e ]) ≋ (τ [ i += d + e ])
+upd-merge τ i d e j with j ≟ i
+... | yes _ = +-assoc (τ j) d e
+... | no _ = refl
+
+-- Running P then Q adds f + g.
+computes-++ : ∀ {p q o f g} → Computes p o f → Computes q o g → Computes (p ++ q) o (λ x → f x + g x)
+computes-++ {p} {q} {o} {f} {g} cp cq x τ j = begin
+  exec x τ (p ++ q) j                    ≡⟨ P.cong (λ σ → σ j) (exec-++ x τ p q) ⟩
+  exec x (exec x τ p) q j                ≈⟨ cq x (exec x τ p) j ⟩
+  (exec x τ p [ o += g x ]) j            ≈⟨ upd-cong o (cp x τ) refl j ⟩
+  ((τ [ o += f x ]) [ o += g x ]) j      ≈⟨ upd-merge τ o (f x) (g x) j ⟩
+  (τ [ o += f x + g x ]) j               ∎
+
+computes-input : ∀ o k t → Computes [ addInput o k t ] o (λ x → k * x t)
+computes-input o k t x τ j = refl
+
+computes-const : ∀ o k → Computes [ addConst o k ] o (λ _ → k)
+computes-const o k x τ j = refl
