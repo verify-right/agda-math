@@ -10,13 +10,20 @@
 --   dᴺ ∣ Σ_{i<ℓᴺ} αⁱ                                (`geom-divisible`).
 -- For d = ℓ a prime and α ≡ 1 mod ℓ this is the case r = 1 of the source
 -- lemma; d = ℓ = p in ℤ gives pᴺ ∣ (α^(pᴺ) − 1)/(α − 1).
+-- Homogenization: for P₀, …, P_N and G = Σₙ F^(N−n)·Pₙ, F − 1 divides
+-- G − Σₙ Pₙ (`homogenize-divides`), since F − 1 divides each F^m − 1. In a
+-- polynomial ring with F linear and Pₙ the homogeneous components of P,
+-- G is homogeneous of degree N and agrees with P where F = 1.
 -- Provenance: lsernau/grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
 --   grh/src/Lib/General/NumberTheory/CoefficientInclusion.lean,
 --   `New.Selmer.pow_dvd_geom_sum` (constructive specialization: valuation
 --   r = 1, any commutative ring, divisibility instead of the ℓ-adic
 --   valuation on ℤ̄_ℓ). The telescoping identity is Mathlib
 --   35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
---   Mathlib/Algebra/Ring/GeomSum.lean, `geom_sum_mul`.
+--   Mathlib/Algebra/Ring/GeomSum.lean, `geom_sum_mul`. Homogenization:
+--   grh/src/Lib/General/Algebra/MultivariatePolynomials.lean,
+--   `New.exists_isHomogeneous_sub_one_dvd_sub` (ring-element core of the
+--   divisibility; homogeneity itself is not formalized).
 open import Algebra.Bundles using (CommutativeRing)
 module NumberTheory.GeometricSum {c ℓ′} (R : CommutativeRing c ℓ′) where
 
@@ -29,7 +36,7 @@ open import Algebra.Properties.Semiring.Exp semiring using (_^_; ^-homo-*; ^-ass
 open import Algebra.Properties.Semiring.Mult semiring using (_×_)
 open import Algebra.Definitions.RawMagma *-rawMagma using (_∣_; _∣ʳ_; _,_)
 open import Algebra.RangeSum semiring using (sum; sum-cong; sum-+; sum-scaleˡ; sum-last; sum-split; sum-const)
-open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; con)
+open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; :-_; con)
 
 -- Gₙ(α) = Σ_{i<n} αⁱ.
 geom : Carrier → ℕ → Carrier
@@ -95,3 +102,21 @@ geom-divisible {d} α ℓ zero hα hℓ = geom α 1 , trans (*-identityʳ _) ref
 geom-divisible {d} α ℓ (suc N) hα hℓ = ∣-congˡ (*-comm (d ^ N) d)
   (∣-cong (∣-* (geom-divisible α ℓ N hα hℓ) (factor-divisible (α ^ (ℓ ℕ.^ N)) ℓ (∣-trans hα (sub-one-divides α (ℓ ℕ.^ N))) hℓ))
     (sym (geom-product α (ℓ ℕ.^ N) ℓ)))
+
+------------------------------------------------------------------------
+-- Homogenization by an element F
+
+-- G = Σ_{n≤N} F^(N−n)·Pₙ for components P₀, …, P_N.
+homogenize : Carrier → ℕ → (ℕ → Carrier) → Carrier
+homogenize F N P = sum (suc N) (λ n → F ^ (N ℕ.∸ n) * P n)
+
+private
+  sum-neg : ∀ n f → sum n (λ j → - f j) ≈ - sum n f
+  sum-neg zero f = sym (trans (sym (+-identityʳ (- 0#))) (-‿inverseˡ 0#))
+  sum-neg (suc n) f = trans (+-congˡ (sum-neg n (λ j → f (suc j)))) (solve 2 (λ a b → (:- a) :+ (:- b) := :- (a :+ b)) refl _ _)
+
+-- F − 1 divides G − Σₙ Pₙ: G and Σ Pₙ agree wherever F = 1.
+homogenize-divides : ∀ F N P → F - 1# ∣ homogenize F N P - sum (suc N) P
+homogenize-divides F N P = ∣-cong (∣-sum (suc N) (λ n → (F ^ (N ℕ.∸ n) - 1#) * P n) (λ n → ∣-trans (sub-one-divides F (N ℕ.∸ n)) (P n , *-comm (P n) _)))
+  (trans (sum-cong (suc N) (λ n → solve 2 (λ a p → (a :- con (+ 1)) :* p := a :* p :+ (:- p)) refl (F ^ (N ℕ.∸ n)) (P n)))
+    (trans (sum-+ (suc N) (λ n → F ^ (N ℕ.∸ n) * P n) (λ n → - P n)) (+-congˡ (sum-neg (suc N) P))))
