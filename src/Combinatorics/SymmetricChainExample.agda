@@ -20,3 +20,21 @@ element = refl
 -- Chain 2 is (0,2), (0,3).
 back : Inverse.from (chains 3 4) (suc (suc zero) , suc zero) ≡ (zero , suc (suc (suc zero)))
 back = refl
+
+-- {(0,1), (1,0)} is an antichain in the 2 × 3 grid; the bound gives 2 ≤ min(2, 3).
+open import Data.Nat.Base using (_≤_; _⊓_)
+open import Data.Product.Base using (_×_)
+open import Data.Fin.Base using (toℕ)
+
+pair : Fin 2 → Fin 2 × Fin 3
+pair zero = zero , suc zero
+pair (suc zero) = suc zero , zero
+
+pair-antichain : Antichain pair
+pair-antichain zero zero _ = refl
+pair-antichain zero (suc zero) (_ , ())
+pair-antichain (suc zero) zero (() , _)
+pair-antichain (suc zero) (suc zero) _ = refl
+
+bounded : 2 ≤ 2 ⊓ 3
+bounded = antichain-bound 2 3 pair pair-antichain

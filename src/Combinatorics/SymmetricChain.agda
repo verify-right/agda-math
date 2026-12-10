@@ -152,3 +152,71 @@ chain-rank : ∀ t w (p : Fin t × Fin w) → rank p ≡ toℕ (proj₁ (Inverse
 chain-rank (suc t) (suc w) p with peel {t} {w} p | hook-rank {t} {w} p
 ... | inj₁ k | e = e
 ... | inj₂ q | e = trans e (cong suc (chain-rank t w q))
+
+------------------------------------------------------------------------
+-- Chains are chains of the product order
+
+open import Data.Nat.Base using (_≤_)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; m≤n⇒m⊓n≡m; m≥n⇒m⊓n≡n; m≤n⇒m∸n≡0; m+n∸m≡n; ⊓-monoˡ-≤; ∸-monoˡ-≤; n≤1+n)
+open import Data.Fin.Properties using (toℕ≤pred[n]; injective⇒≤; toℕ-injective)
+
+infix 4 _≼_
+_≼_ : ∀ {t w} → Fin t × Fin w → Fin t × Fin w → Set
+(i , a) ≼ (i′ , a′) = toℕ i ≤ toℕ i′ × toℕ a ≤ toℕ a′
+
+private
+  -- Hook position k is (min(k, t), k − t).
+  hook-coordinates : ∀ {t w} (s : Fin (suc t) ⊎ Fin w) →
+    toℕ (proj₁ (from-split {t} {w} s)) ≡ toℕ (join (suc t) w s) ⊓ t × toℕ (proj₂ (from-split {t} {w} s)) ≡ toℕ (join (suc t) w s) ∸ t
+  hook-coordinates {t} {w} (inj₁ i) =
+    sym (trans (cong (_⊓ t) (toℕ-↑ˡ i w)) (m≤n⇒m⊓n≡m (toℕ≤pred[n] i))) ,
+    sym (trans (cong (_∸ t) (toℕ-↑ˡ i w)) (m≤n⇒m∸n≡0 (toℕ≤pred[n] i)))
+  hook-coordinates {t} {w} (inj₂ a) =
+    trans (toℕ-fromℕ t) (sym (trans (cong (_⊓ t) (toℕ-↑ʳ (suc t) a)) (m≥n⇒m⊓n≡n (≤-trans (n≤1+n t) (Data.Nat.Properties.m≤m+n (suc t) (toℕ a)))))) ,
+    sym (trans (cong (_∸ t) (toℕ-↑ʳ (suc t) a)) (trans (cong (_∸ t) (sym (+-suc t (toℕ a)))) (m+n∸m≡n t (suc (toℕ a)))))
+
+  hook-monotone : ∀ {t w} (k k′ : Fin (suc (t + w))) → toℕ k ≤ toℕ k′ →
+    unpeel {t} {w} (inj₁ k) ≼ unpeel {t} {w} (inj₁ k′)
+  hook-monotone {t} {w} k k′ k≤k′ =
+    subst₂ _≤_ (sym (proj₁ (hook-coordinates s))) (sym (proj₁ (hook-coordinates s′))) (subst₂ (λ x y → x ⊓ t ≤ y ⊓ t) (sym e) (sym e′) (⊓-monoˡ-≤ t k≤k′)) ,
+    subst₂ _≤_ (sym (proj₂ (hook-coordinates s))) (sym (proj₂ (hook-coordinates s′))) (subst₂ (λ x y → x ∸ t ≤ y ∸ t) (sym e) (sym e′) (∸-monoˡ-≤ t k≤k′))
+    where
+    s = splitAt (suc t) k
+    s′ = splitAt (suc t) k′
+    e : toℕ (join (suc t) w s) ≡ toℕ k
+    e = cong toℕ (join-splitAt (suc t) w k)
+    e′ : toℕ (join (suc t) w s′) ≡ toℕ k′
+    e′ = cong toℕ (join-splitAt (suc t) w k′)
+
+-- Along a chain, the grid elements increase.
+chain-monotone : ∀ t w (j : Fin (t ⊓ w)) (u u′ : Fin (len t w j)) → toℕ u ≤ toℕ u′ →
+  Inverse.from (chains t w) (j , u) ≼ Inverse.from (chains t w) (j , u′)
+chain-monotone (suc t) (suc w) zero u u′ h = hook-monotone u u′ h
+chain-monotone (suc t) (suc w) (suc j) u u′ h with chain-monotone t w j u u′ h
+... | (h₁ , h₂) = subst₂ _≤_ (sym (toℕ-inject₁ _)) (sym (toℕ-inject₁ _)) h₁ , Data.Nat.Base.s≤s h₂
+
+-- An antichain has at most min(t, w) elements: each chain meets it at
+-- most once, so its chain index is injective.
+Antichain : ∀ {k t w} → (Fin k → Fin t × Fin w) → Set
+Antichain e = ∀ x y → e x ≼ e y → x ≡ y
+
+antichain-bound : ∀ {k} t w (e : Fin k → Fin t × Fin w) → Antichain e → k ≤ t ⊓ w
+antichain-bound {k} t w e anti = injective⇒≤ {f = index} injective
+  where
+  to = Inverse.to (chains t w)
+  from = Inverse.from (chains t w)
+  index : Fin k → Fin (t ⊓ w)
+  index x = proj₁ (to (e x))
+  back : ∀ x → from (to (e x)) ≡ e x
+  back x = Inverse.strictlyInverseʳ (chains t w) (e x)
+  -- Two positions on one chain are comparable.
+  same : ∀ {j} (u u′ : Fin (len t w j)) → from (j , u) ≼ from (j , u′) ⊎ from (j , u′) ≼ from (j , u)
+  same u u′ with Data.Nat.Properties.≤-total (toℕ u) (toℕ u′)
+  ... | inj₁ h = inj₁ (chain-monotone t w _ u u′ h)
+  ... | inj₂ h = inj₂ (chain-monotone t w _ u′ u h)
+  compare : ∀ (p q : Block (len t w)) → proj₁ p ≡ proj₁ q → from p ≼ from q ⊎ from q ≼ from p
+  compare (j , u) (.j , u′) refl = same u u′
+  injective : ∀ {x y} → index x ≡ index y → x ≡ y
+  injective {x} {y} eq with compare (to (e x)) (to (e y)) eq
+  ... | inj₁ h = anti x y (subst₂ _≼_ (back x) (back y) h)
+  ... | inj₂ h = sym (anti y x (subst₂ _≼_ (back y) (back x) h))
