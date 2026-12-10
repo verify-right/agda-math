@@ -9,6 +9,8 @@
 --   ψ additive, ψ(0) = 1, with Σ_y ψ(ay) = 0 for a ≠ 0 (ψ primitive),
 -- the Gauss sum G(χ, ψ) = Σ_x χ(x)ψ(x) satisfies
 --   G(χ, ψ) · Σ_y χ′(y)ψ(−y) = q·1                         (`gauss-norm`).
+-- If χ′ = χ (χ quadratic), then G(χ, ψ)² = χ(−1)·q (`gauss-square`,
+-- Mathlib `gaussSum_sq`), since Σ_y χ(y)ψ(−y) = χ(−1)·G(χ, ψ).
 -- Proof: for y ≠ 0 substitute x = ty; the double sum becomes
 -- Σ_t χ(t) Σ_{y ≠ 0} ψ((t − 1)y) = Σ_t χ(t)(q·[t = 1] − 1) = q − Σχ = q.
 -- The two vanishing sums are hypotheses: over a domain they follow from
@@ -41,6 +43,7 @@ module Fourier.GaussSum {c ℓ} (R : CommutativeRing c ℓ) {q : ℕ}
 open CommutativeRing R hiding (zero)
 open import Level using (_⊔_)
 import Algebra.Properties.Ring
+import Algebra.Properties.Group
 open import Data.Fin.Properties using (_≟_)
 open import Data.Fin.Permutation using (permutation)
 open import Data.Product.Base using (_,_)
@@ -203,3 +206,46 @@ module _ (C : Characters) where
     sum (λ t → χ t * (card * I t 𝟙 - 1#))
       ≈⟨ finish ⟩
     card ∎
+
+------------------------------------------------------------------------
+-- Quadratic characters: G(χ, ψ)² = χ(−1)·q
+
+module _ (C : Characters) (quadratic : ∀ y → Characters.χ′ C y ≈ Characters.χ C y) where
+  open Characters C
+
+  private
+    module FG = Algebra.Properties.Group F.+-group
+
+    -- χ(−y) = χ(−1)χ(y), and y ↦ −y permutes F.
+    reflect : sum {q} (λ y → χ′ y * ψ (⊖ y)) ≈ χ (⊖ 𝟙) * gauss χ ψ
+    reflect = begin
+      sum (λ y → χ′ y * ψ (⊖ y))
+        ≈⟨ sum-permute (λ y → χ′ y * ψ (⊖ y)) (permutation ⊖_ ⊖_ FG.⁻¹-involutive FG.⁻¹-involutive) ⟩
+      sum (λ y → χ′ (⊖ y) * ψ (⊖ (⊖ y)))
+        ≈⟨ sum-cong-≋ {q} (λ y → *-cong (trans (quadratic (⊖ y)) (trans (reflexive (P.cong χ (P.sym (FP.-1*x≈-x y)))) (χ-mul (⊖ 𝟙) y)))
+                                         (reflexive (P.cong ψ (FG.⁻¹-involutive y)))) ⟩
+      sum (λ y → (χ (⊖ 𝟙) * χ y) * ψ y)
+        ≈⟨ sum-cong-≋ {q} (λ y → *-assoc _ _ _) ⟩
+      sum (λ y → χ (⊖ 𝟙) * (χ y * ψ y))
+        ≈⟨ *-distribˡ-sum {q} (χ (⊖ 𝟙)) _ ⟨
+      χ (⊖ 𝟙) * gauss χ ψ ∎
+
+    -- χ(−1)² = 1; if −1 = 0 then F is the zero ring and 1 ≈ 0 in R.
+    sign : χ (⊖ 𝟙) * χ (⊖ 𝟙) ≈ 1#
+    sign with ⊖ 𝟙 ≟ 𝟘
+    ... | no ne = trans (*-congˡ (sym (quadratic _))) (χ-inverse _ ne)
+    ... | yes z = trans (*-congˡ (trans (reflexive (P.cong χ z)) χ-zero)) (trans (zeroʳ _) (sym one≈zero))
+      where
+      one≈zero : 1# ≈ 0#
+      one≈zero = trans (sym χ-one) (trans (reflexive (P.cong χ (P.trans (P.sym (FG.⁻¹-involutive 𝟙)) (P.trans (P.cong ⊖_ z) FG.ε⁻¹≈ε)))) χ-zero)
+
+  gauss-square : gauss χ ψ * gauss χ ψ ≈ χ (⊖ 𝟙) * card
+  gauss-square = begin
+    G * G                         ≈⟨ trans (*-congʳ sign) (*-identityˡ _) ⟨
+    (s * s) * (G * G)             ≈⟨ solve 2 (λ s g → (s :* s) :* (g :* g) := s :* (g :* (s :* g))) refl s G ⟩
+    s * (G * (s * G))             ≈⟨ *-congˡ (*-congˡ reflect) ⟨
+    s * (G * sum (λ y → χ′ y * ψ (⊖ y)))  ≈⟨ *-congˡ (gauss-norm C) ⟩
+    s * card                      ∎
+    where
+    G = gauss χ ψ
+    s = χ (⊖ 𝟙)

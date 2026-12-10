@@ -59,3 +59,7 @@ values = refl , refl , refl
 
 norm : G * G′ ≡ card
 norm = gauss-norm characters
+
+-- χ is quadratic, so G² = χ(−1)·3 = 6·3 = 4 = 5² in ℤ/7.
+square : G * G ≡ χ (⊖ 1F) * card
+square = gauss-square characters (λ _ → refl)
