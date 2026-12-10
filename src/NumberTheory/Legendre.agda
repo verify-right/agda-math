@@ -10,7 +10,7 @@
 --   * s(n) ≤ K·(p − 1) when n < p^K (`digit-sum-bound`), so
 --     n − K·(p − 1) ≤ (p − 1)·L(n) ≤ n.
 -- For p prime, L(n) is exactly the p-adic valuation of n!; the upper
--- bound (p^(L(n)+1) ∤ n!) needs Euclid's lemma and is not proved here.
+-- bound p^(L(n)+1) ∤ n! is `NumberTheory.LegendreExact.legendre-sharp`.
 -- Recursion is bounded by fuel f ≥ n, which suffices since ⌊n/p⌋ < n for
 -- n ≥ 1.
 -- Provenance: the factorial gain and denominator loss bookkeeping of the
