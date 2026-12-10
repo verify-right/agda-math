@@ -13,8 +13,11 @@
 -- with δ(s) = Pr_{D(s)}[t ≠ t′] (`mismatch`). Since C₀(s, s) ≤ p(s),
 --   Pr_J[disagree] ≤ Pr_{C₀}[s ≠ s′] + E_p[δ]                  (`mismatch-bound`).
 -- With the coupling inequality (agda-probability `coupling-bound`) this
--- bounds the statistical distance of the joint laws. Applying the
--- construction once per step gives the t-step bound
+-- bounds the statistical distance of the joint laws. On flattened
+-- histories Fin (n·m) the glued law is again a `Coupling` (`flat`) with the
+-- same disagreement mass (`flat-mismatch`), so it can serve as the first
+-- stage of the next step. Applying the construction once per step gives
+-- the t-step bound
 --   SD ≤ SD(P₀, Q₀) + Σ_{i<t} E_{h∼Pᵢ} δᵢ(h)
 -- of a sequential experiment; no independence between steps is needed.
 -- Source: ePrint 2026/2880, Theorem 1 and Appendix D.1 (sequential
@@ -180,3 +183,67 @@ module _ {n m : ℕ} {p q : Weights n} {K L : Matrix n m}
 
   δ-nonneg : ∀ s → 0ℚ ≤ δ s
   δ-nonneg s = sum-nonneg _ λ t → sum-nonneg _ λ t′ → nonneg-* (joint-nonneg (D s) t t′) (indicator-nonneg (not (does (t ≟ t′))))
+
+  ----------------------------------------------------------------------
+  -- The glued coupling on flattened histories Fin (n·m).
+
+  private
+    open import Data.Fin.Base using (combine; remQuot)
+    open import Data.Fin.Properties using (remQuot-combine; combine-injective)
+    open import Data.Product.Base using (_,_; proj₁; proj₂)
+    open import Counting.WeightedFinite (CommutativeSemiring.+-commutativeMonoid semiring) using (sum-combine)
+
+    pair : Fin (n ℕ.* m) → Fin n Data.Product.Base.× Fin m
+    pair = remQuot m
+
+  -- The joint law (s, t) ↦ p(s)·K(s, t) on Fin (n·m).
+  flatˡ flatʳ : Weights (n ℕ.* m)
+  flatˡ k = p (proj₁ (pair k)) * K (proj₁ (pair k)) (proj₂ (pair k))
+  flatʳ k = q (proj₁ (pair k)) * L (proj₁ (pair k)) (proj₂ (pair k))
+
+  private
+    Jf : Fin (n ℕ.* m) → Fin (n ℕ.* m) → ℚ
+    Jf k k′ = J (proj₁ (pair k)) (proj₂ (pair k)) (proj₁ (pair k′)) (proj₂ (pair k′))
+
+    -- Σ_{k < n·m} F(pair k) = Σ_s Σ_t F(s, t).
+    flat-sum : ∀ (F : Fin n → Fin m → ℚ) → sum {n ℕ.* m} (λ k → F (proj₁ (pair k)) (proj₂ (pair k))) ≡ sum {n} (λ s → sum {m} (λ t → F s t))
+    flat-sum F = trans (sum-combine n m (λ k → F (proj₁ (pair k)) (proj₂ (pair k))))
+      (Σ-cong {n} (λ s → Σ-cong {m} (λ t → cong (λ x → F (proj₁ x) (proj₂ x)) (remQuot-combine s t))))
+
+  flat : Coupling flatˡ flatʳ
+  flat = record
+    { joint = Jf
+    ; joint-nonneg = λ k k′ → J-nonneg _ _ _ _
+    ; first-marginal = λ k → trans (flat-sum (J (proj₁ (pair k)) (proj₂ (pair k)))) (left-marginal _ _)
+    ; second-marginal = λ k′ → trans (flat-sum (λ s t → J s t (proj₁ (pair k′)) (proj₂ (pair k′)))) (right-marginal _ _) }
+
+  private
+    differ-flat : ∀ s t s′ t′ → differ (combine s t) (combine s′ t′) ≡ differ₂ s t s′ t′
+    differ-flat s t s′ t′ with combine {n} {m} s t ≟ combine s′ t′ | s ≟ s′ | t ≟ t′
+    ... | yes e | yes _ | yes _ = refl
+    ... | yes e | no ne | _ = Data.Empty.⊥-elim (ne (proj₁ (combine-injective s t s′ t′ e)))
+      where import Data.Empty
+    ... | yes e | yes _ | no ne = Data.Empty.⊥-elim (ne (proj₂ (combine-injective s t s′ t′ e)))
+      where import Data.Empty
+    ... | no ne | yes refl | yes refl = Data.Empty.⊥-elim (ne refl)
+      where import Data.Empty
+    ... | no _ | yes _ | no _ = refl
+    ... | no _ | no _ | _ = refl
+
+  private
+    differ-pair : ∀ k k′ → differ k k′ ≡ differ₂ (proj₁ (pair k)) (proj₂ (pair k)) (proj₁ (pair k′)) (proj₂ (pair k′))
+    differ-pair k k′ = trans (cong₂ differ (sym (combine-remQuot {n} m k)) (sym (combine-remQuot {n} m k′))) (differ-flat _ _ _ _)
+      where open import Data.Fin.Properties using (combine-remQuot)
+
+  -- Its disagreement mass is that of the glued coupling.
+  flat-mismatch : E₂ Jf differ ≡ mismatch-mass
+  flat-mismatch = begin≡
+    where
+    inner : ∀ s t → sum {n ℕ.* m} (λ k′ → J s t (proj₁ (pair k′)) (proj₂ (pair k′)) * differ₂ s t (proj₁ (pair k′)) (proj₂ (pair k′)))
+                  ≡ sum {n} (λ s′ → sum {m} (λ t′ → J s t s′ t′ * differ₂ s t s′ t′))
+    inner s t = flat-sum (λ s′ t′ → J s t s′ t′ * differ₂ s t s′ t′)
+    begin≡ : E₂ Jf differ ≡ mismatch-mass
+    begin≡ = trans (Σ-cong {n ℕ.* m} (λ k → Σ-cong {n ℕ.* m} (λ k′ → cong (Jf k k′ *_) (differ-pair k k′))))
+      (trans (flat-sum (λ s t → sum {n ℕ.* m} (λ k′ → J s t (proj₁ (pair k′)) (proj₂ (pair k′)) * differ₂ s t (proj₁ (pair k′)) (proj₂ (pair k′)))))
+      (trans (Σ-cong {n} (λ s → Σ-cong {m} (λ t → inner s t)))
+      (Σ-cong {n} (λ s → ∑-comm {m} {n} (λ t s′ → sum {m} (λ t′ → J s t s′ t′ * differ₂ s t s′ t′))))))
