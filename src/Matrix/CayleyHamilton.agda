@@ -11,6 +11,9 @@
 -- adjugate over R[A], (C·adj C)_ik = δ_ik·χ (`Matrix.Adjugate`), so
 --   χ(A)_kc = Σ_i ((C·adj C)_ik)(A)_ic = Σ_j Σ_l (Σ_i C_ij(A)_il)·adj_jk(A)_lc = 0.
 -- No division, eigenvalues or field structure are used.
+-- Corollary (`coprime-inverse`): if 1 = s·p + t·χ then s(A) is a left
+-- inverse of p(A) (one direction of grh-lean `isUnit_aeval_iff_isCoprime`,
+-- grh/src/Lib/General/LinearAlgebra/MatrixPolynomials.lean, 72fead1).
 -- Reference: S. Lang, Algebra, rev. 3rd ed., GTM 211, Springer, 2002,
 --   Chapter XIV, §3, Theorem 3.1; the determinant trick as in
 --   M. F. Atiyah, I. G. Macdonald, Introduction to Commutative Algebra,
@@ -124,3 +127,18 @@ cayley-hamilton k c = begin≡
     (sum-zero n)
   begin≡ : ev χ k c ≡ O k c
   begin≡ = trans step₁ (trans (sum-cong-≋ {n} step₂) (trans regroup vanish))
+
+------------------------------------------------------------------------
+-- Polynomials coprime to χ are invertible at A.
+
+open import Algebra.Polynomial.Congruence isRing using (Coprime; bezout-data)
+
+-- 1 = s·p + t·χ gives s(A)·p(A) = I, since χ(A) = 0.
+coprime-inverse : ∀ {p} (B : Coprime p χ) → ev (Coprime.s B) ∙ ev p ≋ I
+coprime-inverse {p} (bezout-data s t e) i j = sym (begin≡)
+  where
+  begin≡ : I i j ≡ (ev s ∙ ev p) i j
+  begin≡ = trans (sym (trans (ev-const 1# i j) (CommutativeRing.*-identityˡ Ring (I i j))))
+    (trans (ev-cong e i j) (trans (ev-+ (s *ₚ p) (t *ₚ χ) i j)
+    (trans (cong₂ _+_ (ev-* s p i j) (trans (ev-* t χ i j) (trans (sum-cong-≋ {n} (λ l → trans (cong (ev t i l *_) (cayley-hamilton l j)) (zeroʳ _))) (sum-zero n))))
+    (+-identityʳ _))))
