@@ -328,24 +328,38 @@ hermite ns distinct = crt-many (residues ns) (separated ns distinct)
 ------------------------------------------------------------------------
 -- Euclid's lemma.
 
--- An irreducible f not dividing a is coprime to a.
-irreducible-coprime : ∀ {f d a} → Irreducible f d → ¬ (f ∣ a) → Coprime f a
-irreducible-coprime {f} {d} {a} I f∤a with field-inverse I f∤a
-... | s , mod (divides c e) = bezout-data (-ₚ c) s (≈-sym (begin
+private
+  inverse-coprime : ∀ {f a} → (Σ Poly λ s → s *ₚ a ≈[ f ] const 1#) → Coprime f a
+  inverse-coprime {f} {a} (s , mod (divides c e)) = bezout-data (-ₚ c) s (≈-sym (begin
     (-ₚ c) *ₚ f +ₚ s *ₚ a                          ≈⟨ P.solve 5 (λ c f s a o → (:- c) :* f :+ s :* a := ((s :* a :- o) :- c :* f) :+ o) ≈-refl c f s a (const 1#) ⟩
     ((s *ₚ a +ₚ (-ₚ const 1#)) +ₚ (-ₚ (c *ₚ f))) +ₚ const 1#   ≈⟨ +-cong (+-cong e ≈-refl) ≈-refl ⟩
     ((c *ₚ f) +ₚ (-ₚ (c *ₚ f))) +ₚ const 1#        ≈⟨ +-cong (sub-self (c *ₚ f)) ≈-refl ⟩
     const 1#                                       ∎))
 
+-- An irreducible f not dividing a is coprime to a.
+irreducible-coprime : ∀ {f d a} → Irreducible f d → ¬ (f ∣ a) → Coprime f a
+irreducible-coprime {f} {d} {a} I f∤a =
+  inverse-coprime {f = f} {a = a} (field-inverse {f = f} {d = d} {a = a} I f∤a)
+
+private
+  coprime-divides-product : ∀ {f} a b → Coprime f a → f ∣ a *ₚ b → f ∣ b
+  coprime-divides-product {f} a b (bezout-data s t e) (divides k ek) =
+    divides (s *ₚ b +ₚ t *ₚ k) (begin
+      b                                     ≈⟨ ≈-sym (*-identityˡ b) ⟩
+      const 1# *ₚ b                         ≈⟨ *-congˡ b e ⟩
+      (s *ₚ f +ₚ t *ₚ a) *ₚ b               ≈⟨ P.solve 5 (λ s f t a b → (s :* f :+ t :* a) :* b := s :* b :* f :+ t :* (a :* b)) ≈-refl s f t a b ⟩
+      s *ₚ b *ₚ f +ₚ t *ₚ (a *ₚ b)          ≈⟨ +-cong ≈-refl (*-congʳ t ek) ⟩
+      s *ₚ b *ₚ f +ₚ t *ₚ (k *ₚ f)          ≈⟨ P.solve 5 (λ s b t k f → s :* b :* f :+ t :* (k :* f) := (s :* b :+ t :* k) :* f) ≈-refl s b t k f ⟩
+      (s *ₚ b +ₚ t *ₚ k) *ₚ f               ∎)
+
+  euclid-case : ∀ {f d} a b → Irreducible f d → f ∣ a *ₚ b →
+                Dec (f ∣ a) → (f ∣ a) ⊎ (f ∣ b)
+  euclid-case a b I ab (yes f∣a) = inj₁ f∣a
+  euclid-case {f} {d} a b I ab (no f∤a) =
+    inj₂ (coprime-divides-product {f = f} a b
+      (irreducible-coprime {f = f} {d = d} {a = a} I f∤a) ab)
+
 -- f irreducible and f ∣ a·b give f ∣ a or f ∣ b.
 euclid-lemma : ∀ {f d} a b → Irreducible f d → f ∣ a *ₚ b → (f ∣ a) ⊎ (f ∣ b)
-euclid-lemma {f} {d} a b I (divides k ek) with divides? f a (Irreducible.f-degree I)
-... | yes f∣a = inj₁ f∣a
-... | no f∤a with irreducible-coprime I f∤a
-...   | bezout-data s t e = inj₂ (divides (s *ₚ b +ₚ t *ₚ k) (begin
-    b                                     ≈⟨ ≈-sym (*-identityˡ b) ⟩
-    const 1# *ₚ b                         ≈⟨ *-congˡ b e ⟩
-    (s *ₚ f +ₚ t *ₚ a) *ₚ b               ≈⟨ P.solve 5 (λ s f t a b → (s :* f :+ t :* a) :* b := s :* b :* f :+ t :* (a :* b)) ≈-refl s f t a b ⟩
-    s *ₚ b *ₚ f +ₚ t *ₚ (a *ₚ b)          ≈⟨ +-cong ≈-refl (*-congʳ t ek) ⟩
-    s *ₚ b *ₚ f +ₚ t *ₚ (k *ₚ f)          ≈⟨ P.solve 5 (λ s b t k f → s :* b :* f :+ t :* (k :* f) := (s :* b :+ t :* k) :* f) ≈-refl s b t k f ⟩
-    (s *ₚ b +ₚ t *ₚ k) *ₚ f               ∎))
+euclid-lemma {f} {d} a b I ab =
+  euclid-case {f = f} {d = d} a b I ab (divides? f a (Irreducible.f-degree I))
