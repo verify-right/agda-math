@@ -16,8 +16,10 @@
 --   `New.sum_addChar_dotProduct`, `AddChar.map_sum_eq_prod`
 --   (constructive counterpart: abstract finite group given by translation
 --   permutations, explicit inverse of χ(h) − 1 in place of primitivity
---   over ℂ); Mathlib `AddChar.sum_eq_zero_of_ne_one` is the cancellation
---   step.
+--   over ℂ). The cancellation step is Mathlib
+--   35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
+--   Mathlib/NumberTheory/LegendreSymbol/AddCharacter.lean,
+--   `AddChar.sum_eq_zero_of_ne_one` (over a domain).
 open import Algebra.Bundles using (CommutativeRing)
 module Fourier.CharacterSum {c ℓ} (R : CommutativeRing c ℓ) where
 

@@ -14,8 +14,9 @@
 --   grh/src/Lib/General/NumberTheory/CoefficientInclusion.lean,
 --   `New.Selmer.pow_dvd_geom_sum` (constructive specialization: valuation
 --   r = 1, any commutative ring, divisibility instead of the ℓ-adic
---   valuation on ℤ̄_ℓ). Mathlib `Commute.geom_sum₂_mul` is the telescoping
---   identity.
+--   valuation on ℤ̄_ℓ). The telescoping identity is Mathlib
+--   35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
+--   Mathlib/Algebra/Ring/GeomSum.lean, `geom_sum_mul`.
 open import Algebra.Bundles using (CommutativeRing)
 module NumberTheory.GeometricSum {c ℓ′} (R : CommutativeRing c ℓ′) where
 

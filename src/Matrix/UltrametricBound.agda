@@ -14,6 +14,8 @@
 --   `New.norm_mulVec_le_of_nonneg` (constructive counterpart: abstract
 --   ultrametric value map instead of a normed field, sup norm given as a
 --   coordinatewise bound b); the sum step is Mathlib
+--   35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
+--   Mathlib/Analysis/Normed/Group/Ultra.lean,
 --   `IsUltrametricDist.norm_sum_le_of_forall_le_of_nonneg`.
 open import Algebra.Bundles using (Semiring; CommutativeSemiring)
 open import Probability.Order using (Ordered)

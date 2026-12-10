@@ -15,10 +15,10 @@
 --   original RH proof (`YEPEComm.lean`, `IsResidueClassZero.lean`, as
 --   described in the rh-lean-roadmap reading guide) uses Legendre's
 --   formula; Mathlib 35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
---   Mathlib/NumberTheory/Padics/PadicVal/Basic.lean,
---   `padicValNat_factorial`, `sub_one_mul_padicValNat_factorial`
---   (constructive counterpart: divisibility half and digit identity, for
---   any base p ≥ 2).
+--   Mathlib/NumberTheory/Padics/PadicVal/Basic.lean, `multiplicity_factorial`;
+--   Mathlib/Data/Nat/Multiplicity.lean,
+--   `Nat.Prime.sub_one_mul_multiplicity_factorial` (constructive
+--   counterpart: divisibility half and digit identity, for any base p ≥ 2).
 -- Reference: A.-M. Legendre, Essai sur la théorie des nombres, 2nd ed.,
 -- 1808, p. 10.
 open import Data.Nat.Base using (ℕ)

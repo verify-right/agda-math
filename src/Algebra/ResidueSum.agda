@@ -22,8 +22,9 @@
 --   `sum_eval_div_sub_mul_eval_derivative_nodal` (constructive
 --   counterpart over a commutative ring with explicit inverses, for any F
 --   of degree ≤ m rather than monic F; `eval_derivative_nodal` is replaced
---   by the definition of Dᵢ; the sign lemmas are not ported). Mathlib
---   proves the underlying identity as `Lagrange.coeff_eq_sum`.
+--   by the definition of Dᵢ; the sign lemmas are not ported). The
+--   underlying identity is Mathlib 35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
+--   Mathlib/LinearAlgebra/Lagrange.lean, `Lagrange.coeff_eq_sum`.
 open import Algebra.Bundles using (CommutativeRing)
 module Algebra.ResidueSum {c ℓ} (R : CommutativeRing c ℓ) where
 

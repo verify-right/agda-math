@@ -14,7 +14,9 @@
 -- Provenance: the one-dimensional case of the iterated Abel summation in
 --   anthropics/formal-math 6bb031d7ecd6f25331359cd20e5d4333f389da9b,
 --   zeta23 (H(k) = Σ_{x ≥ k}(p − q)(x), f = Σ_{k≤x} g(k)), derived
---   extension; Mathlib `Finset.sum_range_by_parts` is the prefix-sum form.
+--   extension. The prefix-sum form is Mathlib
+--   35ec9f9683d3b0b7779e3c3cad1eee404e19498b,
+--   Mathlib/Algebra/BigOperators/Module.lean, `Finset.sum_range_by_parts`.
 open import Algebra.Bundles using (CommutativeSemiring)
 import Probability.Order
 module Algebra.AbelSummation {c ℓ} (R : CommutativeSemiring c ℓ) where
