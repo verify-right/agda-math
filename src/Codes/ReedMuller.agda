@@ -7,7 +7,8 @@
 --   * RM (r + 1) 0 = all words of length 1;
 --   * RM (r + 1) (m + 1) = {u ++ (u ⊕ v) | u ∈ RM (r + 1) m, v ∈ RM r m}.
 -- Every nonzero word of RM r m has weight at least 2^(m − r)
--- (`minimum-weight`). Proof: wt(u ++ (u ⊕ v)) = wt u + wt (u ⊕ v), which
+-- (`minimum-weight`). The codes are closed under ⊕ (`linear`), so distinct
+-- codewords are at distance at least 2^(m − r) (`minimum-distance`). Proof: wt(u ++ (u ⊕ v)) = wt u + wt (u ⊕ v), which
 -- is 2 wt u when v = 0 and at least wt v otherwise (`plotkin-weight`).
 -- Provenance: the minimum distance of Reed–Muller codes appears in
 --   google-deepmind/formal-papers e40841e338ca701766205118b02a9f4339ceef94
@@ -27,7 +28,9 @@ open import Data.Nat.Base
 open import Data.Nat.Properties
 open import Data.Vec.Base using (Vec; []; _∷_; _++_; replicate)
 open import Relation.Binary.PropositionalEquality
-open import Bits.Xor using (Bits; _⊕_; zeros; ⊕-identityʳ)
+open import Bits.Xor using (Bits; _⊕_; zeros; ⊕-identityʳ; ⊕-identityˡ; ⊕-self; ⊕-assoc; ⊕-comm)
+open import Data.Vec.Properties using (zipWith-++)
+open import Relation.Nullary using (¬_)
 
 weight : ∀ {n} → Bits n → ℕ
 weight [] = 0
@@ -122,3 +125,51 @@ minimum-weight {suc r} {suc m} (plotkin {u = u} {v} cu cv) pos with weight v in 
     weight u + weight (u ⊕ v)         ≡⟨ sym (plotkin-weight u v) ⟩
     weight (u ++ (u ⊕ v))  ∎
   where open ≤-Reasoning
+
+------------------------------------------------------------------------
+-- Linearity and minimum distance
+
+private
+  ones-⊕-ones : ∀ {n} → ones {n} ⊕ ones ≡ zeros
+  ones-⊕-ones = ⊕-self ones
+
+  -- (u ⊕ v) ⊕ (u′ ⊕ v′) = (u ⊕ u′) ⊕ (v ⊕ v′).
+  swap-middle : ∀ {n} (u v u′ v′ : Bits n) → (u ⊕ v) ⊕ (u′ ⊕ v′) ≡ (u ⊕ u′) ⊕ (v ⊕ v′)
+  swap-middle u v u′ v′ = begin
+    (u ⊕ v) ⊕ (u′ ⊕ v′)    ≡⟨ ⊕-assoc u v _ ⟩
+    u ⊕ (v ⊕ (u′ ⊕ v′))    ≡⟨ cong (u ⊕_) (sym (⊕-assoc v u′ v′)) ⟩
+    u ⊕ ((v ⊕ u′) ⊕ v′)    ≡⟨ cong (λ t → u ⊕ (t ⊕ v′)) (⊕-comm v u′) ⟩
+    u ⊕ ((u′ ⊕ v) ⊕ v′)    ≡⟨ cong (u ⊕_) (⊕-assoc u′ v v′) ⟩
+    u ⊕ (u′ ⊕ (v ⊕ v′))    ≡⟨ sym (⊕-assoc u u′ _) ⟩
+    (u ⊕ u′) ⊕ (v ⊕ v′)    ∎
+    where open ≡-Reasoning
+
+linear : ∀ {r m a b} → RM r m a → RM r m b → RM r m (a ⊕ b)
+linear repetition-zero repetition-zero = subst (RM 0 _) (sym (⊕-self zeros)) repetition-zero
+linear repetition-zero repetition-ones = subst (RM 0 _) (sym (⊕-identityˡ ones)) repetition-ones
+linear repetition-ones repetition-zero = subst (RM 0 _) (sym (⊕-identityʳ ones)) repetition-ones
+linear repetition-ones repetition-ones = subst (RM 0 _) (sym ones-⊕-ones) repetition-zero
+linear (full a) (full b) = full (a ⊕ b)
+linear (plotkin {u = u} {v} cu cv) (plotkin {u = u′} {v′} cu′ cv′) =
+  subst (RM _ _) (sym (trans (zipWith-++ _ u (u ⊕ v) u′ (u′ ⊕ v′)) (cong ((u ⊕ u′) ++_) (swap-middle u v u′ v′))))
+    (plotkin (linear cu cu′) (linear cv cv′))
+
+dist : ∀ {n} → Bits n → Bits n → ℕ
+dist a b = weight (a ⊕ b)
+
+private
+  ⊕-zero⇒≡ : ∀ {n} (a b : Bits n) → a ⊕ b ≡ zeros → a ≡ b
+  ⊕-zero⇒≡ [] [] _ = refl
+  ⊕-zero⇒≡ (false ∷ a) (false ∷ b) e = cong (false ∷_) (⊕-zero⇒≡ a b (cong tail′ e))
+    where tail′ : ∀ {n} → Bits (suc n) → Bits n
+          tail′ (_ ∷ x) = x
+  ⊕-zero⇒≡ (true ∷ a) (true ∷ b) e = cong (true ∷_) (⊕-zero⇒≡ a b (cong tail′ e))
+    where tail′ : ∀ {n} → Bits (suc n) → Bits n
+          tail′ (_ ∷ x) = x
+  ⊕-zero⇒≡ (false ∷ a) (true ∷ b) ()
+  ⊕-zero⇒≡ (true ∷ a) (false ∷ b) ()
+
+minimum-distance : ∀ {r m a b} → RM r m a → RM r m b → ¬ a ≡ b → 2 ^ (m ∸ r) ≤ dist a b
+minimum-distance {r} {m} {a} {b} ca cb a≢b with weight (a ⊕ b) in w
+... | zero = ⊥-elim (a≢b (⊕-zero⇒≡ a b (weight-zero (a ⊕ b) w)))
+... | suc k = subst (2 ^ (m ∸ r) ≤_) w (minimum-weight (linear ca cb) (subst (0 <_) (sym w) (s≤s z≤n)))
