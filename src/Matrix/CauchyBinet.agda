@@ -55,16 +55,15 @@ private
 ------------------------------------------------------------------------
 -- Unit rows
 
-private
-  I-diag : ∀ {n} (a : Fin n) → I a a ≈ 1#
-  I-diag Fin.zero = refl
-  I-diag (Fin.suc a) = I-diag a
+I-diag : ∀ {n} (a : Fin n) → I a a ≈ 1#
+I-diag Fin.zero = refl
+I-diag (Fin.suc a) = I-diag a
 
-  I-off : ∀ {n} {a b : Fin n} → ¬ a P.≡ b → I a b ≈ 0#
-  I-off {a = Fin.zero} {Fin.zero} ne = ⊥-elim (ne P.refl)
-  I-off {a = Fin.zero} {Fin.suc b} ne = refl
-  I-off {a = Fin.suc a} {Fin.zero} ne = refl
-  I-off {a = Fin.suc a} {Fin.suc b} ne = I-off (λ eq → ne (P.cong Fin.suc eq))
+I-off : ∀ {n} {a b : Fin n} → ¬ a P.≡ b → I a b ≈ 0#
+I-off {a = Fin.zero} {Fin.zero} ne = ⊥-elim (ne P.refl)
+I-off {a = Fin.zero} {Fin.suc b} ne = refl
+I-off {a = Fin.suc a} {Fin.zero} ne = refl
+I-off {a = Fin.suc a} {Fin.suc b} ne = I-off (λ eq → ne (P.cong Fin.suc eq))
 
 term-units-same : ∀ {d} (w : Vec (Fin m) d) → term (map I w) w ≈ 1#
 term-units-same [] = refl
