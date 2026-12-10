@@ -8,6 +8,7 @@
 --   Σ_j |m·c_j − N| = 2rt, so TV(p, U_m) = rt/(mN)  (`deviation`)
 --   m·Σ c_j² = N² + rt, so Σ p_j² = 1/m + rt/(mN²)  (`collision`)
 --   Σ_{j ∈ A} c_j = q·|A| + |A ∩ [0, r)|            (`event`)
+-- Accepting only x < q·m, every residue has q preimages (`accepted`).
 -- Here TV is half the L¹ distance; the divisions are left to the reader of
 -- these identities, so no rational arithmetic is needed.
 -- Provenance: agda-hash-signatures 73cf497,
@@ -70,19 +71,21 @@ module _ (m : ℕ) .{{_ : NonZero m}} where
     small : ∀ j x → x < m → P j x ≡ does (x ≟ j)
     small j x x<m = cong (λ y → does (y ≟ j)) (m<n⇒m%n≡m x<m)
 
-    whole : ∀ q j → j < m → count (q * m) (P j) ≡ q
-    whole zero j _ = refl
-    whole (suc q) j j<m = begin
-      count (m + q * m) (P j)                           ≡⟨ count-split m (q * m) (P j) ⟩
-      count m (P j) + count (q * m) (λ x → P j (m + x))  ≡⟨ cong₂ _+_ (trans (count-cong m (small j)) (present m j j<m)) (trans (count-cong (q * m) (λ x _ → shift j x)) (whole q j j<m)) ⟩
-      suc q ∎
-      where open ≡-Reasoning
+  -- Rejection sampling: accepting x < q·m, each residue j < m has exactly
+  -- q accepted preimages, so the accepted residue is uniform.
+  accepted : ∀ q j → j < m → count (q * m) (P j) ≡ q
+  accepted zero j _ = refl
+  accepted (suc q) j j<m = begin
+    count (m + q * m) (P j)                           ≡⟨ count-split m (q * m) (P j) ⟩
+    count m (P j) + count (q * m) (λ x → P j (m + x))  ≡⟨ cong₂ _+_ (trans (count-cong m (small j)) (present m j j<m)) (trans (count-cong (q * m) (λ x _ → shift j x)) (accepted q j j<m)) ⟩
+    suc q ∎
+    where open ≡-Reasoning
 
   -- #{x < q·m + r : x mod m = j} = q + [j < r] for j < m and r ≤ m.
   fibre : ∀ q r j → r ≤ m → j < m → count (q * m + r) (P j) ≡ q + below r j
   fibre q r j r≤m j<m = begin
     count (q * m + r) (P j)                               ≡⟨ count-split (q * m) r (P j) ⟩
-    count (q * m) (P j) + count r (λ x → P j (q * m + x))  ≡⟨ cong₂ _+_ (whole q j j<m) (trans (count-cong r residual) (once r j)) ⟩
+    count (q * m) (P j) + count r (λ x → P j (q * m + x))  ≡⟨ cong₂ _+_ (accepted q j j<m) (trans (count-cong r residual) (once r j)) ⟩
     q + below r j ∎
     where
     open ≡-Reasoning

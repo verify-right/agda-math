@@ -29,3 +29,7 @@ collision = L.collision
 -- Odd residues {1, 3} receive 3·2 + 1 = 7 of the 17 inputs.
 odd : total 5 (λ j → if ((j ≡ᵇ 1) ∨ (j ≡ᵇ 3)) then L.c j else 0) ≡ 7
 odd = trans (L.event (λ j → (j ≡ᵇ 1) ∨ (j ≡ᵇ 3))) refl
+
+-- Rejection sampling with m = 4, accepting x < 3·4: residue 2 has 3 preimages.
+accepted-example : count (3 * 4) (P 4 2) ≡ 3
+accepted-example = accepted 4 3 2 (ℕP.m<n⇒m<1+n (ℕP.n<1+n 2))
