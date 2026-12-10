@@ -39,27 +39,26 @@ open CommutativeRing K renaming (Carrier to Kc) hiding (refl; sym; trans)
 open import Ring.IntegerSolver K using (solve; _:=_; _:+_; _:*_; :-_; con)
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋)
 
-private
-  inv : ∀ x → x ≢ 0# → Kc
-  inv x ne = proj₁ (inverse x ne)
+inv : ∀ x → x ≢ 0# → Kc
+inv x ne = proj₁ (inverse x ne)
 
-  inv-r : ∀ x (ne : x ≢ 0#) → x * inv x ne ≡ 1#
-  inv-r x ne = proj₂ (inverse x ne)
+inv-r : ∀ x (ne : x ≢ 0#) → x * inv x ne ≡ 1#
+inv-r x ne = proj₂ (inverse x ne)
 
-  -- Cancel a nonzero factor: c·x = c·y ⇒ x = y.
-  cancel : ∀ c (ne : c ≢ 0#) {x y} → c * x ≡ c * y → x ≡ y
-  cancel c ne {x} {y} e = begin
-    x                      ≡⟨ sym (trans (cong (_* x) (inv-r c ne)) (*-identityˡ x)) ⟩
-    (c * i) * x            ≡⟨ solve 3 (λ c i x → (c :* i) :* x := i :* (c :* x)) refl c i x ⟩
-    i * (c * x)            ≡⟨ cong (i *_) e ⟩
-    i * (c * y)            ≡⟨ solve 3 (λ c i y → i :* (c :* y) := (c :* i) :* y) refl c i y ⟩
-    (c * i) * y            ≡⟨ trans (cong (_* y) (inv-r c ne)) (*-identityˡ y) ⟩
-    y ∎
-    where i = inv c ne
+-- Cancel a nonzero factor: c·x = c·y ⇒ x = y.
+cancel : ∀ c (ne : c ≢ 0#) {x y} → c * x ≡ c * y → x ≡ y
+cancel c ne {x} {y} e = begin
+  x                      ≡⟨ sym (trans (cong (_* x) (inv-r c ne)) (*-identityˡ x)) ⟩
+  (c * i) * x            ≡⟨ solve 3 (λ c i x → (c :* i) :* x := i :* (c :* x)) refl c i x ⟩
+  i * (c * x)            ≡⟨ cong (i *_) e ⟩
+  i * (c * y)            ≡⟨ solve 3 (λ c i y → i :* (c :* y) := (c :* i) :* y) refl c i y ⟩
+  (c * i) * y            ≡⟨ trans (cong (_* y) (inv-r c ne)) (*-identityˡ y) ⟩
+  y ∎
+  where i = inv c ne
 
-  -- A field has no zero divisors.
-  product-nonzero : ∀ {x y} → x ≢ 0# → y ≢ 0# → x * y ≢ 0#
-  product-nonzero {x} {y} nx ny xy = ny (cancel x nx (trans xy (sym (zeroʳ x))))
+-- A field has no zero divisors.
+product-nonzero : ∀ {x y} → x ≢ 0# → y ≢ 0# → x * y ≢ 0#
+product-nonzero {x} {y} nx ny xy = ny (cancel x nx (trans xy (sym (zeroʳ x))))
 
 ------------------------------------------------------------------------
 -- The ratio set and the map ρ(r) = r/(1 − r)
