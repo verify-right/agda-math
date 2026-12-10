@@ -9,7 +9,12 @@
 --   * `field-inverse`: if f is irreducible and f ∤ a, then a has an
 --     inverse modulo f. With `Congruence.quotient f` this makes F[X]/(f)
 --     a field: a field extension of F of degree d + 1, with basis
---     1, X, …, X^d given by remainders (`Euclid.divide`).
+--     1, X, …, X^d given by remainders (`reduce`, `unique-representative`).
+--   * `hermite`: for distinct points aᵢ with multiplicities mᵢ and target
+--     residues uᵢ, some x satisfies x ≡ uᵢ mod (X − aᵢ)^mᵢ (Hermite
+--     interpolation; the residue mod (X − a)^m records the Hasse derivatives
+--     of order < m at a). X − a and X − b are coprime with explicit Bézout
+--     coefficients (`lin-coprime`).
 -- Reference: S. Lang, Algebra, rev. 3rd ed., GTM 211, Springer, 2002,
 --   Chapter V, §1, Proposition 1.1 and Chapter IV, §1 (F[X]/(p) for
 --   irreducible p is a field).
@@ -40,12 +45,14 @@ open P using (_:=_; _:+_; _:*_; :-_; _:-_)
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties as ℕP
 open import Data.List.Base using (List; []; _∷_; length)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
 import Data.Empty
 open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst)
 open import Relation.Binary.Reasoning.Setoid (CommutativeRing.setoid polyRing)
 
 -- Fields have no zero divisors.
@@ -259,3 +266,59 @@ unique-representative {f} {d} {r} {s} D lr ls (mod (divides c e)) with view (r +
     where import Data.List.Properties
   length-sub (a ∷ r) [] = ℕP.≤-refl
   length-sub (a ∷ r) (b ∷ s) = s≤s (length-sub r s)
+
+------------------------------------------------------------------------
+-- Hermite interpolation (residue form).
+
+open import Algebra.Polynomial.Roots isField _≟_ using (lin)
+
+-- (a − b)⁻¹·((X − b) − (X − a)) = 1.
+lin-coprime : ∀ {a b} → a ≢ b → Coprime (lin a) (lin b)
+lin-coprime {a} {b} a≢b = bezout-data (const (- c)) (const c) (coeffs go)
+  where
+  d≢0 : a + (- b) ≢ 0#
+  d≢0 z = a≢b (trans (S.solve 2 (λ a b → a S.:= (a S.:+ (S.:- b)) S.:+ b) refl a b)
+    (trans (cong (_+ b) z) (S.solve 1 (λ b → S.con (+ 0) S.:+ b S.:= b) refl b)))
+    where import Ring.IntegerSolver Ring as S
+          open import Data.Integer.Base using (+_)
+  c = proj₁ (inverse (a + (- b)) d≢0)
+  cd : (a + (- b)) * c ≡ 1#
+  cd = proj₂ (inverse (a + (- b)) d≢0)
+  go : ∀ n → coeff (const 1#) n ≡ coeff (const (- c) *ₚ lin a +ₚ const c *ₚ lin b) n
+  go n = sym (trans (coeff-+ (const (- c) *ₚ lin a) (const c *ₚ lin b) n)
+    (trans (cong₂ _+_ (trans (at (const-* (- c) (lin a)) n) (coeff-· (- c) (lin a) n))
+                      (trans (at (const-* c (lin b)) n) (coeff-· c (lin b) n))) (final n)))
+    where
+    import Ring.IntegerSolver Ring as S
+    open import Data.Integer.Base using (+_)
+    final : ∀ n → (- c) * coeff (lin a) n + c * coeff (lin b) n ≡ coeff (const 1#) n
+    final zero = trans (S.solve 3 (λ a b c → (S.:- c) S.:* (S.:- a) S.:+ c S.:* (S.:- b) S.:= (a S.:+ (S.:- b)) S.:* c) refl a b c) cd
+    final (suc zero) = S.solve 1 (λ c → (S.:- c) S.:* S.con (+ 1) S.:+ c S.:* S.con (+ 1) S.:= S.con (+ 0)) refl c
+    final (suc (suc n)) = S.solve 1 (λ c → (S.:- c) S.:* S.con (+ 0) S.:+ c S.:* S.con (+ 0) S.:= S.con (+ 0)) refl c
+
+-- Points with multiplicities and target residues.
+data Nodes : Set where
+  [] : Nodes
+  node : A → ℕ → Poly → Nodes → Nodes
+
+points : Nodes → List A
+points [] = []
+points (node a _ _ ns) = a ∷ points ns
+
+residues : Nodes → Residues
+residues [] = []
+residues (node a m u ns) = (power (lin a) m , u) ∷ residues ns
+
+private
+  -- (X − a)^m is coprime to every (X − b)^n with b ≠ a, hence to their product.
+  separate : ∀ a m ns → All (a ≢_) (points ns) → Coprime (power (lin a) m) (modulus (residues ns))
+  separate a m [] [] = coprime-one _
+  separate a m (node b n u ns) (a≢b ∷ rest) = coprime-* (coprime-pow m n (lin-coprime a≢b)) (separate a m ns rest)
+
+-- For distinct points aᵢ, some x has x ≡ uᵢ modulo (X − aᵢ)^mᵢ for all i.
+hermite : ∀ ns → AllPairs _≢_ (points ns) → Σ Poly λ x → Solves x (residues ns)
+hermite ns distinct = crt-many (residues ns) (separated ns distinct)
+  where
+  separated : ∀ ns → AllPairs _≢_ (points ns) → Separated (residues ns)
+  separated [] [] = []
+  separated (node a m u ns) (fresh ∷ rest) = separate a m ns fresh ∷ separated ns rest

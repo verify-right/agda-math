@@ -86,3 +86,20 @@ lift-values′ = refl
 -- X³ ≡ −X modulo X² + 1: the canonical representative of X³ is 6X.
 cube : proj₁ (reduce f-degree (0F ∷ 0F ∷ 0F ∷ 1F ∷ [])) ≈ₚ (0F ∷ 6F ∷ [])
 cube = from-yes (proj₁ (reduce f-degree (0F ∷ 0F ∷ 0F ∷ 1F ∷ [])) ≈? (0F ∷ 6F ∷ []))
+
+-- Hermite interpolation in 𝔽₇[X]: x ≡ 3 + 4(X − 1) mod (X − 1)² and
+-- x ≡ 5 mod (X − 2). Then x(1) = 3 and x(2) = 5.
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
+
+nodes : Nodes
+nodes = node 1F 2 (6F ∷ 4F ∷ []) (node 2F 1 (5F ∷ []) [])
+
+hermite-x : Poly
+hermite-x = proj₁ (hermite nodes (((λ ()) ∷ []) ∷ [] ∷ []))
+
+value-1 : eval hermite-x 1F ≡ 3F
+value-1 = refl
+
+value-2 : eval hermite-x 2F ≡ 5F
+value-2 = refl
