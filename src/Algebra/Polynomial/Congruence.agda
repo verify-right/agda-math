@@ -10,6 +10,10 @@
 --   * `crt`: for coprime a, b every pair (u, v) of residues has a common
 --     lift x ≈[ a ] u, x ≈[ b ] v; `crt-unique`: a ∣ z and b ∣ z imply
 --     ab ∣ z, so the lift is unique modulo ab.
+--   * `coprime-*`, `coprime-pow`: a coprime to b and c is coprime to bc;
+--     coprimality passes to powers. `crt-many`: residues modulo a list of
+--     moduli, each coprime to the product of the later ones, have a common
+--     lift.
 -- No inverses of coefficients are needed: Bézout coefficients are data.
 -- Over a field they are computed by `Algebra.Polynomial.Euclid`.
 -- Reference: S. Lang, Algebra, rev. 3rd ed., GTM 211, Springer, 2002,
@@ -29,6 +33,7 @@ module Algebra.Polynomial.Congruence {A : Set}
 open import Algebra.Polynomial.Base isRing
 open import Algebra.Bundles using (CommutativeRing)
 open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.List.Base using ([])
 import Ring.IntegerSolver polyRing as P
 open P using (_:=_; _:+_; _:*_; :-_; _:-_)
@@ -193,3 +198,73 @@ crt-unique {a} {b} {z} (bezout-data s t e) (divides w ew) (divides y ey) = divid
   s *ₚ a *ₚ z +ₚ t *ₚ b *ₚ z              ≈⟨ +-cong (*-congʳ (s *ₚ a) ey) (*-congʳ (t *ₚ b) ew) ⟩
   s *ₚ a *ₚ (y *ₚ b) +ₚ t *ₚ b *ₚ (w *ₚ a) ≈⟨ P.solve 6 (λ s a y b t w → s :* a :* (y :* b) :+ t :* b :* (w :* a) := (s :* y :+ t :* w) :* (a :* b)) ≈-refl s a y b t w ⟩
   (s *ₚ y +ₚ t *ₚ w) *ₚ (a *ₚ b)          ∎)
+
+------------------------------------------------------------------------
+-- Products of coprime polynomials.
+
+-- 1 = (s a + t b)(s′ a + t′ c) = (s s′ a + s t′ c + t s′ b)·a + (t t′)·(b c).
+coprime-* : ∀ {a b c} → Coprime a b → Coprime a c → Coprime a (b *ₚ c)
+coprime-* {a} {b} {c} (bezout-data s t e) (bezout-data s′ t′ e′) =
+  bezout-data (s *ₚ s′ *ₚ a +ₚ s *ₚ t′ *ₚ c +ₚ t *ₚ s′ *ₚ b) (t *ₚ t′) (begin
+    const 1#                                       ≈⟨ ≈-sym (*-identityʳ (const 1#)) ⟩
+    const 1# *ₚ const 1#                           ≈⟨ *-cong e e′ ⟩
+    (s *ₚ a +ₚ t *ₚ b) *ₚ (s′ *ₚ a +ₚ t′ *ₚ c)     ≈⟨ P.solve 7 (λ s t s′ t′ a b c →
+        (s :* a :+ t :* b) :* (s′ :* a :+ t′ :* c)
+          := (s :* s′ :* a :+ s :* t′ :* c :+ t :* s′ :* b) :* a :+ (t :* t′) :* (b :* c)) ≈-refl s t s′ t′ a b c ⟩
+    (s *ₚ s′ *ₚ a +ₚ s *ₚ t′ *ₚ c +ₚ t *ₚ s′ *ₚ b) *ₚ a +ₚ (t *ₚ t′) *ₚ (b *ₚ c) ∎)
+
+coprime-one : ∀ a → Coprime a (const 1#)
+coprime-one a = bezout-data [] (const 1#) (≈-sym (≈-trans (+-cong (zero-* a ≈-refl) ≈-refl) (*-identityˡ (const 1#))))
+
+-- aᵐ and bⁿ are coprime when a and b are.
+power : Poly → ℕ → Poly
+power p zero = const 1#
+power p (suc m) = p *ₚ power p m
+
+coprime-powʳ : ∀ {a b} n → Coprime a b → Coprime a (power b n)
+coprime-powʳ {a} zero C = coprime-one a
+coprime-powʳ (suc n) C = coprime-* C (coprime-powʳ n C)
+
+coprime-pow : ∀ {a b} m n → Coprime a b → Coprime (power a m) (power b n)
+coprime-pow m n C = coprime-sym (coprime-powʳ m (coprime-sym (coprime-powʳ n C)))
+
+------------------------------------------------------------------------
+-- Chinese remainder theorem for several moduli.
+
+-- Moduli and target residues; each modulus is coprime to the product of
+-- the later ones.
+data Residues : Set where
+  [] : Residues
+  _∷_ : Poly × Poly → Residues → Residues
+
+modulus : Residues → Poly
+modulus [] = const 1#
+modulus ((m , _) ∷ rs) = m *ₚ modulus rs
+
+data Separated : Residues → Set where
+  [] : Separated []
+  _∷_ : ∀ {m u rs} → Coprime m (modulus rs) → Separated rs → Separated ((m , u) ∷ rs)
+
+data Solves (x : Poly) : Residues → Set where
+  [] : Solves x []
+  _∷_ : ∀ {m u rs} → x ≈[ m ] u → Solves x rs → Solves x ((m , u) ∷ rs)
+
+-- x ≡ y modulo the product transfers a solution.
+private
+  mod-divisor : ∀ {m n x y} → x ≈[ m *ₚ n ] y → x ≈[ n ] y
+  mod-divisor {m} {n} {x} {y} (mod (divides c e)) = mod (divides (c *ₚ m) (≈-trans e (≈-sym (*-assoc c m n))))
+
+  mod-divisorˡ : ∀ {m n x y} → x ≈[ m *ₚ n ] y → x ≈[ m ] y
+  mod-divisorˡ {m} {n} {x} {y} (mod (divides c e)) = mod (divides (c *ₚ n)
+    (≈-trans e (≈-trans (*-congʳ c (*-comm m n)) (≈-sym (*-assoc c n m)))))
+
+  solves-transfer : ∀ {x y} rs → x ≈[ modulus rs ] y → Solves y rs → Solves x rs
+  solves-transfer [] _ [] = []
+  solves-transfer ((m , u) ∷ rs) e (h ∷ hs) = mod-trans (mod-divisorˡ {m} {modulus rs} e) h ∷ solves-transfer rs (mod-divisor {m} e) hs
+
+crt-many : ∀ rs → Separated rs → Σ Poly λ x → Solves x rs
+crt-many [] [] = [] , []
+crt-many ((m , u) ∷ rs) (C ∷ S) =
+  let y , hy = crt-many rs S
+      x , xm , xn = crt C u y
+  in x , xm ∷ solves-transfer rs xn hy
