@@ -14,3 +14,7 @@ values = refl
 
 pair : ff 2 (1 Data.Nat.Base.+ 1) Data.Nat.Base.* ff 5 1 Data.Nat.Base.* ff 5 1 ≤ ff 5 (1 Data.Nat.Base.+ 1) Data.Nat.Base.* ff 2 1 Data.Nat.Base.* ff 2 1
 pair = submultiplicative 5 2 1 1 (s≤s (s≤s z≤n))
+
+-- n = 5, w = 2, s = 2: (2)_2·5² = 50 ≤ (5)_2·2² = 80.
+bernoulli : ff 2 2 Data.Nat.Base.* 5 Data.Nat.Base.^ 2 ≤ ff 5 2 Data.Nat.Base.* 2 Data.Nat.Base.^ 2
+bernoulli = bernoulli-domination 5 2 2 (s≤s (s≤s z≤n))

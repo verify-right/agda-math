@@ -21,7 +21,8 @@
 --   fixed-weight version in the HQC report).
 module Combinatorics.SliceCorrelation where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; z≤n; s≤s)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _≤_; z≤n; s≤s; _^_)
+import Data.Nat.Base
 import Data.Nat.Properties as NP
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
 open import Relation.Binary.PropositionalEquality
@@ -106,4 +107,45 @@ submultiplicative n w a b w≤n = begin
   arrange : ∀ p q r s → p * q * r * s ≡ (p * r) * (q * s)
   arrange = solve-∀
   arrange′ : ∀ p r q s → (p * r) * (q * s) ≡ r * q * p * s
+  arrange′ = solve-∀
+
+-- q_s ≤ (w/n)^s: (w)_s·nˢ ≤ (n)_s·wˢ for w ≤ n (`bernoulli-domination`).
+-- So every s-set is in X at most as often as under independent
+-- Bernoulli(w/n) coordinates, and factorial moments of slice counts are
+-- at most the Bernoulli ones: E[C(|X ∩ T|, s)] = C(|T|, s)·q_s ≤ C(|T|, s)(w/n)^s.
+ff-mono : ∀ {x y} → x ≤ y → ∀ s → ff x s ≤ ff y s
+ff-mono _ zero = NP.≤-refl
+ff-mono z≤n (suc s) = z≤n
+ff-mono (s≤s le) (suc s) = NP.*-mono-≤ (s≤s le) (ff-mono le s)
+
+bernoulli-domination : ∀ n w s → w ≤ n → ff w s * n ^ s ≤ ff n s * w ^ s
+bernoulli-domination n w zero _ = NP.≤-refl
+bernoulli-domination n w (suc s) w≤n with ff w s in e
+... | zero = NP.≤-trans (NP.≤-reflexive (cong (_* n ^ suc s) vanish)) z≤n
+  where
+  vanish : ff w (suc s) ≡ 0
+  vanish = trans (cong (ff w) (NP.+-comm 1 s)) (trans (ff-split w s 1) (cong (_* ff (w ∸ s) 1) e))
+... | suc p with ff n s in e₂
+...   | zero with () ← NP.≤-trans (NP.≤-reflexive (sym e)) (NP.≤-trans (ff-mono w≤n s) (NP.≤-reflexive e₂))
+...   | suc p₂ = NP.*-cancelʳ-≤ (ff w (suc s) * n ^ suc s) (ff n (suc s) * w ^ suc s) (suc p * ff n s)
+    {{NP.m*n≢0 (suc p) (ff n s) {{_}} {{Data.Nat.Base.>-nonZero (subst (0 Data.Nat.Base.<_) (sym e₂) (s≤s z≤n))}}}} (begin
+  ff w (suc s) * n ^ suc s * (suc p * ff n s)
+    ≡⟨ arrange (ff w (suc s)) n (n ^ s) (suc p) (ff n s) ⟩
+  (ff w (suc s) * ff n s * n) * (suc p * n ^ s)
+    ≤⟨ NP.*-mono-≤ joint (NP.≤-trans (NP.≤-reflexive (cong (_* n ^ s) (sym e))) (bernoulli-domination n w s w≤n)) ⟩
+  (ff n (suc s) * suc p * w) * (ff n s * w ^ s)
+    ≡⟨ arrange′ (ff n (suc s)) (suc p) w (ff n s) (w ^ s) ⟩
+  ff n (suc s) * w ^ suc s * (suc p * ff n s) ∎)
+  where
+  open NP.≤-Reasoning
+  ff1 : ∀ x → ff x 1 ≡ x
+  ff1 zero = refl
+  ff1 (suc x) = NP.*-identityʳ (suc x)
+  joint : ff w (suc s) * ff n s * n ≤ ff n (suc s) * suc p * w
+  joint = subst₂ _≤_ (cong₂ (λ a b → ff w a * ff n s * b) (NP.+-comm s 1) (ff1 n))
+                     (trans (cong₂ (λ a b → ff n a * b * ff w 1) (NP.+-comm s 1) e) (cong (λ b → ff n (suc s) * suc p * b) (ff1 w)))
+                     (submultiplicative n w s 1 w≤n)
+  arrange : ∀ a n m p f → a * (n * m) * (p * f) ≡ (a * f * n) * (p * m)
+  arrange = solve-∀
+  arrange′ : ∀ a p w f m → (a * p * w) * (f * m) ≡ a * (w * m) * (p * f)
   arrange′ = solve-∀
