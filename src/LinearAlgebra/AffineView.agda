@@ -6,10 +6,11 @@
 -- o′ = o + B·d, the translation x ↦ x − d of F^m carries one count to the
 -- other (`same-law`). For views Y_w = A·w + B·X of witnesses w this gives
 -- equal laws when A(w′ − w) = B·d; whether A(ker C) ⊆ im B can be checked
--- on a kernel basis with `LinearAlgebra.AffineSolve.decide`.
+-- on a kernel basis with `LinearAlgebra.AffineSolve.decide`. Conversely,
+-- equal laws force o′ − o ∈ im B (`converse`).
 -- Source: ePrint 2026/2880, Remark 7, Theorems 4–5, Appendix D.5;
---   ePrint 2025/1085, Theorem 4 (the sufficient direction of the
---   joint-image criterion).
+--   ePrint 2025/1085, Theorem 4 (the
+--   joint-image criterion and its converse).
 open import Algebra.Structures using (IsCommutativeRing)
 open import Data.Nat.Base using (ℕ)
 open import Data.Fin.Base using (Fin)
