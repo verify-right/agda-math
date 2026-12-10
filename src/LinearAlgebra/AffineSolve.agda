@@ -113,12 +113,6 @@ module _ {m n : ℕ} (M : Matrix m n) (b : Row m) where
         dot-comm u v = Algebra.Properties.CommutativeMonoid.Sum.sum-cong-≋ (CommutativeRing.+-commutativeMonoid Field) {n} (λ k → CommutativeRing.*-comm Field (u k) (v k))
           where import Algebra.Properties.CommutativeMonoid.Sum
 
-      project-cong : ∀ {k} (ε : Echelon k) {x y : Row k} → x ≐ y → project ε x ≐ project ε y
-      project-cong end eq ()
-      project-cong (free ε) eq Fin.zero = eq Fin.zero
-      project-cong (free ε) eq (Fin.suc i) = project-cong ε (λ j → eq (Fin.suc j)) i
-      project-cong (pivot r ε) eq i = project-cong ε (λ j → eq (Fin.suc j)) i
-
     to : Row nullity → Row n
     to u k = x₀ k + generate u k
 

@@ -174,6 +174,12 @@ project end x ()
 project (free e) x = cons (x Fin.zero) (project e (tail x))
 project (pivot r e) x = project e (tail x)
 
+project-cong : ∀ {k} (ε : Echelon k) {x y : Row k} → x ≐ y → project ε x ≐ project ε y
+project-cong end eq ()
+project-cong (free ε) eq Fin.zero = eq Fin.zero
+project-cong (free ε) eq (Fin.suc i) = project-cong ε (λ j → eq (Fin.suc j)) i
+project-cong (pivot r ε) eq i = project-cong ε (λ j → eq (Fin.suc j)) i
+
 valid : ∀ {n} (e : Echelon n) u → Fits e (encode e u)
 valid end u = tt
 valid (free e) u = valid e (tail u)
