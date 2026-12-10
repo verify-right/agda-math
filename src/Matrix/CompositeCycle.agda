@@ -11,10 +11,9 @@
 -- (`weight-orbits`), and
 --   Σ_x weight x = (Σ_{z ∈ (Fin q)^m} cyc z)^d                (`enumerator`).
 -- For q = 2 and T(a, b) = U^b·V^(a∧b), the left side is Σ_x U^|x| V^T(x)
--- with T(x) = #{i : xᵢ = x_{i+h} = 1}, and Σ_z cyc z is the cycle
--- enumerator, equal to tr [[1, U], [1, UV]]^m (`Matrix.Transfer.cycles`,
--- stated there over list-indexed words; that identification is not
--- repeated here).
+-- with T(x) = #{i : xᵢ = x_{i+h} = 1}, and Σ_z cyc z = tr(T^m) is the
+-- cycle enumerator tr [[1, U], [1, UV]]^m (`Matrix.CycleWeight.cycle-trace`):
+--   Σ_x weight x = tr(T^m)^d                                    (`enumerator-trace`).
 -- Source: ePrint 2025/2180, Section 4, Theorems 2–5 (composite-length
 --   overlap enumerator); finite permutation generalization.
 open import Algebra.Bundles using (CommutativeSemiring)
@@ -48,6 +47,9 @@ open Prod using () renaming (sum to ∏; sum-cong-≋ to ∏-cong)
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
 open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum; *-distribʳ-sum)
 open import Counting.WeightedFinite *-commutativeMonoid using () renaming (sum-combine to ∏-combine)
+open import Matrix.CycleWeight R q T using (next; cycle-weight; cycle-trace)
+import Data.List.Base as List
+import Matrix.Transfer R (List.allFin q) as Tr
 
 ------------------------------------------------------------------------
 -- Successors.
@@ -55,10 +57,6 @@ open import Counting.WeightedFinite *-commutativeMonoid using () renaming (sum-c
 -- i + h on ℤ/n.
 shiftₙ : Fin n → Fin n
 shiftₙ i = fromℕ< (m%n<n (toℕ i + h) n)
-
--- j + 1 on ℤ/m.
-next : Fin m → Fin m
-next j = fromℕ< (m%n<n (suc (toℕ j)) m)
 
 σ : Fin d × Fin m → Fin n
 σ = Inverse.to orbits
@@ -107,7 +105,7 @@ weight : Vec (Fin q) n → Carrier
 weight x = ∏ {n} (λ i → T (lookup x i) (lookup x (shiftₙ i)))
 
 cyc : Vec (Fin q) m → Carrier
-cyc z = ∏ {m} (λ j → T (lookup z j) (lookup z (next j)))
+cyc = cycle-weight m
 
 -- Labellings of ℤ/n are labellings of the d cycles.
 relabel : Vec (Vec (Fin q) m) d ↔ Vec (Fin q) n
@@ -176,3 +174,11 @@ enumerator = begin
   Σ[ vectorsᴱ (vectors q m) d ] (λ y → ∏ {d} (λ a → cyc (lookup y a)))
     ≈⟨ power-sum (vectors q m) cyc d ⟩
   (Σ[ vectors q m ] cyc) ^ d ∎
+
+-- With m = k + 1: Σ_x weight x = (tr T^(k+1))^d.
+enumerator-trace : ∀ k → m ≡ suc k → Σ[ vectors q n ] weight ≈ (Tr.Σ (λ a → Tr.power T k a a)) ^ d
+enumerator-trace k m≡ = trans enumerator (^-congˡ d (cycles m≡))
+  where
+  open import Algebra.Properties.Semiring.Exp semiring using (^-congˡ)
+  cycles : ∀ {M} .{{_ : NonZero M}} → M ≡ suc k → Σ[ vectors q M ] (cycle-weight M) ≈ Tr.Σ (λ a → Tr.power T k a a)
+  cycles P.refl = cycle-trace k

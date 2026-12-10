@@ -17,6 +17,8 @@ T 1F 1F = 0
 T _ _ = 1
 
 open import Matrix.CompositeCycle ℕP.+-*-commutativeSemiring 2 T 4 2
+import Data.List.Base as List
+import Matrix.Transfer ℕP.+-*-commutativeSemiring (List.allFin 2) as Tr
 open import Counting.Finite using (vectors)
 open import Counting.WeightedFinite ℕP.+-0-commutativeMonoid using (Σ[_])
 
@@ -28,3 +30,7 @@ cycle-count = refl
 
 factorized : Σ[ vectors 2 4 ] weight ≡ 3 ^ 2
 factorized = enumerator
+
+-- The cycle sum is the trace of the transfer matrix [[1, 1], [1, 0]]²: 2 + 1 = 3.
+trace-form : Σ[ vectors 2 4 ] weight ≡ (Tr.Σ (λ a → Tr.power T 1 a a)) ^ 2
+trace-form = enumerator-trace 1 refl
