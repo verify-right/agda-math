@@ -136,6 +136,37 @@ monic-above zero f (suc n) _ = refl
 monic-above (suc d) f (suc n) (s≤s lt) = monic-above d (λ k → f (suc k)) n lt
 
 ------------------------------------------------------------------------
+-- Monic normal form: b = c·m with c the leading coefficient of b.
+
+module Normal {b d} (D : Degree b d) where
+  c = lc D
+  ci = proj₁ (inverse c (leading D))
+  cci : c * ci ≡ 1#
+  cci = proj₂ (inverse c (leading D))
+  -- The lower coefficients of the monic associate m = c⁻¹·b.
+  g : Vec A d
+  g = lowVec d (λ n → ci * coeff b n)
+  m = monic g
+
+  b≈ : b ≈ₚ c · m
+  b≈ = coeffs λ n → sym (trans (coeff-· c m n) (go n))
+    where
+    go : ∀ n → c * coeff m n ≡ coeff b n
+    go n with ℕP.<-cmp n d
+    ... | tri< lt _ _ = trans (cong (c *_) (monic-below d _ n lt))
+      (trans (sym (CommutativeRing.*-assoc Ring c ci _)) (trans (cong (_* coeff b n) cci) (CommutativeRing.*-identityˡ Ring _)))
+    ... | tri≈ _ refl _ = trans (cong (c *_) (monic-top d _)) (*-1 c)
+    ... | tri> _ _ gt = trans (cong (c *_) (monic-above d _ n gt)) (trans (zeroʳ c) (sym (above D n gt)))
+
+  m≈ : m ≈ₚ ci · b
+  m≈ = ≈-sym (begin
+    ci · b          ≈⟨ ·-cong refl b≈ ⟩
+    ci · (c · m)    ≈⟨ ·-· ci c m ⟩
+    (ci * c) · m    ≈⟨ ·-cong (trans (CommutativeRing.*-comm Ring ci c) cci) ≈-refl ⟩
+    1# · m          ≈⟨ coeffs (λ n → trans (coeff-· 1# m n) (CommutativeRing.*-identityˡ Ring _)) ⟩
+    m               ∎)
+
+------------------------------------------------------------------------
 -- Division with remainder.
 
 record Division (a b : Poly) (d : ℕ) : Set where
@@ -155,31 +186,9 @@ divide a b {d} D = record
       (ci · q₀) *ₚ b +ₚ r      ∎
   ; short = VecP.length-toList (M.remainder g (fromList a)) }
   where
-  c = lc D
-  ci = proj₁ (inverse c (leading D))
-  cci : c * ci ≡ 1#
-  cci = proj₂ (inverse c (leading D))
-  g = lowVec d (λ n → ci * coeff b n)
-  m = monic g
+  open Normal D
   q₀ = toList (M.quotient g (fromList a))
   r = toList (M.remainder g (fromList a))
-  -- b = c·m coefficientwise.
-  b≈ : b ≈ₚ c · m
-  b≈ = coeffs λ n → sym (trans (coeff-· c m n) (go n))
-    where
-    go : ∀ n → c * coeff m n ≡ coeff b n
-    go n with ℕP.<-cmp n d
-    ... | tri< lt _ _ = trans (cong (c *_) (monic-below d _ n lt))
-      (trans (sym (CommutativeRing.*-assoc Ring c ci _)) (trans (cong (_* coeff b n) cci) (CommutativeRing.*-identityˡ Ring _)))
-    ... | tri≈ _ refl _ = trans (cong (c *_) (monic-top d _)) (*-1 c)
-    ... | tri> _ _ gt = trans (cong (c *_) (monic-above d _ n gt)) (trans (zeroʳ c) (sym (above D n gt)))
-  m≈ : m ≈ₚ ci · b
-  m≈ = ≈-sym (begin
-    ci · b          ≈⟨ ·-cong refl b≈ ⟩
-    ci · (c · m)    ≈⟨ ·-· ci c m ⟩
-    (ci * c) · m    ≈⟨ ·-cong (trans (CommutativeRing.*-comm Ring ci c) cci) ≈-refl ⟩
-    1# · m          ≈⟨ coeffs (λ n → trans (coeff-· 1# m n) (CommutativeRing.*-identityˡ Ring _)) ⟩
-    m               ∎)
 
 ------------------------------------------------------------------------
 -- Greatest common divisors with Bézout coefficients.
