@@ -1,7 +1,8 @@
 {-# OPTIONS --safe --without-K #-}
 -- ℤ/5 with S = {0, 1, 2} (w = 3): the only 3-term progression is 0, 1, 2
 -- with middle 1, so M = 2 (x, y = 0, 2 or 2, 0) and D = 0; hence
--- E = 2·9 − 3 + 2·2 = 19 (`energy-value`, `counts`).
+-- E = 2·9 − 3 + 2·2 = 19 (`energy-value`, `counts`); A = 1 (`half`).
+-- For S′ = {0, 1, 2, 3}: Q = 1 and D = 8Q = 8 (`one-pairing`, `eight`).
 module Combinatorics.EnergyDecompositionExample where
 
 open import Data.Fin.Base using (Fin)
@@ -224,6 +225,7 @@ S 2F = true
 S _ = false
 
 open import Combinatorics.EnergyDecomposition _⊕_ comm cancel halve S
+import Combinatorics.EnergyDecomposition
 
 energy-value : energy ≡ 19
 energy-value = refl
@@ -233,3 +235,19 @@ counts = refl
 
 none : distinct ≡ 0
 none = refl
+
+half : progressions-half ≡ 1
+half = refl
+
+-- S′ = {0, 1, 2, 3}: the pairing 0 + 3 = 1 + 2 is the only one, so Q = 1, D = 8.
+S′ : Fin 5 → Bool
+S′ 4F = false
+S′ _ = true
+
+module Four = Combinatorics.EnergyDecomposition _⊕_ comm cancel halve S′
+
+one-pairing : Four.quadruples-canonical ≡ 1
+one-pairing = refl
+
+eight : Four.distinct ≡ 8
+eight = refl

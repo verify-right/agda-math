@@ -6,10 +6,12 @@
 -- a ⊕ a = c ⊕ c ⇒ a = c (ℤ/n for odd n). For S ⊆ G of size w the ordered
 -- energy E = #{(a, b, c, d) ∈ S⁴ : a ⊕ b = c ⊕ d} satisfies
 --   E + w = 2w² + 2M + D                                   (`decomposition`)
+--   M = 2A, D = 8Q, E + w = 2w² + 4A + 8Q   (`progressions`, `quadruples`, `four-eight`)
 -- where M = #{(m, x, y) ∈ S³ : x ⊕ y = m ⊕ m, x ≠ m} counts ordered
--- 3-term progressions by their middle m (M = 2A for A unordered 3-APs)
--- and D counts solutions with a, b, c, d pairwise distinct (D = 8Q for Q
--- quadruple sets with an equal-sum pairing). So E = 2w² − w + 2M + D:
+-- 3-term progressions by their middle m, D counts solutions with a, b, c, d
+-- pairwise distinct, A counts progressions by middle with ends x < y, and
+-- Q counts solutions with a < b, c < d, a < c (one per 4-set with an
+-- equal-sum pairing; without 2-torsion a 4-set has at most one). So E = 2w² − w + 2M + D:
 -- the trivial solutions {a, b} = {c, d} contribute 2w² − w, and
 -- Y = E − (2w² − w) = 2M + D is a nonnegative combination.
 -- Proof: split [a ⊕ b = c ⊕ d] pointwise by a = c; a = d; a = b; c = d
@@ -335,3 +337,254 @@ decomposition = begin
   arrange = solve-∀
   arrange′ : ∀ q m x → q + q + m + m + x ≡ 2 * q + 2 * m + x
   arrange′ = solve-∀
+
+------------------------------------------------------------------------
+-- Symmetry: M = 2A and D = 8Q.
+--
+-- Order G by the order of Fin N. A counts 3-term progressions by their
+-- middle with ordered ends x < y; Q counts solutions with a < b, c < d and
+-- a < c, one per 4-set with an equal-sum pairing (a 4-set has at most one
+-- such pairing without 2-torsion). Swapping x, y, then a, b, then c, d,
+-- then the pairs, shows (`progressions`, `quadruples`)
+--   M = 2A,   D = 8Q,   so   E = 2w² − w + 4A + 8Q.
+
+open import Data.Fin.Properties using (<-cmp)
+import Data.Nat.Base
+open import Relation.Nullary.Reflects using (ofʸ; ofⁿ)
+open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
+
+_≺_ : Fin N → Fin N → Bool
+x ≺ y = F.toℕ x Data.Nat.Base.<ᵇ F.toℕ y
+
+-- All six inequalities and the equation.
+δ : Fin N → Fin N → Fin N → Fin N → ℕ
+δ a b c d = ι (not (a ≐ c)) * ι (not (a ≐ d)) * ι (not (a ≐ b)) * ι (not (c ≐ d)) * ι (not (b ≐ c)) * ι (not (b ≐ d)) * ι ((a ⊕ b) ≐ (c ⊕ d))
+
+progressions-half quadruples-canonical : ℕ
+progressions-half = Σ λ m → Σ λ x → Σ λ y → σ m * σ x * σ y * (ι (x ≺ y) * (ι (not (x ≐ m)) * ι ((x ⊕ y) ≐ (m ⊕ m))))
+quadruples-canonical = Σ λ a → Σ λ b → Σ λ c → Σ λ d → σ a * σ b * σ c * σ d * (ι (a ≺ b) * ι (c ≺ d) * ι (a ≺ c) * δ a b c d)
+
+private
+  open import Data.Fin.Properties using (<-irrefl; <-asym)
+
+  -- For x ≠ y exactly one of x < y, y < x.
+  order : ∀ x y → ι (not (x ≐ y)) ≡ ι (x ≺ y) + ι (y ≺ x)
+  order x y with x ≟ y | x ≺ y | NP.<ᵇ-reflects-< (F.toℕ x) (F.toℕ y) | y ≺ x | NP.<ᵇ-reflects-< (F.toℕ y) (F.toℕ x)
+  ... | yes refl | false | _ | false | _ = refl
+  ... | yes refl | true | ofʸ p | _ | _ = ⊥-elim (<-irrefl refl p)
+  ... | yes refl | false | _ | true | ofʸ q = ⊥-elim (<-irrefl refl q)
+  ... | no _ | true | _ | false | _ = refl
+  ... | no _ | false | _ | true | _ = refl
+  ... | no _ | true | ofʸ p | true | ofʸ q = ⊥-elim (<-asym p q)
+  ... | no ne | false | ofⁿ p | false | ofⁿ q with <-cmp x y
+  ...   | tri< l _ _ = ⊥-elim (p l)
+  ...   | tri≈ _ e _ = ⊥-elim (ne e)
+  ...   | tri> _ _ g = ⊥-elim (q g)
+
+  ι-idem : ∀ b → ι b * ι b ≡ ι b
+  ι-idem true = refl
+  ι-idem false = refl
+
+  -- A progression x, m, y with x ≠ m has x ≠ y.
+  ends : ∀ m x y → ι (not (x ≐ m)) * ι ((x ⊕ y) ≐ (m ⊕ m)) ≡ ι (not (x ≐ y)) * (ι (not (x ≐ m)) * ι ((x ⊕ y) ≐ (m ⊕ m)))
+  ends m x y with x ≟ m | x ≟ y | (x ⊕ y) ≟ (m ⊕ m)
+  ... | yes _ | yes _ | yes _ = refl
+  ... | yes _ | yes _ | no _ = refl
+  ... | yes _ | no _ | yes _ = refl
+  ... | yes _ | no _ | no _ = refl
+  ... | no x≢m | yes refl | yes e = ⊥-elim (x≢m (halve x m e))
+  ... | no _ | yes _ | no _ = refl
+  ... | no _ | no _ | yes _ = refl
+  ... | no _ | no _ | no _ = refl
+
+  -- x ≠ m iff y ≠ m on a progression with middle m.
+  other-end : ∀ m x y → ι (not (y ≐ m)) * ι ((y ⊕ x) ≐ (m ⊕ m)) ≡ ι (not (x ≐ m)) * ι ((x ⊕ y) ≐ (m ⊕ m))
+  other-end m x y rewrite comm y x with x ≟ m | y ≟ m | (x ⊕ y) ≟ (m ⊕ m)
+  ... | yes _ | yes _ | yes _ = refl
+  ... | yes _ | yes _ | no _ = refl
+  ... | yes refl | no y≢m | yes e = ⊥-elim (y≢m (cancel x y x e))
+  ... | yes _ | no _ | no _ = refl
+  ... | no x≢m | yes refl | yes e = ⊥-elim (x≢m (cancel y x y (trans (comm y x) e)))
+  ... | no _ | yes _ | no _ = refl
+  ... | no _ | no _ | yes _ = refl
+  ... | no _ | no _ | no _ = refl
+
+-- M = 2A.
+progressions : centred ≡ 2 * progressions-half
+progressions = begin
+  centred
+    ≡⟨ (Σ-cong λ m → Σ-cong λ x → Σ-cong λ y → cong (σ m * σ x * σ y *_)
+         (trans (ends m x y) (trans (cong (_* X m x y) (order x y)) (NP.*-distribʳ-+ (X m x y) (ι (x ≺ y)) (ι (y ≺ x)))))) ⟩
+  Σ (λ m → Σ λ x → Σ λ y → σ m * σ x * σ y * (ι (x ≺ y) * X m x y + ι (y ≺ x) * X m x y))
+    ≡⟨ (Σ-cong λ m → trans (Σ-cong λ x → trans (Σ-cong λ y → NP.*-distribˡ-+ (σ m * σ x * σ y) _ _) (Σ-+ _ _)) (Σ-+ _ _)) ⟩
+  Σ (λ m → progressions-row m + Σ λ x → Σ λ y → σ m * σ x * σ y * (ι (y ≺ x) * X m x y))
+    ≡⟨ (Σ-cong λ m → cong (progressions-row m +_) (trans (∑-comm {N} {N} (λ x y → σ m * σ x * σ y * (ι (y ≺ x) * X m x y)))
+         (Σ-cong λ x → Σ-cong λ y → trans (cong (λ t → σ m * σ y * σ x * (ι (x ≺ y) * t)) (other-end m x y)) (arr (σ m) (σ y) (σ x) _)))) ⟩
+  Σ (λ m → progressions-row m + progressions-row m)
+    ≡⟨ Σ-+ progressions-row progressions-row ⟩
+  progressions-half + progressions-half
+    ≡⟨ twice progressions-half ⟩
+  2 * progressions-half ∎
+  where
+  open ≡-Reasoning
+  X : Fin N → Fin N → Fin N → ℕ
+  X m x y = ι (not (x ≐ m)) * ι ((x ⊕ y) ≐ (m ⊕ m))
+  progressions-row : Fin N → ℕ
+  progressions-row m = Σ λ x → Σ λ y → σ m * σ x * σ y * (ι (x ≺ y) * X m x y)
+  arr : ∀ a b c t → a * b * c * t ≡ a * c * b * t
+  arr = solve-∀
+  twice : ∀ x → x + x ≡ 2 * x
+  twice = solve-∀
+
+private
+  -- The distinctness indicator of `distinct` equals the symmetric δ.
+  to-δ : ∀ a b c d → ι (not (a ≐ c)) * ι (not (a ≐ d)) * ι (not (a ≐ b)) * ι (not (c ≐ d)) * ι ((a ⊕ b) ≐ (c ⊕ d)) ≡ δ a b c d
+  to-δ a b c d with a ≟ c | a ≟ d | a ≟ b | c ≟ d | (a ⊕ b) ≟ (c ⊕ d) | b ≟ c | b ≟ d
+  ... | yes _ | _ | _ | _ | _ | _ | _ = refl
+  ... | no _ | yes _ | _ | _ | _ | _ | _ = refl
+  ... | no _ | no _ | yes _ | _ | _ | _ | _ = refl
+  ... | no _ | no _ | no _ | yes _ | _ | _ | _ = refl
+  ... | no _ | no _ | no _ | no _ | no _ | yes _ | _ = refl
+  ... | no _ | no _ | no _ | no _ | no _ | no _ | yes _ = refl
+  ... | no _ | no _ | no _ | no _ | no _ | no _ | no _ = refl
+  ... | no _ | no a≢d | no _ | no _ | yes e | yes refl | _ = ⊥-elim (a≢d (cancel b a d (trans (comm b a) e)))
+  ... | no a≢c | no _ | no _ | no _ | yes e | no _ | yes refl = ⊥-elim (a≢c (cancel b a c (trans (comm b a) (trans e (comm c b)))))
+  ... | no _ | no _ | no _ | no _ | yes _ | no _ | no _ = refl
+
+  swapAB : ∀ a b c d → δ b a c d ≡ δ a b c d
+  swapAB a b c d rewrite flip-≐ b a | comm b a = arr (ι (not (b ≐ c))) (ι (not (b ≐ d))) (ι (not (a ≐ b))) (ι (not (c ≐ d))) (ι (not (a ≐ c))) (ι (not (a ≐ d))) (ι ((a ⊕ b) ≐ (c ⊕ d)))
+    where arr : ∀ p q r t u v x → p * q * r * t * u * v * x ≡ u * v * r * t * p * q * x
+          arr = solve-∀
+
+  swapCD : ∀ a b c d → δ a b d c ≡ δ a b c d
+  swapCD a b c d rewrite flip-≐ d c | comm d c = arr (ι (not (a ≐ d))) (ι (not (a ≐ c))) (ι (not (a ≐ b))) (ι (not (c ≐ d))) (ι (not (b ≐ d))) (ι (not (b ≐ c))) (ι ((a ⊕ b) ≐ (c ⊕ d)))
+    where arr : ∀ p q r t u v x → p * q * r * t * u * v * x ≡ q * p * r * t * v * u * x
+          arr = solve-∀
+
+  swapPairs : ∀ a b c d → δ c d a b ≡ δ a b c d
+  swapPairs a b c d rewrite flip-≐ c a | flip-≐ c b | flip-≐ d a | flip-≐ d b | flip-≐ (c ⊕ d) (a ⊕ b) =
+    arr (ι (not (a ≐ c))) (ι (not (b ≐ c))) (ι (not (c ≐ d))) (ι (not (a ≐ b))) (ι (not (a ≐ d))) (ι (not (b ≐ d))) (ι ((a ⊕ b) ≐ (c ⊕ d)))
+    where arr : ∀ p q r t u v x → p * q * r * t * u * v * x ≡ p * u * t * r * q * v * x
+          arr = solve-∀
+
+  -- δ absorbs each of its inequality factors.
+  absorbAB : ∀ a b c d → δ a b c d ≡ ι (not (a ≐ b)) * δ a b c d
+  absorbAB a b c d = trans (sym (cong (λ t → ι (not (a ≐ c)) * ι (not (a ≐ d)) * t * ι (not (c ≐ d)) * ι (not (b ≐ c)) * ι (not (b ≐ d)) * ι ((a ⊕ b) ≐ (c ⊕ d))) (ι-idem (not (a ≐ b)))))
+    (arr (ι (not (a ≐ c))) (ι (not (a ≐ d))) (ι (not (a ≐ b))) (ι (not (c ≐ d))) (ι (not (b ≐ c))) (ι (not (b ≐ d))) (ι ((a ⊕ b) ≐ (c ⊕ d))))
+    where arr : ∀ p q r t u v x → p * q * (r * r) * t * u * v * x ≡ r * (p * q * r * t * u * v * x)
+          arr = solve-∀
+
+  absorbCD : ∀ a b c d → δ a b c d ≡ ι (not (c ≐ d)) * δ a b c d
+  absorbCD a b c d = trans (sym (cong (λ t → ι (not (a ≐ c)) * ι (not (a ≐ d)) * ι (not (a ≐ b)) * t * ι (not (b ≐ c)) * ι (not (b ≐ d)) * ι ((a ⊕ b) ≐ (c ⊕ d))) (ι-idem (not (c ≐ d)))))
+    (arr (ι (not (a ≐ c))) (ι (not (a ≐ d))) (ι (not (a ≐ b))) (ι (not (c ≐ d))) (ι (not (b ≐ c))) (ι (not (b ≐ d))) (ι ((a ⊕ b) ≐ (c ⊕ d))))
+    where arr : ∀ p q r t u v x → p * q * r * (t * t) * u * v * x ≡ t * (p * q * r * t * u * v * x)
+          arr = solve-∀
+
+  absorbAC : ∀ a b c d → δ a b c d ≡ ι (not (a ≐ c)) * δ a b c d
+  absorbAC a b c d = trans (sym (cong (λ t → t * ι (not (a ≐ d)) * ι (not (a ≐ b)) * ι (not (c ≐ d)) * ι (not (b ≐ c)) * ι (not (b ≐ d)) * ι ((a ⊕ b) ≐ (c ⊕ d))) (ι-idem (not (a ≐ c)))))
+    (arr (ι (not (a ≐ c))) (ι (not (a ≐ d))) (ι (not (a ≐ b))) (ι (not (c ≐ d))) (ι (not (b ≐ c))) (ι (not (b ≐ d))) (ι ((a ⊕ b) ≐ (c ⊕ d))))
+    where arr : ∀ p q r t u v x → (p * p) * q * r * t * u * v * x ≡ p * (p * q * r * t * u * v * x)
+          arr = solve-∀
+
+  -- Σ4 F = Σ4 F with the pairs (a, b) and (c, d) exchanged.
+  pair-swap : ∀ F → Σ4 F ≡ Σ4 (λ a b c d → F c d a b)
+  pair-swap F = begin
+    Σ (λ a → Σ λ b → Σ λ c → Σ λ d → F a b c d)
+      ≡⟨ (Σ-cong λ a → ∑-comm {N} {N} (λ b c → Σ λ d → F a b c d)) ⟩
+    Σ (λ a → Σ λ c → Σ λ b → Σ λ d → F a b c d)
+      ≡⟨ ∑-comm {N} {N} (λ a c → Σ λ b → Σ λ d → F a b c d) ⟩
+    Σ (λ c → Σ λ a → Σ λ b → Σ λ d → F a b c d)
+      ≡⟨ (Σ-cong λ c → Σ-cong λ a → ∑-comm {N} {N} (λ b d → F a b c d)) ⟩
+    Σ (λ c → Σ λ a → Σ λ d → Σ λ b → F a b c d)
+      ≡⟨ (Σ-cong λ c → ∑-comm {N} {N} (λ a d → Σ λ b → F a b c d)) ⟩
+    Σ (λ c → Σ λ d → Σ λ a → Σ λ b → F a b c d) ∎
+    where open ≡-Reasoning
+
+  T-swapAB : ∀ a b c d → T b a c d ≡ T a b c d
+  T-swapAB a b c d = arr (σ a) (σ b) (σ c) (σ d)
+    where arr : ∀ p q r t → q * p * r * t ≡ p * q * r * t
+          arr = solve-∀
+  T-swapCD : ∀ a b c d → T a b d c ≡ T a b c d
+  T-swapCD a b c d = arr (σ a) (σ b) (σ c) (σ d)
+    where arr : ∀ p q r t → p * q * t * r ≡ p * q * r * t
+          arr = solve-∀
+  T-swapPairs : ∀ a b c d → T c d a b ≡ T a b c d
+  T-swapPairs a b c d = arr (σ a) (σ b) (σ c) (σ d)
+    where arr : ∀ p q r t → r * t * p * q ≡ p * q * r * t
+          arr = solve-∀
+
+  -- Splitting on an order between two distinct entries doubles a sum.
+  split-order : ∀ (W : Fin N → Fin N → Fin N → Fin N → ℕ) (x y : Fin N → Fin N → Fin N → Fin N → Fin N) →
+    (∀ a b c d → W a b c d ≡ ι (not (x a b c d ≐ y a b c d)) * W a b c d) →
+    Σ4 W ≡ Σ4 (λ a b c d → ι (x a b c d ≺ y a b c d) * W a b c d) + Σ4 (λ a b c d → ι (y a b c d ≺ x a b c d) * W a b c d)
+  split-order W x y absorb = trans (Σ-cong λ a → Σ-cong λ b → Σ-cong λ c → Σ-cong λ d →
+      trans (absorb a b c d) (trans (cong (_* W a b c d) (order (x a b c d) (y a b c d))) (NP.*-distribʳ-+ (W a b c d) (ι (x a b c d ≺ y a b c d)) (ι (y a b c d ≺ x a b c d)))))
+    (Σ4-+ _ _)
+
+  twice : ∀ x → x + x ≡ 2 * x
+  twice = solve-∀
+
+-- D = 8Q.
+quadruples : distinct ≡ 8 * quadruples-canonical
+quadruples = begin
+  distinct
+    ≡⟨ (Σ-cong λ a → Σ-cong λ b → Σ-cong λ c → Σ-cong λ d → cong (T a b c d *_) (to-δ a b c d)) ⟩
+  Σ4 W₀
+    ≡⟨ split-order W₀ (λ a _ _ _ → a) (λ _ b _ _ → b) (λ a b c d → trans (cong (T a b c d *_) (absorbAB a b c d)) (arr (T a b c d) (ι (not (a ≐ b))) (δ a b c d))) ⟩
+  Σ4 W₁ + Σ4 (λ a b c d → ι (b ≺ a) * W₀ a b c d)
+    ≡⟨ cong (Σ4 W₁ +_) (trans (Σ-cong (λ a → Σ-cong λ b → refl)) (trans (∑-comm {N} {N} (λ a b → Σ λ c → Σ λ d → ι (b ≺ a) * W₀ a b c d))
+         (Σ-cong λ b → Σ-cong λ a → Σ-cong λ c → Σ-cong λ d → cong (ι (b ≺ a) *_) (cong₂ _*_ (T-swapAB b a c d) (swapAB b a c d))))) ⟩
+  Σ4 W₁ + Σ4 W₁
+    ≡⟨ twice (Σ4 W₁) ⟩
+  2 * Σ4 W₁
+    ≡⟨ cong (2 *_) (trans (split-order W₁ (λ _ _ c _ → c) (λ _ _ _ d → d) (λ a b c d → absorbW₁ a b c d)) (cong (Σ4 W₂ +_) swap-cd)) ⟩
+  2 * (Σ4 W₂ + Σ4 W₂)
+    ≡⟨ cong (2 *_) (twice (Σ4 W₂)) ⟩
+  2 * (2 * Σ4 W₂)
+    ≡⟨ cong (λ t → 2 * (2 * t)) (trans (split-order W₂ (λ a _ _ _ → a) (λ _ _ c _ → c) (λ a b c d → absorbW₂ a b c d)) (cong₂ _+_ canon swap-pairs)) ⟩
+  2 * (2 * (quadruples-canonical + quadruples-canonical))
+    ≡⟨ arr₂ quadruples-canonical ⟩
+  8 * quadruples-canonical ∎
+  where
+  open ≡-Reasoning
+  W₀ W₁ W₂ : Fin N → Fin N → Fin N → Fin N → ℕ
+  W₀ a b c d = T a b c d * δ a b c d
+  W₁ a b c d = ι (a ≺ b) * W₀ a b c d
+  W₂ a b c d = ι (c ≺ d) * W₁ a b c d
+  arr : ∀ t x y → t * (x * y) ≡ x * (t * y)
+  arr = solve-∀
+  arr₂ : ∀ q → 2 * (2 * (q + q)) ≡ 8 * q
+  arr₂ = solve-∀
+  absorbW₁ : ∀ a b c d → W₁ a b c d ≡ ι (not (c ≐ d)) * W₁ a b c d
+  absorbW₁ a b c d = trans (cong (λ t → ι (a ≺ b) * (T a b c d * t)) (absorbCD a b c d)) (arr₃ (ι (a ≺ b)) (T a b c d) (ι (not (c ≐ d))) (δ a b c d))
+    where arr₃ : ∀ o t x y → o * (t * (x * y)) ≡ x * (o * (t * y))
+          arr₃ = solve-∀
+  absorbW₂ : ∀ a b c d → W₂ a b c d ≡ ι (not (a ≐ c)) * W₂ a b c d
+  absorbW₂ a b c d = trans (cong (λ t → ι (c ≺ d) * (ι (a ≺ b) * (T a b c d * t))) (absorbAC a b c d)) (arr₃ (ι (c ≺ d)) (ι (a ≺ b)) (T a b c d) (ι (not (a ≐ c))) (δ a b c d))
+    where arr₃ : ∀ o p t x y → o * (p * (t * (x * y))) ≡ x * (o * (p * (t * y)))
+          arr₃ = solve-∀
+  -- The d < c half equals the c < d half (swap c, d).
+  swap-cd : Σ4 (λ a b c d → ι (d ≺ c) * W₁ a b c d) ≡ Σ4 W₂
+  swap-cd = Σ-cong λ a → Σ-cong λ b → trans (∑-comm {N} {N} (λ c d → ι (d ≺ c) * W₁ a b c d))
+    (Σ-cong λ c → Σ-cong λ d → cong (λ t → ι (c ≺ d) * (ι (a ≺ b) * t)) (cong₂ _*_ (T-swapCD a b c d) (swapCD a b c d)))
+  canon : Σ4 (λ a b c d → ι (a ≺ c) * W₂ a b c d) ≡ quadruples-canonical
+  canon = Σ-cong λ a → Σ-cong λ b → Σ-cong λ c → Σ-cong λ d → arr₅ (σ a * σ b * σ c * σ d) (ι (a ≺ c)) (ι (a ≺ b)) (ι (c ≺ d)) (δ a b c d)
+    where arr₅ : ∀ t p q r x → p * (r * (q * (t * x))) ≡ t * (q * r * p * x)
+          arr₅ = solve-∀
+  -- The c < a half equals the a < c half (swap the pairs).
+  swap-pairs : Σ4 (λ a b c d → ι (c ≺ a) * W₂ a b c d) ≡ quadruples-canonical
+  swap-pairs = trans (pair-swap (λ a b c d → ι (c ≺ a) * W₂ a b c d))
+    (Σ-cong λ a → Σ-cong λ b → Σ-cong λ c → Σ-cong λ d → trans
+      (cong (λ t → ι (a ≺ c) * (ι (a ≺ b) * (ι (c ≺ d) * t))) (cong₂ _*_ (T-swapPairs a b c d) (swapPairs a b c d)))
+      (arr₄ (σ a * σ b * σ c * σ d) (ι (a ≺ c)) (ι (a ≺ b)) (ι (c ≺ d)) (δ a b c d)))
+    where arr₄ : ∀ t p q r x → p * (q * (r * (t * x))) ≡ t * (q * r * p * x)
+          arr₄ = solve-∀
+
+-- E = 2w² − w + 4A + 8Q, written without subtraction.
+four-eight : energy + w ≡ 2 * (w * w) + 4 * progressions-half + 8 * quadruples-canonical
+four-eight = trans decomposition (cong₂ (λ m q → 2 * (w * w) + 2 * m + q) progressions quadruples ⟨ trans ⟩ arr (w * w) progressions-half (8 * quadruples-canonical))
+  where
+  _⟨_⟩_ : ∀ {A : Set} {p q r : A} → p ≡ q → (p ≡ q → q ≡ r → p ≡ r) → q ≡ r → p ≡ r
+  u ⟨ g ⟩ v = g u v
+  arr : ∀ q a x → 2 * q + 2 * (2 * a) + x ≡ 2 * q + 4 * a + x
+  arr = solve-∀
