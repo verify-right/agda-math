@@ -67,3 +67,30 @@ probability = lower 5 nonneg-r 2
   nonneg-r 3 = QP.nonNegative⁻¹ (r 3)
   nonneg-r 4 = QP.nonNegative⁻¹ (r 4)
   nonneg-r (suc (suc (suc (suc (suc k))))) = QP.≤-refl
+
+-- The ratios (4 − k)/(k + 1) are ≥ 1 for k < 2 and ≤ 1 from 2 on, so
+-- r_k ≤ r_2 = 6 for every k.
+nonneg-r : ∀ k → 0ℚ ≤ r k
+nonneg-r 0 = QP.nonNegative⁻¹ (r 0)
+nonneg-r 1 = QP.nonNegative⁻¹ (r 1)
+nonneg-r 2 = QP.nonNegative⁻¹ (r 2)
+nonneg-r 3 = QP.nonNegative⁻¹ (r 3)
+nonneg-r 4 = QP.nonNegative⁻¹ (r 4)
+nonneg-r (suc (suc (suc (suc (suc k))))) = QP.≤-refl
+
+rising : ∀ k → k ℕ.< 2 → suc (q k) ℕ.≤ p k
+rising 0 _ = ℕ.s≤s ℕ.z≤n
+rising 1 _ = ℕ.s≤s (ℕ.s≤s ℕ.z≤n)
+rising (suc (suc k)) (ℕ.s≤s (ℕ.s≤s ()))
+
+falling : ∀ k → 2 ℕ.≤ k → p k ℕ.≤ suc (q k)
+falling 0 ()
+falling 1 (ℕ.s≤s ())
+falling (suc (suc k)) _ = Data.Nat.Properties.≤-trans (Data.Nat.Properties.m∸n≤m 2 k)
+  (Data.Nat.Properties.≤-trans (Data.Nat.Properties.n≤1+n 2) (Data.Nat.Properties.m≤m+n 3 k))
+  where import Data.Nat.Properties
+
+module M = Mode p q r nonneg-r ratio 2 rising falling
+
+peak : ∀ k → r k ≤ + 6 / 1
+peak = M.mode

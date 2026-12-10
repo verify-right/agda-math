@@ -128,3 +128,50 @@ module Sequence (p q : ℕ → ℕ) (r : ℕ → Carrier) (anchor : r 0 ≈ 1#)
     upper k = ≤-trans (*-mono-nonneg (nonneg k) (sum-mono {K} {λ j → ι (L (toℕ j))} {λ j → ι S * r (toℕ j)} (λ j → proj₁ (enclosed (toℕ j)))))
       (≤-trans (≤-reflexive (trans (*-congˡ (sym spread)) (solve 3 (λ s x y → x :* (s :* y) := s :* x :* y) refl (ι S) (r k) Σr)))
         (scaleʳ′ Σr Σr-nonneg (proj₂ (enclosed k))))
+
+------------------------------------------------------------------------
+-- The mode from adjacent ratios
+
+-- If r_{k+1}·(q_k + 1) = r_k·p_k with p_k ≥ q_k + 1 for k < f and
+-- p_k ≤ q_k + 1 for k ≥ f (nonnegative masses), then r_k ≤ r_f for all k
+-- (`mode`): the masses rise up to f and fall after it.
+open import Data.Sum.Base using (inj₁; inj₂)
+open import Relation.Binary.PropositionalEquality using () renaming (refl to ≡-refl; cong to cong′; sym to sym′; _≡_ to _P≡_)
+
+module Mode (p q : ℕ → ℕ) (r : ℕ → Carrier) (nonneg : ∀ k → 0# ≤ r k)
+  (ratio : ∀ k → r (suc k) * ι (suc (q k)) ≈ r k * ι (p k)) (f : ℕ)
+  (rising : ∀ k → k ℕ.< f → suc (q k) ℕ.≤ p k) (falling : ∀ k → f ℕ.≤ k → p k ℕ.≤ suc (q k)) where
+
+  private
+    up : ∀ k → k ℕ.< f → r k ≤ r (suc k)
+    up k k<f = cancel (q k) _ _ (≤-trans (*-mono-nonneg (nonneg k) (ι-mono (rising k k<f)))
+      (≤-reflexive (sym ratio′)))
+      where ratio′ : r (suc k) * ι (suc (q k)) ≈ r k * ι (p k)
+            ratio′ = ratio k
+
+    down : ∀ k → f ℕ.≤ k → r (suc k) ≤ r k
+    down k f≤k = cancel (q k) _ _ (≤-trans (≤-reflexive (ratio k)) (*-mono-nonneg (nonneg k) (ι-mono (falling k f≤k))))
+
+    -- Rising part: r_{f−i} ≤ r_f.
+    descend : ∀ i → i ℕ.≤ f → r (f ℕ.∸ i) ≤ r f
+    descend zero _ = ≤-refl
+    descend (suc i) i<f = ≤-trans (≤-trans (up (f ℕ.∸ suc i) k<f) (≤-reflexive (reflexive (cong′ r step)))) (descend i (ℕP.<⇒≤ i<f))
+      where
+      k<f : f ℕ.∸ suc i ℕ.< f
+      k<f = ℕP.∸-monoʳ-< {f} (ℕP.n<1+n i) i<f ⟨ ℕP.<-≤-trans ⟩ ℕP.m∸n≤m f i
+        where open import Function.Base using (_⟨_⟩_)
+      step : suc (f ℕ.∸ suc i) P≡ f ℕ.∸ i
+      step = sym′ (ℕP.+-∸-assoc 1 i<f)
+
+    below : ∀ k → k ℕ.≤ f → r k ≤ r f
+    below k k≤f = ≤-trans (≤-reflexive (reflexive (cong′ r (sym′ (ℕP.m∸[m∸n]≡n k≤f))))) (descend (f ℕ.∸ k) (ℕP.m∸n≤m f k))
+
+    -- Falling part: r_{f+i} ≤ r_f.
+    above : ∀ i → r (i ℕ.+ f) ≤ r f
+    above zero = ≤-refl
+    above (suc i) = ≤-trans (down (i ℕ.+ f) (ℕP.m≤n+m f i)) (above i)
+
+  mode : ∀ k → r k ≤ r f
+  mode k with ℕP.≤-total k f
+  ... | inj₁ k≤f = below k k≤f
+  ... | inj₂ f≤k = ≤-trans (≤-reflexive (reflexive (cong′ r (sym′ (ℕP.m∸n+n≡m f≤k))))) (above (k ℕ.∸ f))
