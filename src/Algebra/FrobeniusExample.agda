@@ -72,3 +72,18 @@ conjugate = decide (X ^ 7) (0F ∷ 6F ∷ [])
 -- Applying Frobenius twice: (X⁷)⁷ ≡ (−X)⁷ ≡ X.
 period : (X ^ 7) ^ 7 ≈ X
 period = mod-trans (^-congˡ 7 conjugate) (decide ((0F ∷ 6F ∷ []) ^ 7) X)
+
+-- X is a root of X² + 1 in 𝔽₄₉, so its Frobenius image X⁷ is one too.
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+
+coefficients : List Poly
+coefficients = const 1F ∷ const 0F ∷ const 1F ∷ []
+
+fixed : All (λ c → c ^ 7 ≈ c) coefficients
+fixed = decide (const 1F ^ 7) (const 1F) ∷ decide (const 0F ^ 7) (const 0F) ∷ decide (const 1F ^ 7) (const 1F) ∷ []
+
+root : horner coefficients X ≈ []
+root = decide (horner coefficients X) []
+
+conjugate-root : horner coefficients (X ^ 7) ≈ []
+conjugate-root = frobenius-root coefficients fixed X root

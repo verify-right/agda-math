@@ -8,8 +8,10 @@
 -- expansion of (x + y)^p vanishes, so
 --   (x + y)^p = x^p + y^p     (`frobenius-+`),
 --   (x y)^p = x^p y^p         (`frobenius-*`),   1^p = 1, 0^p = 0:
--- x ↦ x^p is a ring endomorphism. Applied to F[X]/(f) over F = 𝔽_p it is
--- the Frobenius map whose orbits give the conjugates of a root of f.
+-- x ↦ x^p is a ring endomorphism. If the coefficients of f are fixed by
+-- it, then f(α^p) = f(α)^p (`frobenius-eval`), so roots go to roots
+-- (`frobenius-root`): in F[X]/(f) over F = 𝔽_p, X, X^p, X^(p²), … are
+-- roots of f, the conjugates of the root X.
 -- Reference: S. Lang, Algebra, rev. 3rd ed., GTM 211, Springer, 2002,
 --   Chapter V, §5 (the Frobenius map in characteristic p).
 -- Related formalization: Mathlib (35ec9f9683d3b0b7779e3c3cad1eee404e19498b)
@@ -29,6 +31,7 @@ open import Data.Fin.Base using (Fin; toℕ; inject₁; fromℕ)
 import Data.Fin.Base as Fin
 open import Data.Fin.Properties using (toℕ-inject₁; toℕ-fromℕ; toℕ<n)
 open import Data.Sum.Base using (inj₁; inj₂)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
 open import Algebra.Properties.Semiring.Mult semiring using (_×_; ×-assocˡ; ×-assoc-*; ×-congˡ; ×-homo-0; ×-homo-1; ×-congʳ)
@@ -138,3 +141,44 @@ module Characteristic {p} (prime : Prime p) (char : p × 1# ≈ 0#) where
 
   frobenius-* : ∀ x y → (x * y) ^ p ≈ x ^ p * y ^ p
   frobenius-* x y = ^-distrib-* x y p
+
+  ----------------------------------------------------------------------
+  -- Frobenius and evaluation.
+
+  open import Data.List.Base using (List; []; _∷_)
+
+  -- Horner evaluation of a coefficient list (lowest degree first).
+  horner : List Carrier → Carrier → Carrier
+  horner [] x = 0#
+  horner (c ∷ cs) x = c + x * horner cs x
+
+  private
+    zero^ : ∀ n → 0# ^ suc n ≈ 0#
+    zero^ n = zeroˡ _
+
+  -- If every coefficient is fixed by x ↦ x^p, then f(α^p) = f(α)^p.
+  frobenius-eval : ∀ cs → All (λ c → c ^ p ≈ c) cs → ∀ α → horner cs (α ^ p) ≈ horner cs α ^ p
+  frobenius-eval [] [] α = sym (p-zero)
+    where
+    p-zero : 0# ^ p ≈ 0#
+    p-zero = go p P.refl
+      where
+      go : ∀ n → n ≡ p → 0# ^ n ≈ 0#
+      go zero eq = Data.Empty.⊥-elim (Data.Nat.Base.≢-nonZero⁻¹ p {{prime⇒nonZero prime}} (P.sym eq))
+        where import Data.Empty; import Data.Nat.Base
+      go (suc n) _ = zero^ n
+  frobenius-eval (c ∷ cs) (fixed ∷ fs) α = begin
+    c + α ^ p * horner cs (α ^ p)          ≈⟨ +-cong (sym fixed) (*-congˡ (frobenius-eval cs fs α)) ⟩
+    c ^ p + α ^ p * horner cs α ^ p        ≈⟨ +-congˡ (sym (frobenius-* α (horner cs α))) ⟩
+    c ^ p + (α * horner cs α) ^ p          ≈⟨ sym (frobenius-+ c (α * horner cs α)) ⟩
+    (c + α * horner cs α) ^ p              ∎
+
+  -- Roots are mapped to roots.
+  frobenius-root : ∀ cs → All (λ c → c ^ p ≈ c) cs → ∀ α → horner cs α ≈ 0# → horner cs (α ^ p) ≈ 0#
+  frobenius-root cs fs α z = trans (frobenius-eval cs fs α) (trans (^-congˡ p z) (p-zero′ p P.refl))
+    where
+    open import Algebra.Properties.Semiring.Exp semiring using (^-congˡ)
+    p-zero′ : ∀ n → n ≡ p → 0# ^ n ≈ 0#
+    p-zero′ zero eq = Data.Empty.⊥-elim (Data.Nat.Base.≢-nonZero⁻¹ p {{prime⇒nonZero prime}} (P.sym eq))
+      where import Data.Empty; import Data.Nat.Base
+    p-zero′ (suc n) _ = zero^ n
