@@ -9,7 +9,8 @@
 -- fixed first letter, which covers all adjacent positions. Results:
 --   * `adjacent-zero`: an alternating G vanishes on every word with two
 --     equal adjacent letters (`Adjacent`);
---   * closure: alternating functions are closed under +, scaling, finite
+--   * closure: alternating functions are closed under pointwise ≈
+--     (`alt-cong`), +, scaling, finite
 --     sums (`alt-+`, `alt-scale`, `alt-sum`), products with symmetric
 --     functions (`sym-alt`), and precomposition with a letter map
 --     (`alt-map`).
@@ -72,6 +73,13 @@ module _ {X : Set a} where
     neg-* = solve 2 (λ k p → k :* (:- p) := :- (k :* p)) refl
     zero-+ : ∀ {p q} → p ≈ 0# → q ≈ 0# → p + q ≈ 0#
     zero-+ hp hq = trans (+-cong hp hq) (+-identityˡ 0#)
+
+  alt-cong : ∀ {d} {G H : Vec X d → Carrier} → (∀ v → G v ≈ H v) → Alternating G → Alternating H
+  alt-cong {zero} e _ = tt
+  alt-cong {suc zero} e _ = tt , λ _ → tt
+  alt-cong {suc (suc d)} e ((gs , gz) , g) =
+    ((λ x y v → trans (sym (e _)) (trans (gs x y v) (-‿cong (e _)))) , (λ x v → trans (sym (e _)) (gz x v)))
+    , λ x → alt-cong (λ v → e (x ∷ v)) (g x)
 
   alt-+ : ∀ {d} {G H : Vec X d → Carrier} → Alternating G → Alternating H → Alternating (λ v → G v + H v)
   alt-+ {zero} _ _ = tt
