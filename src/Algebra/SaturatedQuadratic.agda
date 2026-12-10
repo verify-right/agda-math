@@ -15,15 +15,17 @@
 -- and summed over i (`sum-sq-sub-ge-g`). For k ≥ 0, m ≥ 0 and at most r
 -- nonzero pᵢ,
 --   2kΣpᵢ − r·k² − 4kΣmᵢ ≤ Σ(pᵢ − mᵢ)²               (`sum-sq-diff-lower`),
--- from (p − m)² ≥ 2k(p − m) − k² and 2km ≥ 0.
+-- from (p − m)² ≥ 2k(p − m) − k² and 2km ≥ 0. The function
+-- k_c(p) = c·p − g_c(p) is monotone in p (`kc-mono`).
 -- The order is `Probability.Order.Ordered` with nonnegative squares and a
 -- totality witness (computational for ℚ).
 -- Provenance:
 --   anthropics/formal-math 6bb031d7ecd6f25331359cd20e5d4333f389da9b,
 --   zeta23/Zeta23/ZeroSide/RankTraceMult.lean, `gc`, `gc_of_le`,
 --   `gc_of_ge`, `affine_le_gc`, `affine_eq_gc`, `gc_sum_le`, `sq_sub_ge_gc`,
---   `sum_sq_sub_ge_gc` (direct port to ordered commutative rings, g_c
---   defined by cases; `sq_sub_ge_gc` needs only n ≥ 0, not p, c ≥ 0);
+--   `sum_sq_sub_ge_gc`, `kc_eq` (as the definition of `kc`), `kc_mono`
+--   (direct port to ordered commutative rings, g_c defined by cases;
+--   `sq_sub_ge_gc` needs only n ≥ 0, and `kc_mono` needs no c ≥ 0);
 --   zeta23/Zeta23/LinAlg/RankTrace.lean, `sum_sq_lower_of_card_pos_le`
 --   (direct port; the support count is the number of i with qᵢ ≉ 0),
 --   `sum_sq_diff_lower` (specialization c = 2k, which avoids dividing by 4).
@@ -158,6 +160,26 @@ module _ (k : Carrier) where
         ≈⟨ +-cong (+-congʳ (sym (*-distribˡ-sum k p))) (-‿cong (sym (*-distribˡ-sum (k + k) m))) ⟩
       k * sum p + sum (λ i → g (p i)) - (k + k) * sum m ∎)))
     (sum-mono (λ i → sq-sub-ge-g (m≥0 i)))
+
+  -- k_c(p) = c·p − g_c(p) = c² − max(c − p, 0)².
+  kc : Carrier → Carrier
+  kc p = k * p - g p
+
+  -- k_c is monotone (c ≥ 0 is not needed).
+  kc-mono : ∀ {p p′} → p ≤ p′ → kc p ≤ kc p′
+  kc-mono {p} {p′} p≤p′ with total p k | total p′ k
+  ... | inj₁ p≤k | inj₁ p′≤k = from-difference (≤-trans
+        (mul-nonneg (to-difference p≤p′) (add-nonneg (to-difference p≤k) (to-difference p′≤k)))
+        (≤-reflexive (solve 3 (λ p q k → (q :- p) :* ((k :- p) :+ (k :- q))
+          := (k :* q :- (q :* q :- k :* q)) :- (k :* p :- (p :* p :- k :* p))) refl p p′ k)))
+  ... | inj₁ _ | inj₂ _ = from-difference (≤-trans (square-nonneg (k - p))
+        (≤-reflexive (solve 3 (λ p q k → (k :- p) :* (k :- p)
+          := (k :* q :- (k :* q :- k :* k)) :- (k :* p :- (p :* p :- k :* p))) refl p p′ k)))
+  ... | inj₂ k≤p | inj₁ p′≤k = from-difference (≤-trans
+        (mul-nonneg (to-difference p′≤k) (to-difference (≤-trans k≤p p≤p′)))
+        (≤-reflexive (solve 3 (λ p q k → (k :- q) :* (q :- k)
+          := (k :* q :- (q :* q :- k :* q)) :- (k :* p :- (k :* p :- k :* k))) refl p p′ k)))
+  ... | inj₂ _ | inj₂ _ = ≤-reflexive (solve 3 (λ p q k → k :* p :- (k :* p :- k :* k) := k :* q :- (k :* q :- k :* k)) refl p p′ k)
 
 ------------------------------------------------------------------------
 -- Support bound

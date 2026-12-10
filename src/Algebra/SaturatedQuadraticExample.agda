@@ -57,3 +57,13 @@ diff-lower : (1ℚ ℚ.+ 1ℚ) ℚ.* sum q ℚ.- 2 × (1ℚ ℚ.* 1ℚ) ℚ.- ((
   ≤ sum (λ i → (q i ℚ.- 0ℚ) ℚ.* (q i ℚ.- 0ℚ))
 diff-lower = sum-sq-diff-lower q (λ _ → 0ℚ) 2 (toWitness {a? = 0ℚ QP.≤? 1ℚ} _) (λ _ → toWitness {a? = 0ℚ QP.≤? 0ℚ} _) (s≤s (s≤s z≤n))
   where open import Relation.Nullary.Decidable using (toWitness)
+
+-- Integer values of k_c: k₂(1) = 3, k₃(2) = 8, k₃(5) = 9.
+k₂-one : kc (+ 2 / 1) 1ℚ ≡ + 3 / 1
+k₂-one = refl
+
+k₃-two : kc (+ 3 / 1) (+ 2 / 1) ≡ + 8 / 1
+k₃-two = refl
+
+k₃-five : kc (+ 3 / 1) (+ 5 / 1) ≡ + 9 / 1
+k₃-five = refl
