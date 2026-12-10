@@ -23,3 +23,14 @@ lengths′ = refl
 
 starts : SCD.start D 1F ≡ 1
 starts = refl
+
+-- Middle digit sum 1 (2·1 ≤ 3 ≤ 3): antichains have at most C(1) = 2 elements.
+open import Data.Nat.Base using (s≤s; z≤n)
+open import Combinatorics.MixedComposition using (C)
+open import Data.List.Base using (map)
+open import Data.Nat.Base using (suc)
+
+middle-size : C (map suc (1 ∷ 2 ∷ [])) 1 ≡ 2
+middle-size = refl
+
+open Middle (1 ∷ 2 ∷ []) 1 (s≤s (s≤s z≤n)) (s≤s (s≤s (s≤s z≤n))) using (maximum)
