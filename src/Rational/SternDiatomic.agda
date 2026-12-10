@@ -9,6 +9,8 @@
 --   * the Calkin–Wilf node at the path whose bits are read as the binary
 --     number n ≥ 1 (least significant bit = last step) is
 --     (fusc n, fusc (n + 1)) (`node-fusc`);
+--   * fusc (2ʳ - 1) = r and fusc (2ʳ) = 1 (`fusc-mersenne`, `fusc-power`),
+--     from the right spine of the tree;
 --   * hence consecutive values fusc n, fusc (n + 1) at such n are coprime
 --     (`fusc-coprime`), and every pair of positive coprime integers occurs
 --     as (fusc n, fusc (n + 1)) (`fusc-onto-coprime`).
@@ -19,6 +21,7 @@
 --   `calkinWilf_two_mul_add_one`, `calkinWilf_two_mul_add_two`
 --   (constructive counterpart on pairs instead of rationals: `node-fusc`);
 --   PaperLib/NumberTheory/ContinuedFractions/SternDiatomic/CoprimePairs.lean,
+--   `fusc_two_pow_sub_one` (direct port: `fusc-mersenne`),
 --   `existsUnique_fusc_coprime_pair` (existence part: `fusc-onto-coprime`;
 --   uniqueness follows from `Rational.CalkinWilf.node-injective` for
 --   indices given by paths).
@@ -30,11 +33,11 @@ module Rational.SternDiatomic where
 
 open import Data.Bool.Base using (Bool; true; false)
 open import Data.List.Base using (List; []; _∷_)
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _≤_; _^_; _∸_)
 open import Data.Nat.Binary.Base as B using (ℕᵇ; 2[1+_]; 1+[2_]; toℕ; fromℕ)
 open import Data.Nat.Binary.Properties as BP using (toℕ-fromℕ; toℕ-injective; toℕ-suc)
 open import Data.Nat.Coprimality using (Coprime)
-open import Data.Nat.Properties using (+-suc; +-identityʳ)
+open import Data.Nat.Properties using (+-suc; +-identityʳ; +-comm)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality
 open import Rational.CalkinWilf using (Pair; node; node-coprime; path; node-path)
@@ -112,3 +115,41 @@ fusc-onto-coprime : ∀ a b (pa : 1 ≤ a) (pb : 1 ≤ b) (c : Coprime a b) →
   let n = value (path a b pa pb c) in fusc n ≡ a × fusc (suc n) ≡ b
 fusc-onto-coprime a b pa pb c with node-path a b pa pb c
 ... | e rewrite node-fusc (path a b pa pb c) = cong proj₁ e , cong proj₂ e
+
+------------------------------------------------------------------------
+-- Values along the right spine
+
+private
+  ones : ℕ → List Bool
+  ones zero = []
+  ones (suc k) = true ∷ ones k
+
+  node-ones : ∀ k → node (ones k) ≡ (suc k , 1)
+  node-ones zero = refl
+  node-ones (suc k) rewrite node-ones k = cong (_, 1) (+-comm (suc k) 1)
+
+  value-ones : ∀ k → suc (value (ones k)) ≡ 2 ^ suc k
+  value-ones zero = refl
+  value-ones (suc k) = begin
+    suc (suc (2 * v))   ≡⟨ cong suc (+-suc v (v + 0)) ⟨
+    2 * suc v           ≡⟨ cong (2 *_) (value-ones k) ⟩
+    2 * 2 ^ suc k       ∎
+    where open ≡-Reasoning
+          v = value (ones k)
+
+-- fusc (2ʳ - 1) = r and fusc (2ʳ) = 1.
+fusc-mersenne : ∀ r → fusc (2 ^ r ∸ 1) ≡ r
+fusc-mersenne zero = refl
+fusc-mersenne (suc k) = begin
+  fusc (2 ^ suc k ∸ 1)          ≡⟨ cong (λ m → fusc (m ∸ 1)) (value-ones k) ⟨
+  fusc (value (ones k))         ≡⟨ cong proj₁ (trans (sym (node-fusc (ones k))) (node-ones k)) ⟩
+  suc k                         ∎
+  where open ≡-Reasoning
+
+fusc-power : ∀ r → fusc (2 ^ r) ≡ 1
+fusc-power zero = refl
+fusc-power (suc k) = begin
+  fusc (2 ^ suc k)              ≡⟨ cong fusc (value-ones k) ⟨
+  fusc (suc (value (ones k)))   ≡⟨ cong proj₂ (trans (sym (node-fusc (ones k))) (node-ones k)) ⟩
+  1                             ∎
+  where open ≡-Reasoning
