@@ -16,7 +16,12 @@
 --     where B_τ has rows B_{τ₁}, …, B_{τ_d} (Cauchy–Binet before grouping
 --     the words τ by their set of letters);
 --   * `det-mul`: det(AB) = det(A)·det(B), since τ ↦ D(B_τ) is alternating
---     and so D(B_τ) = ε(τ)·det B (`Sign.square-alternating`).
+--     and so D(B_τ) = ε(τ)·det B (`Sign.square-alternating`);
+--   * `det-identity`, `det-cong`, and the scaling laws
+--     det(xᵢNᵢⱼ) = (∏ xᵢ)·det N (`det-row-scale`) and
+--     det(Nᵢⱼxⱼ) = det N·∏ xⱼ (`det-column-scale`, via det-mul). With
+--     integer quotients Nᵢⱼ these certify ∏ xᵢ ∣ det M for a matrix whose
+--     rows (or columns) are divisible by the xᵢ.
 -- No division, choice or decidable equality on R is used.
 -- References: S. Lang, Algebra, Chapter XIII, §4, Proposition 4.10
 --   (uniqueness of alternating forms) and Theorem 4.11 (det(AB));
@@ -41,8 +46,8 @@ open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-comm; ∑-distrib-+)
 open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Alternating R
-open import Matrix.Determinant.Sign R using (ε; ε-alternating; square-alternating)
-open import Matrix.Base semiring using (Matrix; _·_)
+open import Matrix.Determinant.Sign R using (ε; ε-alternating; square-alternating; ε-identity)
+open import Matrix.Base semiring using (Matrix; _·_; I; _≋_; delta-left; delta-right)
 open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; :-_; con)
 open import Data.Integer.Base using (+_)
 
@@ -213,3 +218,62 @@ det-mul {n} A B = begin
   det B * det A
     ≈⟨ *-comm _ _ ⟩
   det A * det B ∎
+
+------------------------------------------------------------------------
+-- Identity, congruence and scaling
+
+-- The matrix with unit rows e_{v₁}, …, e_{v_d}.
+weighted-units : ∀ {d} (W : Vec (Fin m) d → Carrier) (v : Vec (Fin m) d) → weighted W (map I v) ≈ W v
+weighted-units W [] = *-identityʳ _
+weighted-units W (b ∷ v) = begin
+  weighted W (map I (b ∷ v))
+    ≈⟨ weighted-first W (I b) (map I v) ⟩
+  sum (λ a → I b a * weighted (λ σ → W (a ∷ σ)) (map I v))
+    ≈⟨ sum-cong-≋ (λ a → *-congˡ (weighted-units (λ σ → W (a ∷ σ)) v)) ⟩
+  sum (λ a → I b a * W (a ∷ v))
+    ≈⟨ delta-left b (λ a → W (a ∷ v)) ⟩
+  W (b ∷ v) ∎
+
+det-identity : ∀ n → det (I {n}) ≈ 1#
+det-identity n = trans (reflexive (P.cong (D {m = n}) (tabulate-allFin (I {n})))) (trans (weighted-units {m = n} ε (allFin n)) (ε-identity n))
+
+private
+  term-cong : ∀ {n} {M N : Fin n → Row m} → (∀ i j → M i j ≈ N i j) → ∀ σ → term (tabulate M) σ ≈ term (tabulate N) σ
+  term-cong {n = zero} e [] = refl
+  term-cong {n = suc n} e (a ∷ σ) = *-cong (e Fin.zero a) (term-cong (λ i → e (Fin.suc i)) σ)
+
+det-cong : ∀ {n} {M N : Matrix n n} → M ≋ N → det M ≈ det N
+det-cong {n} e = box-cong {d = n} (λ σ → *-congˡ (term-cong e σ))
+
+-- ∏ᵢ xᵢ.
+∏ : ∀ {n} → (Fin n → Carrier) → Carrier
+∏ {zero} x = 1#
+∏ {suc n} x = x Fin.zero * ∏ (λ i → x (Fin.suc i))
+
+private
+  term-scale : ∀ {n} (x : Fin n → Carrier) (N : Fin n → Row m) σ →
+    term (tabulate (λ i j → x i * N i j)) σ ≈ ∏ x * term (tabulate N) σ
+  term-scale {n = zero} x N [] = sym (*-identityˡ 1#)
+  term-scale {n = suc n} x N (a ∷ σ) = trans (*-congˡ (term-scale (λ i → x (Fin.suc i)) (λ i → N (Fin.suc i)) σ))
+    (solve 4 (λ p q r t → (p :* q) :* (r :* t) := (p :* r) :* (q :* t)) refl _ _ _ _)
+
+-- Scaling row i by xᵢ multiplies det by ∏ xᵢ.
+det-row-scale : ∀ {n} (x : Fin n → Carrier) (N : Matrix n n) → det (λ i j → x i * N i j) ≈ ∏ x * det N
+det-row-scale {n} x N = trans (box-cong {d = n} (λ σ → trans (*-congˡ (term-scale x N σ))
+    (solve 3 (λ e p t → e :* (p :* t) := p :* (e :* t)) refl (ε σ) (∏ x) (term (tabulate N) σ))))
+  (box-scale {d = n} (∏ x) (λ σ → ε σ * term (tabulate N) σ))
+
+-- Scaling column j by xⱼ multiplies det by ∏ xⱼ.
+det-column-scale : ∀ {n} (x : Fin n → Carrier) (N : Matrix n n) → det (λ i j → N i j * x j) ≈ det N * ∏ x
+det-column-scale {n} x N = begin
+  det (λ i j → N i j * x j)
+    ≈⟨ det-cong {n} (λ i j → sym (trans (sum-cong-≋ (λ l → solve 3 (λ a b c → a :* (b :* c) := (a :* b) :* c) refl (N i l) (x l) (I l j)))
+                                         (delta-right j (λ l → N i l * x l)))) ⟩
+  det (N · Dg)
+    ≈⟨ det-mul N Dg ⟩
+  det N * det Dg
+    ≈⟨ *-congˡ (trans (det-row-scale x I) (trans (*-congˡ (det-identity n)) (*-identityʳ _))) ⟩
+  det N * ∏ x ∎
+  where
+  Dg : Matrix n n
+  Dg i j = x i * I i j

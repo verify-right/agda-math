@@ -268,3 +268,31 @@ square-alternating {n} {G} alt τ with classify 0 (sort τ) (sort-sorted τ) (ab
   where
   ε≈0 : ε τ ≈ 0#
   ε≈0 = trans (sort-alternating (ε-alternating n) τ) (trans (*-congˡ (adjacent-zero (ε-alternating n) adj)) (zeroʳ _))
+
+------------------------------------------------------------------------
+-- ε of the identity word
+
+private
+  increasing-weaken : ∀ {d} {ℓ ℓ′} (v : Vec (Fin m) d) → ℓ′ ℕ.≤ ℓ → Increasing ℓ v → Increasing ℓ′ v
+  increasing-weaken [] _ _ = tt
+  increasing-weaken (a ∷ v) ℓ′≤ℓ (ℓ≤a , inc) = NP.≤-trans ℓ′≤ℓ ℓ≤a , inc
+
+  -- Every letter of v exceeds a.
+  Pr-above : ∀ {d} (a : Fin m) (v : Vec (Fin m) d) → Increasing (suc (toℕ a)) v → Pr a v ≈ 1#
+  Pr-above a [] _ = refl
+  Pr-above a (b ∷ v) (a<b , inc) = trans (*-cong (sgn-< a<b) (Pr-above a v (increasing-weaken v (NP.m≤n⇒m≤1+n a<b) inc))) (*-identityˡ 1#)
+
+ε-increasing : ∀ {d} ℓ (v : Vec (Fin m) d) → Increasing ℓ v → ε v ≈ 1#
+ε-increasing ℓ [] _ = refl
+ε-increasing ℓ (a ∷ v) (_ , inc) = trans (*-cong (Pr-above a v inc) (ε-increasing (suc (toℕ a)) v inc)) (*-identityˡ 1#)
+
+private
+  tabulate-increasing : ∀ {d} ℓ (f : Fin d → Fin m) → (∀ i → toℕ (f i) P.≡ ℓ ℕ.+ toℕ i) → Increasing ℓ (tabulate f)
+  tabulate-increasing {d = zero} ℓ f h = tt
+  tabulate-increasing {d = suc d} ℓ f h =
+    P.subst (ℓ ℕ.≤_) (P.sym (P.trans (h Fin.zero) (NP.+-identityʳ ℓ))) NP.≤-refl
+    , tabulate-increasing (suc (toℕ (f Fin.zero))) (λ i → f (Fin.suc i))
+        (λ i → P.trans (h (Fin.suc i)) (P.trans (NP.+-suc ℓ (toℕ i)) (P.cong (λ t → suc t ℕ.+ toℕ i) (P.sym (P.trans (h Fin.zero) (NP.+-identityʳ ℓ))))))
+
+ε-identity : ∀ n → ε (allFin n) ≈ 1#
+ε-identity n = ε-increasing 0 (allFin n) (tabulate-increasing 0 (λ i → i) (λ i → P.refl))
