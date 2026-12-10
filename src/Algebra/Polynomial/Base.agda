@@ -392,3 +392,36 @@ eval-* (a ∷ p) q x = trans (eval-+ (a · q) (0# ∷ p *ₚ q) x)
 
 eval-const : ∀ a x → eval (const a) x ≡ a
 eval-const a x = trans (cong (λ v → a + v) (zeroʳ x)) (+-identityʳ a)
+
+------------------------------------------------------------------------
+-- A[X] as a commutative ring with equality ≈ₚ.
+
+-ₚ-inverseʳ : ∀ p → p +ₚ (-ₚ p) ≈ₚ []
+-ₚ-inverseʳ = sub-self
+
+-ₚ-inverseˡ : ∀ p → (-ₚ p) +ₚ p ≈ₚ []
+-ₚ-inverseˡ p = ≈-trans (+-comm (-ₚ p) p) (sub-self p)
+
+polyRing : CommutativeRing _ _
+polyRing = record
+  { Carrier = Poly ; _≈_ = _≈ₚ_ ; _+_ = _+ₚ_ ; _*_ = _*ₚ_ ; -_ = -ₚ_ ; 0# = [] ; 1# = const 1#
+  ; isCommutativeRing = record
+    { isRing = record
+      { +-isAbelianGroup = record
+        { isGroup = record
+          { isMonoid = record
+            { isSemigroup = record
+              { isMagma = record
+                { isEquivalence = record { refl = ≈-refl ; sym = ≈-sym ; trans = ≈-trans }
+                ; ∙-cong = +-cong }
+              ; assoc = +-assoc }
+            ; identity = (λ p → ≈-refl) , +-identityʳₚ }
+          ; inverse = -ₚ-inverseˡ , -ₚ-inverseʳ
+          ; ⁻¹-cong = neg-cong }
+        ; comm = +-comm }
+      ; *-cong = *-cong
+      ; *-assoc = *-assoc
+      ; *-identity = *-identityˡ , *-identityʳ
+      ; distrib = *-distribˡ , (λ x y z → *-distribʳ y z x) }
+    ; *-comm = *-comm } }
+  where open import Data.Product.Base using (_,_)
