@@ -1,104 +1,70 @@
 {-# OPTIONS --safe --without-K #-}
--- Squared norm of an orbit-indexed tensor sum.
+-- Squared norms of orbit-indexed tensor sums reduce to stabilizer sums.
 --
--- Let a finite group G (elements Fin g) act on Fin X, fix x ∈ Fin X and
--- vectors u_a ∈ Rᵖ (a ∈ G) whose Gram matrix depends only on a⁻¹b:
--- ⟨u_a, u_b⟩ = K(a⁻¹b). With one-hot vectors e_y,
---
---   ‖Σ_a e_{a·x} ⊗ u_a‖² = Σ_{a ∈ G} Σ_{s·x = x} K(s)  (= |G|·Σ_{s ∈ Stab x} K(s))
---                                                        (`stabilizer-sum`).
--- Both follow from `inner-sum-sum`: if ⟨u_a, v_b⟩ = f(a⁻¹b) then
--- ⟨Σ_a u_a, Σ_b v_b⟩ = Σ_{a ∈ G} Σ_s f(s), by substituting b = a·s.
--- Here ⟨e_{a·x} ⊗ u_a, e_{b·x} ⊗ u_b⟩ = [a⁻¹b·x = x]·K(a⁻¹b)
--- (`Algebra.GramProduct.tensor-dot`, and a cancels in a·x = b·x). Only the group laws used
--- below are assumed, as explicit equations on Fin g.
--- Provenance: lsernau/grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
+-- A finite group G (enumerated as Fin g, product _·_) acts on a finite set
+-- X with decidable equality: act (a·s) x = act a (act s x), and each
+-- act a is injective. Vectors u_a have Gram matrix ⟨u_a, u_b⟩ = K(a, b)
+-- depending only on a⁻¹b: K(a, a·s) = κ(s). For v = Σ_a e_{a·x} ⊗ u_a,
+--   ‖v‖² = Σ_{a,b} [a·x = b·x]·K(a, b)                (`norm`, by definition)
+--        = |G|·Σ_{s : s·x = x} κ(s)                     (`stabilizer-sum`).
+-- Proof: for fixed a substitute b = a·s (s ↦ a·s permutes G, `shift`);
+-- a·x = a·(s·x) iff x = s·x by injectivity. Only explicit permutations and
+-- finite sums are used; no Hilbert space is constructed.
+-- Source: grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
 --   grh/src/New/Spanning/SecondMoment/PositiveType.lean,
---   `New.norm_sq_sum_tmul_eq_card_mul_sum` (constructive counterpart: given
---   Gram vectors over a commutative semiring instead of a Hilbert space).
-open import Algebra.Bundles using (CommutativeSemiring)
+--   `New.norm_sq_sum_tmul_eq_card_mul_sum` (finite constructive counterpart).
+open import Algebra.Bundles using (CommutativeRing)
 open import Data.Nat.Base using (ℕ)
 open import Data.Fin.Base using (Fin)
-open import Relation.Binary.PropositionalEquality as P using (_≡_)
-module Algebra.StabilizerSum {c ℓ} (R : CommutativeSemiring c ℓ)
-  {g X : ℕ} (_∙_ : Fin g → Fin g → Fin g) (inv : Fin g → Fin g)
-  (cancelˡ : ∀ a s → inv a ∙ (a ∙ s) ≡ s) (cancelʳ : ∀ a b → a ∙ (inv a ∙ b) ≡ b)
-  (act : Fin g → Fin X → Fin X) (act-∙ : ∀ a s y → act (a ∙ s) y ≡ act a (act s y))
-  (act-inv : ∀ a y → act (inv a) (act a y) ≡ y) where
+open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.Definitions using (DecidableEquality)
+import Algebra.Properties.Semiring.Sum as Sum
+module Algebra.StabilizerSum {c ℓ} (R : CommutativeRing c ℓ)
+  {g : ℕ} (_·_ : Fin g → Fin g → Fin g)
+  (shift : ∀ a (f : Fin g → CommutativeRing.Carrier R) →
+     CommutativeRing._≈_ R (Sum.sum (CommutativeRing.semiring R) (λ s → f (a · s))) (Sum.sum (CommutativeRing.semiring R) f))
+  {X : Set} (_≟_ : DecidableEquality X) (act : Fin g → X → X)
+  (compat : ∀ a s x → act (a · s) x ≡ act a (act s x))
+  (injective : ∀ a {y z} → act a y ≡ act a z → y ≡ z) where
 
-open CommutativeSemiring R
-open import Data.Bool.Base using (if_then_else_)
-open import Data.Fin.Properties using (_≟_)
-open import Data.Fin.Permutation using (permutation; _⟨$⟩ʳ_)
-open import Relation.Nullary using (does)
+open CommutativeRing R
+open import Data.Bool.Base using (Bool; if_then_else_)
+open import Relation.Nullary using (does; yes; no)
+import Relation.Binary.PropositionalEquality as PE
+open import Algebra.Properties.Semiring.Sum semiring using (sum; sum-cong-≋)
 open import Relation.Binary.Reasoning.Setoid setoid
-open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum; *-distribʳ-sum)
-import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid as CM
-open import Algebra.GramProduct R using (dot; tensor; tensor-dot)
-open import Combinatorics.IndependentDraws R using (delta)
-open import Counting.Finite using (does-⇔)
 
-[_≟?_] : Fin X → Fin X → Carrier
-[ y ≟? z ] = if does (y ≟ z) then 1# else 0#
+[_] : Bool → Carrier
+[ b ] = if b then 1# else 0#
 
--- One-hot vector e_y.
-e : Fin X → Fin X → Carrier
-e y z = [ z ≟? y ]
+module _ (K : Fin g → Fin g → Carrier) (κ : Fin g → Carrier) (invariant : ∀ a s → K a (a · s) ≈ κ s) (x : X) where
 
-private
-  Σ-cong : ∀ {n} {f h : Fin n → Carrier} → (∀ i → f i ≈ h i) → sum f ≈ sum h
-  Σ-cong {n} {f} {h} eq = CM.sum-cong-≋ {n} {f} {h} eq
+  norm : Carrier
+  norm = sum (λ a → sum (λ b → [ does (act a x ≟ act b x) ] * K a b))
 
-  -- dot is additive in each argument.
-  dot-sumˡ : ∀ {n m} (w : Fin m → Fin n → Carrier) h → dot (λ i → sum (λ a → w a i)) h ≈ sum (λ a → dot (w a) h)
-  dot-sumˡ {n} {m} w h = trans (Σ-cong (λ i → *-distribʳ-sum (h i) (λ a → w a i))) (CM.∑-comm {n} {m} (λ i a → w a i * h i))
-
-  dot-comm : ∀ {n} (f h : Fin n → Carrier) → dot f h ≈ dot h f
-  dot-comm f h = Σ-cong (λ i → *-comm (f i) (h i))
-
-  -- Σ_b f(b) = Σ_s f(a·s).
-  shift : ∀ a (f : Fin g → Carrier) → sum f ≈ sum (λ s → f (a ∙ s))
-  shift a f = CM.sum-permute f (permutation (a ∙_) (inv a ∙_) (cancelʳ a) (cancelˡ a))
-
--- If ⟨u_a, v_b⟩ = f(a⁻¹b), then ⟨Σ_a u_a, Σ_b v_b⟩ = Σ_{a ∈ G} Σ_s f(s) (= |G|·Σ_s f(s)).
--- Provenance: lsernau/grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
---   grh/src/New/Spanning/SecondMoment/PositiveType.lean,
---   `New.inner_sum_sum_eq_card_mul` (constructive counterpart over a commutative semiring).
-inner-sum-sum : ∀ {p} (u v : Fin g → Fin p → Carrier) (f : Fin g → Carrier) → (∀ a b → dot (u a) (v b) ≈ f (inv a ∙ b)) →
-  dot (λ i → sum (λ a → u a i)) (λ i → sum (λ b → v b i)) ≈ sum {g} (λ _ → sum f)
-inner-sum-sum u v f h = trans (dot-sumˡ u V) (Σ-cong (λ a → trans (dot-comm (u a) V) (trans (dot-sumˡ v (u a))
-  (trans (Σ-cong (λ b → trans (dot-comm (v b) (u a)) (h a b))) (trans (shift a (λ b → f (inv a ∙ b))) (Σ-cong (λ s → reflexive (P.cong f (cancelˡ a s)))))))))
-  where V = λ i → sum (λ b → v b i)
-
-module _ {p : ℕ} (u : Fin g → Fin p → Carrier) (K : Fin g → Carrier)
-  (gram : ∀ a b → dot (u a) (u b) ≈ K (inv a ∙ b)) (x : Fin X) where
-
-  W : Fin (X Data.Nat.Base.* p) → Carrier
-  W i = sum (λ a → tensor (e (act a x)) (u a) i)
+  -- Σ_{s : s·x = x} κ(s).
+  stabilizer : Carrier
+  stabilizer = sum (λ s → [ does (x ≟ act s x) ] * κ s)
 
   private
-    one-hot : ∀ y z → dot (e y) (e z) ≈ [ z ≟? y ]
-    one-hot y z = trans (Σ-cong (λ k → *-comm [ k ≟? y ] [ k ≟? z ])) (delta z (λ k → [ k ≟? y ]))
+    same : ∀ a s → does (act a x ≟ act (a · s) x) PE.≡ does (x ≟ act s x)
+    same a s with act a x ≟ act (a · s) x | x ≟ act s x
+    ... | yes _ | yes _ = PE.refl
+    ... | no _ | no _ = PE.refl
+    ... | yes e | no ne = Data.Empty.⊥-elim (ne (injective a (PE.trans e (compat a s x))))
+      where import Data.Empty
+    ... | no ne | yes e = Data.Empty.⊥-elim (ne (PE.trans (PE.cong (act a) e) (PE.sym (compat a s x))))
+      where import Data.Empty
 
-    -- [a·(s·x) = a·x] = [s·x = x].
-    cancel : ∀ a s → [ act a x ≟? act (a ∙ s) x ] ≈ [ act s x ≟? x ]
-    cancel a s = reflexive (P.cong (λ b → if b then 1# else 0#) (does-⇔ to from (act a x ≟ act (a ∙ s) x) (act s x ≟ x)))
-      where
-      to : act a x ≡ act (a ∙ s) x → act s x ≡ x
-      to h = P.trans (P.sym (act-inv a (act s x))) (P.trans (P.cong (act (inv a)) (P.sym (P.trans h (act-∙ a s x)))) (act-inv a x))
-      from : act s x ≡ x → act a x ≡ act (a ∙ s) x
-      from h = P.sym (P.trans (act-∙ a s x) (P.cong (act a) h))
+    row : ∀ a → sum (λ b → [ does (act a x ≟ act b x) ] * K a b) ≈ stabilizer
+    row a = begin
+      sum (λ b → [ does (act a x ≟ act b x) ] * K a b)
+        ≈⟨ sym (shift a (λ b → [ does (act a x ≟ act b x) ] * K a b)) ⟩
+      sum (λ s → [ does (act a x ≟ act (a · s) x) ] * K a (a · s))
+        ≈⟨ sum-cong-≋ {g} (λ s → *-cong (reflexive (PE.cong [_] (same a s))) (invariant a s)) ⟩
+      stabilizer ∎
 
-
-  stabilizer-sum : dot W W ≈ sum {g} (λ (a : Fin g) → sum {g} (λ s → [ act s x ≟? x ] * K s))
-  stabilizer-sum = inner-sum-sum w w (λ s → [ act s x ≟? x ] * K s) pairs
-    where
-    w : Fin g → Fin (X Data.Nat.Base.* p) → Carrier
-    w a = tensor (e (act a x)) (u a)
-    does-sym : ∀ y z → does (y ≟ z) ≡ does (z ≟ y)
-    does-sym y z = does-⇔ P.sym P.sym (y ≟ z) (z ≟ y)
-    pairs : ∀ a b → dot (w a) (w b) ≈ [ act (inv a ∙ b) x ≟? x ] * K (inv a ∙ b)
-    pairs a b = trans (tensor-dot (e (act a x)) (e (act b x)) (u a) (u b)) (*-cong
-      (trans (one-hot (act a x) (act b x)) (trans (reflexive (P.cong (λ t → if t then 1# else 0#) (P.trans (does-sym (act b x) (act a x)) (P.cong (λ c → does (act a x ≟ act c x)) (P.sym (cancelʳ a b))))))
-        (cancel a (inv a ∙ b))))
-      (gram a b))
+  -- ‖v‖² = |G|·stabilizer, with |G| written as a sum of g ones.
+  stabilizer-sum : norm ≈ sum (λ (_ : Fin g) → 1#) * stabilizer
+  stabilizer-sum = trans (sum-cong-≋ {g} (λ a → trans (row a) (sym (*-identityˡ stabilizer))))
+    (sym (Sum.*-distribʳ-sum semiring {g} stabilizer (λ _ → 1#)))
