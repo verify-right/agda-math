@@ -8,7 +8,8 @@ module Dependency.CompositionExample where
 open import Data.Nat.Base using (ℕ; _+_)
 open import Data.Fin.Base using (Fin)
 open import Data.Fin.Patterns using (0F; 1F; 2F)
-open import Data.Fin.Subset using (Subset; inside; outside)
+open import Data.Fin.Subset using (Subset; inside; outside; _∪_)
+open import Data.Product.Base using (_,_)
 open import Data.Vec.Base using (_∷_; []; here; there)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂)
 open import Dependency.Composition
@@ -42,3 +43,7 @@ union-value = refl
 
 matrix : ((λ (_ : Fin 1) → J) ⊙ D) 0F ≡ inside ∷ inside ∷ outside ∷ []
 matrix = refl
+
+-- The pair (g₀, g₁) depends on {0, 1} ∪ {2}.
+both : Depends (D 0F ∪ D 1F) (λ x → g 0F x , g 1F x)
+both = pair (g 0F) (g 1F) (g-deps 0F) (g-deps 1F)

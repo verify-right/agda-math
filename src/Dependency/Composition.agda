@@ -10,7 +10,9 @@
 --     i ∈ ⋃[ J ] D ⟺ ∃ j ∈ J, i ∈ D j (`⋃⁺`, `⋃⁻`).
 --   * `compose`: if output j of g depends on D j and f depends on the
 --     intermediate positions J, then f ∘ g depends on ⋃[ J ] D.
---   * `conditional`: if c then f else g depends on D_c ∪ D_f ∪ D_g.
+--   * `conditional`: if c then f else g depends on D_c ∪ D_f ∪ D_g;
+--     `pair` and `fold` aggregate dependencies of pairs and of folds over
+--     lists of values by unions.
 --   * Dependency matrices (row t = dependencies of output t) compose by
 --     Boolean matrix product `_⊙_` (`compose-matrix`), with identity rows
 --     ⁅ j ⁆ (`⊙-identityˡ`, `⊙-identityʳ`), associativity (`⊙-assoc`)
@@ -164,3 +166,28 @@ private
           , (λ i∈M → let j , j∈ , i∈Nj = ⋃⁻ {J = M t} i∈M in ⋃⁺ {J = M t} {D = λ j → N j ∪ N′ j} j∈ (x∈p∪q⁺ {p = N j} (inj₂ i∈Nj))) ]′
           (x∈p∪q⁻ ((M ⊙ N) t) ((M ⊙ N′) t) i∈))
   where open import Data.Sum.Base using ([_,_]′)
+
+------------------------------------------------------------------------
+-- Aggregation: pairs and folds.
+
+open import Data.Product.Base using (_×_) renaming (_,_ to ⟨_,_⟩)
+open import Data.List.Base using (List; []; _∷_; foldr)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+import Data.Product.Base
+
+-- Pairing two values depends on the union of their dependencies.
+pair : ∀ {A B C : Set} {D E : Subset n} (f : (Fin n → A) → B) (g : (Fin n → A) → C) →
+  Depends D f → Depends E g → Depends (D ∪ E) (λ x → ⟨ f x , g x ⟩)
+pair {D = D} f g df dg x y a = P.cong₂ ⟨_,_⟩ (df x y (λ i i∈ → a i (x∈p∪q⁺ (inj₁ i∈)))) (dg x y (λ i i∈ → a i (x∈p∪q⁺ {p = D} (inj₂ i∈))))
+  where import Relation.Binary.PropositionalEquality as P
+
+-- Folding a list of values with any operation depends on the union of
+-- their dependencies (and the seed's).
+fold : ∀ {A B : Set} (_⊕_ : B → B → B) {E : Subset n} (z : (Fin n → A) → B) → Depends E z →
+  (fs : List (Subset n × ((Fin n → A) → B))) → All (λ p → Depends (Data.Product.Base.proj₁ p) (Data.Product.Base.proj₂ p)) fs →
+  Depends (foldr (λ p U → Data.Product.Base.proj₁ p ∪ U) E fs) (λ x → foldr (λ p b → Data.Product.Base.proj₂ p x ⊕ b) (z x) fs)
+fold _⊕_ z dz [] [] = dz
+fold _⊕_ {E} z dz (⟨ D , f ⟩ ∷ fs) (df ∷ dfs) x y a =
+  P.cong₂ _⊕_ (df x y (λ i i∈ → a i (x∈p∪q⁺ (inj₁ i∈))))
+              (fold _⊕_ z dz fs dfs x y (λ i i∈ → a i (x∈p∪q⁺ {p = D} (inj₂ i∈))))
+  where import Relation.Binary.PropositionalEquality as P
