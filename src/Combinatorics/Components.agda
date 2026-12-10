@@ -23,7 +23,7 @@ import Data.Fin.Base as F
 open import Data.Bool.Base using (true; false; _∧_; _∨_; not; T)
 open import Data.Bool.Properties using (T?)
 open import Data.Unit.Base using (tt)
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Product.Base using (Σ; ∃; _×_; _,_; proj₁; proj₂)
 open import Data.Vec.Base using (Vec; lookup; tabulate)
 open import Data.Vec.Properties using (lookup∘tabulate; tabulate∘lookup; tabulate-cong)
@@ -249,19 +249,21 @@ size-root E e inE = NP.≤-trans (NP.≤-reflexive (cong ιℕ (sym (root E e in
   term g F.zero = NP.m≤m+n _ _
   term g (F.suc i) = NP.≤-trans (term (λ j → g (F.suc j)) i) (NP.m≤n+m _ _)
 
-usize-split : ∀ E e → usize E ≡ usize (comp E e) + usize (rest E e)
-usize-split E e = trans (Σℕ-cong {n} per-vertex) (Σℕ-+ {n} (λ v → ιℕ (cover (comp E e) v)) (λ v → ιℕ (cover (rest E e) v)))
-  where
-  C = comp E e
-  D = rest E e
-  union-at : ∀ f → lookup E f ≡ lookup C f ∨ lookup D f
-  union-at f = sym (trans (sym (lookup∘tabulate (λ f → lookup C f ∨ lookup D f) f)) (cong (λ X → lookup X f) (rebuild E e)))
-  cover-∨ : ∀ v → cover E v ≡ cover C v ∨ cover D v
-  cover-∨ v = trans (any-cong (λ f → trans (cong (_∧ V f v) (union-at f)) (∧-distribʳ-∨ (V f v) (lookup C f) (lookup D f))))
+-- A vertex is covered by E iff by the component or by the rest, never both.
+module _ (E : Vec Bool m) (e : Fin m) where
+  private
+    C = comp E e
+    D = rest E e
+    union-at : ∀ f → lookup E f ≡ lookup C f ∨ lookup D f
+    union-at f = sym (trans (sym (lookup∘tabulate (λ f → lookup C f ∨ lookup D f) f)) (cong (λ X → lookup X f) (rebuild E e)))
+
+  cover-union : ∀ v → cover E v ≡ cover C v ∨ cover D v
+  cover-union v = trans (any-cong (λ f → trans (cong (_∧ V f v) (union-at f)) (∧-distribʳ-∨ (V f v) (lookup C f) (lookup D f))))
     (any-∨ (λ f → lookup C f ∧ V f v) (λ f → lookup D f ∧ V f v))
     where open import Data.Bool.Properties using (∧-distribʳ-∨)
-  disjoint : ∀ v → (cover C v ∧ cover D v) ≡ false
-  disjoint v with cover C v in hc | cover D v in hd
+
+  cover-disjoint : ∀ v → (cover C v ∧ cover D v) ≡ false
+  cover-disjoint v with cover C v in hc | cover D v in hd
   ... | false | _ = refl
   ... | true | false = refl
   ... | true | true = ⊥-elim (clash (trans (sym (any-intro (λ w → V f w ∧ V g w) v (cong₂ _∧_ vf vg))) (separated E e f g cf dg)))
@@ -278,7 +280,13 @@ usize-split E e = trans (Σℕ-cong {n} per-vertex) (Σℕ-+ {n} (λ v → ιℕ
     dg = proj₁ (∧-true (proj₂ wg))
     vg : V g v ≡ true
     vg = proj₂ (∧-true (proj₂ wg))
-    clash : true ≡ false → _
+    clash : true ≡ false → ⊥
     clash ()
-  per-vertex : ∀ v → ιℕ (cover E v) ≡ ιℕ (cover C v) + ιℕ (cover D v)
-  per-vertex v = trans (cong ιℕ (cover-∨ v)) (ι-∨ (cover C v) (cover D v) (disjoint v))
+
+  -- ι(p ∧ cover E v) = ι(p ∧ cover C v) + ι(p ∧ cover D v).
+  cover-split : ∀ p v → ιℕ (p ∧ cover E v) ≡ ιℕ (p ∧ cover C v) + ιℕ (p ∧ cover D v)
+  cover-split false v = refl
+  cover-split true v = trans (cong ιℕ (cover-union v)) (ι-∨ (cover C v) (cover D v) (cover-disjoint v))
+
+usize-split : ∀ E e → usize E ≡ usize (comp E e) + usize (rest E e)
+usize-split E e = trans (Σℕ-cong {n} (λ v → cover-split E e true v)) (Σℕ-+ {n} (λ v → ιℕ (cover (comp E e) v)) (λ v → ιℕ (cover (rest E e) v)))

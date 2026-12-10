@@ -37,7 +37,9 @@ q-mult zero b = Relation.Binary.PropositionalEquality.sym (QP.*-identityˡ (q b)
 q-mult (suc a) b = trans (cong (½ *_) (q-mult a b)) (Relation.Binary.PropositionalEquality.sym (QP.*-assoc ½ (q a) (q b)))
   where import Relation.Binary.PropositionalEquality
 
-open import Combinatorics.ClusterRooted QP.+-*-commutativeRing ordered V q q-nonneg (λ a b → QP.≤-reflexive (q-mult a b))
+import Combinatorics.Components
+import Data.Nat.Base
+open import Combinatorics.ClusterRooted QP.+-*-commutativeRing ordered V Data.Nat.Base._+_ (Combinatorics.Components.usize V) (Combinatorics.Components.usize-split V) q q-nonneg (λ a b → QP.≤-reflexive (q-mult a b))
 open import Algebra.ClusterRecurrence QP.+-*-commutativeRing ordered using (ι; cluster)
 
 S₁ : S 1 ≡ ½

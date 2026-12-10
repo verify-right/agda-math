@@ -2,11 +2,13 @@
 -- The rooted cluster inequality for hypergraph edge counts.
 --
 -- Edges e < m have vertex sets V e ⊆ Fin n. For an edge set F, |F| is its
--- number of edges and |⋃F| its number of covered vertices. Let q : ℕ → R
--- be nonnegative and submultiplicative, q(a + b) ≤ q(a)·q(b) (for the
--- slice, q_k = (w)_k/(n)_k: `Combinatorics.SliceCorrelation`), and put
---   S_k = Σ_{|F| = k} q(|⋃F|)                (binomial moments E[C(X, k)]),
---   D_s = Σ_{C connected, |C| = s} q(|⋃C|)   (connected-cluster weights).
+-- number of edges and wt F an additive weight that splits over a
+-- component and the rest (`wt-split`): |⋃F|, or the vector of covered
+-- vertices per colour. Let q be nonnegative and submultiplicative,
+-- q(a ⊕ b) ≤ q(a)·q(b) (fixed weight: `Rational.SliceWeight`; independent
+-- colour classes: products, `Combinatorics.ColouredUnion`), and put
+--   S_k = Σ_{|F| = k} q(wt F)                (binomial moments E[C(X, k)]),
+--   D_s = Σ_{C connected, |C| = s} q(wt C)   (connected-cluster weights).
 -- Then for every j ≥ 1 (`rooted`)
 --   j·S_j ≤ Σ_{s=1}^{j} s·D_s·S_{j−s},
 -- which is the hypothesis `Rooted` of `Algebra.ClusterRecurrence`, so
@@ -14,8 +16,8 @@
 -- Proof: j·S_j = Σ_F Σ_{e ∈ F} q(|⋃F|). Send (F, e) to (C, e, F′) with C
 -- the component of e and F′ = F ∖ C (`Combinatorics.Components`): C is
 -- connected and contains e, |F| = |C| + |F′|, and |⋃F| = |⋃C| + |⋃F′|
--- because no edge of C meets an edge of F′, so
--- q(|⋃F|) ≤ q(|⋃C|)·q(|⋃F′|). F = C ∪ F′ is recovered, so
+-- because no edge of C meets an edge of F′ (`wt-split`), so
+-- q(wt F) ≤ q(wt C)·q(wt F′). F = C ∪ F′ is recovered, so
 -- `Combinatorics.SubsetSums.decompose` applies; summing the marked edge
 -- gives the factor s = |C|.
 -- Source: Harel, Mousset, Samotij, arXiv:1904.08212v2, Lemma 8.5 (finite
@@ -25,12 +27,19 @@ open import Probability.Order using (Ordered)
 open import Data.Nat.Base using (ℕ; _+_)
 open import Data.Fin.Base using (Fin)
 open import Data.Bool.Base using (Bool)
+open import Data.Vec.Base using (Vec)
+open import Relation.Binary.PropositionalEquality using (_≡_)
+import Combinatorics.Components
 module Combinatorics.ClusterRooted {c ℓ ℓ′} (R : CommutativeRing c ℓ)
   (O : Ordered (CommutativeRing.commutativeSemiring R) ℓ′)
   {n m : ℕ} (V : Fin m → Fin n → Bool)
-  (q : ℕ → CommutativeRing.Carrier R)
+  -- An additive weight of edge sets: |⋃F|, or the vector of covered
+  -- vertices per colour (`Combinatorics.ColouredUnion`).
+  {Wt : Set} (_⊕_ : Wt → Wt → Wt) (wt : Vec Bool m → Wt)
+  (wt-split : ∀ F e → wt F ≡ wt (Combinatorics.Components.comp V F e) ⊕ wt (Combinatorics.Components.rest V F e))
+  (q : Wt → CommutativeRing.Carrier R)
   (q-nonneg : ∀ k → Ordered._≤_ O (CommutativeRing.0# R) (q k))
-  (q-sub : ∀ a b → Ordered._≤_ O (q (a + b)) (CommutativeRing._*_ R (q a) (q b))) where
+  (q-sub : ∀ a b → Ordered._≤_ O (q (a ⊕ b)) (CommutativeRing._*_ R (q a) (q b))) where
 
 open CommutativeRing R hiding (zero)
 open import Data.Nat.Base as ℕ using ()
@@ -53,10 +62,10 @@ import Algebra.RangeSum
 open Algebra.RangeSum semiring using () renaming (sum to rsum; sum-cong to rsum-cong; sum-+ to rsum-+)
 
 S : ℕ → Carrier
-S k = ΣV (λ F → [ size F ≡ᵇ k ] * q (usize F))
+S k = ΣV (λ F → [ size F ≡ᵇ k ] * q (wt F))
 
 Dc : ℕ → Carrier
-Dc s = ΣV (λ C → [ conn C ] * ([ size C ≡ᵇ s ] * q (usize C)))
+Dc s = ΣV (λ C → [ conn C ] * ([ size C ≡ᵇ s ] * q (wt C)))
 
 private
   ind-nonneg : ∀ b → 0# ≤ [ b ]
@@ -98,10 +107,10 @@ private
 
 module Rooted (J : ℕ) where
   L : Vec Bool m → Fin m → Carrier
-  L G e = [ lookup G e ] * ([ size G ≡ᵇ J ] * q (usize G))
+  L G e = [ lookup G e ] * ([ size G ≡ᵇ J ] * q (wt G))
 
   Rt : Vec Bool m → Fin m → Vec Bool m → Carrier
-  Rt C e D = [ lookup C e ] * ([ conn C ] * ([ 1 ≤ᵇ size C ] * ([ size C ℕ.+ size D ≡ᵇ J ] * (q (usize C) * q (usize D)))))
+  Rt C e D = [ lookup C e ] * ([ conn C ] * ([ 1 ≤ᵇ size C ] * ([ size C ℕ.+ size D ≡ᵇ J ] * (q (wt C) * q (wt D)))))
 
   Rt-nonneg : ∀ C e D → 0# ≤ Rt C e D
   Rt-nonneg C e D = mul-nonneg (ind-nonneg _) (mul-nonneg (ind-nonneg _) (mul-nonneg (ind-nonneg _)
@@ -113,14 +122,14 @@ module Rooted (J : ℕ) where
   ... | true with size G ≡ᵇ J in hs
   ...   | false = ≤-trans (≤-reflexive (trans (*-identityˡ _) (zeroˡ _))) (Rt-nonneg (comp G e) e (rest G e))
   ...   | true = ≤-trans (≤-reflexive (trans (*-identityˡ _) (*-identityˡ _)))
-            (≤-trans (≤-reflexive (reflexive (PE.cong q (usize-split G e))))
-              (≤-trans (q-sub (usize C) (usize D)) (≤-reflexive (sym value))))
+            (≤-trans (≤-reflexive (reflexive (PE.cong q (wt-split G e))))
+              (≤-trans (q-sub (wt C) (wt D)) (≤-reflexive (sym value))))
     where
     C = comp G e
     D = rest G e
     sizes : (size C ℕ.+ size D ≡ᵇ J) PE.≡ true
     sizes = PE.trans (PE.cong (_≡ᵇ J) (PE.sym (size-split G e))) hs
-    value : Rt C e D ≈ q (usize C) * q (usize D)
+    value : Rt C e D ≈ q (wt C) * q (wt D)
     value = trans (*-cong (one (root G e inG)) (*-cong (one (connected G e))
         (*-cong (one (≤ᵇ-true 1 (size C) (size-root G e inG))) (*-congʳ (one sizes)))))
       (trans (*-identityˡ _) (trans (*-identityˡ _) (trans (*-identityˡ _) (*-identityˡ _))))
@@ -182,12 +191,12 @@ module Sides (J : ℕ) where
   open Rooted J
 
   lhs : ΣV (λ G → sum {m} (λ e → L G e)) ≈ ι J * S J
-  lhs = trans (ΣV-cong {m} λ G → trans (Σ-scaleʳ (λ e → [ lookup G e ]) ([ size G ≡ᵇ J ] * q (usize G))) (trans (*-congʳ (count-ι (lookup G))) (fix G)))
-    (ΣV-scale (ι J) (λ G → [ size G ≡ᵇ J ] * q (usize G)))
+  lhs = trans (ΣV-cong {m} λ G → trans (Σ-scaleʳ (λ e → [ lookup G e ]) ([ size G ≡ᵇ J ] * q (wt G))) (trans (*-congʳ (count-ι (lookup G))) (fix G)))
+    (ΣV-scale (ι J) (λ G → [ size G ≡ᵇ J ] * q (wt G)))
     where
-    fix : ∀ G → ι (size G) * ([ size G ≡ᵇ J ] * q (usize G)) ≈ ι J * ([ size G ≡ᵇ J ] * q (usize G))
+    fix : ∀ G → ι (size G) * ([ size G ≡ᵇ J ] * q (wt G)) ≈ ι J * ([ size G ≡ᵇ J ] * q (wt G))
     fix G with size G ≡ᵇ J in hs
-    ... | true = reflexive (PE.cong (λ k → ι k * (1# * q (usize G))) (≡ᵇ-sound (size G) J hs))
+    ... | true = reflexive (PE.cong (λ k → ι k * (1# * q (wt G))) (≡ᵇ-sound (size G) J hs))
     ... | false = trans (*-congˡ (zeroˡ _)) (trans (zeroʳ _) (sym (trans (*-congˡ (zeroˡ _)) (zeroʳ _))))
 
   rhs : sum {m} (λ e → ΣV (λ C → ΣV (λ D → Rt C e D))) ≈ cluster Dc S J
@@ -203,28 +212,28 @@ module Sides (J : ℕ) where
     ΣV (λ C → rsum J (λ i → ΣV (λ D → A i C * B i D)))
       ≈⟨ ΣV-rsum J (λ C i → ΣV (λ D → A i C * B i D)) ⟩
     rsum J (λ i → ΣV (λ C → ΣV (λ D → A i C * B i D)))
-      ≈⟨ rsum-cong J (λ i → trans (ΣV-cong λ C → ΣV-scale (A i C) (B i)) (trans (Σ-scaleV (λ C → A i C) (ΣV (B i))) (*-congʳ (ΣV-scale {m} (ι (suc i)) (λ C → [ conn C ] * ([ size C ≡ᵇ suc i ] * q (usize C))))))) ⟩
+      ≈⟨ rsum-cong J (λ i → trans (ΣV-cong λ C → ΣV-scale (A i C) (B i)) (trans (Σ-scaleV (λ C → A i C) (ΣV (B i))) (*-congʳ (ΣV-scale {m} (ι (suc i)) (λ C → [ conn C ] * ([ size C ≡ᵇ suc i ] * q (wt C))))))) ⟩
     rsum J (λ i → ι (suc i) * Dc (suc i) * S (J ∸ suc i)) ∎
     where
     open import Relation.Binary.Reasoning.Setoid setoid
     W : Vec Bool m → Vec Bool m → Carrier
-    W C D = [ conn C ] * ([ 1 ≤ᵇ size C ] * ([ size C ℕ.+ size D ≡ᵇ J ] * (q (usize C) * q (usize D))))
+    W C D = [ conn C ] * ([ 1 ≤ᵇ size C ] * ([ size C ℕ.+ size D ≡ᵇ J ] * (q (wt C) * q (wt D))))
     A : ℕ → Vec Bool m → Carrier
-    A i C = ι (suc i) * ([ conn C ] * ([ size C ≡ᵇ suc i ] * q (usize C)))
+    A i C = ι (suc i) * ([ conn C ] * ([ size C ≡ᵇ suc i ] * q (wt C)))
     B : ℕ → Vec Bool m → Carrier
-    B i D = [ size D ≡ᵇ J ∸ suc i ] * q (usize D)
+    B i D = [ size D ≡ᵇ J ∸ suc i ] * q (wt D)
     Σ-scaleV : (a : Vec Bool m → Carrier) (x : Carrier) → ΣV (λ C → a C * x) ≈ ΣV a * x
     Σ-scaleV a x = trans (ΣV-cong λ C → *-comm (a C) x) (trans (ΣV-scale x a) (*-comm x _))
     expand : ∀ C D → ι (size C) * W C D ≈ rsum J (λ i → A i C * B i D)
     expand C D = begin
       ι (size C) * W C D
-        ≈⟨ arrange (ι (size C)) [ conn C ] [ 1 ≤ᵇ size C ] [ size C ℕ.+ size D ≡ᵇ J ] (q (usize C)) (q (usize D)) ⟩
-      ([ 1 ≤ᵇ size C ] * ([ size C ℕ.+ size D ≡ᵇ J ] * ι (size C))) * ([ conn C ] * (q (usize C) * q (usize D)))
+        ≈⟨ arrange (ι (size C)) [ conn C ] [ 1 ≤ᵇ size C ] [ size C ℕ.+ size D ≡ᵇ J ] (q (wt C)) (q (wt D)) ⟩
+      ([ 1 ≤ᵇ size C ] * ([ size C ℕ.+ size D ≡ᵇ J ] * ι (size C))) * ([ conn C ] * (q (wt C) * q (wt D)))
         ≈⟨ *-congʳ (num J (size C) (size D)) ⟩
-      rsum J (λ i → ι (suc i) * ([ size C ≡ᵇ suc i ] * [ size D ≡ᵇ J ∸ suc i ])) * ([ conn C ] * (q (usize C) * q (usize D)))
+      rsum J (λ i → ι (suc i) * ([ size C ≡ᵇ suc i ] * [ size D ≡ᵇ J ∸ suc i ])) * ([ conn C ] * (q (wt C) * q (wt D)))
         ≈⟨ sym (rsum-scale J _ _) ⟩
-      rsum J (λ i → ι (suc i) * ([ size C ≡ᵇ suc i ] * [ size D ≡ᵇ J ∸ suc i ]) * ([ conn C ] * (q (usize C) * q (usize D))))
-        ≈⟨ rsum-cong J (λ i → arrange′ (ι (suc i)) [ size C ≡ᵇ suc i ] [ size D ≡ᵇ J ∸ suc i ] [ conn C ] (q (usize C)) (q (usize D))) ⟩
+      rsum J (λ i → ι (suc i) * ([ size C ≡ᵇ suc i ] * [ size D ≡ᵇ J ∸ suc i ]) * ([ conn C ] * (q (wt C) * q (wt D))))
+        ≈⟨ rsum-cong J (λ i → arrange′ (ι (suc i)) [ size C ≡ᵇ suc i ] [ size D ≡ᵇ J ∸ suc i ] [ conn C ] (q (wt C)) (q (wt D))) ⟩
       rsum J (λ i → A i C * B i D) ∎
       where
       open import Ring.IntegerSolver R using (solve; _:*_; _:=_)
@@ -243,7 +252,7 @@ module Bound (cancel : ∀ j {x y} → ι (suc j) * x ≤ ι (suc j) * y → x �
   open import Algebra.ClusterRecurrence R O using (comparison)
 
   Dc-nonneg : ∀ s → 0# ≤ Dc s
-  Dc-nonneg s = ΣV-nonneg {m} (λ C → mul-nonneg (ind-nonneg (conn C)) (mul-nonneg (ind-nonneg (size C ≡ᵇ s)) (q-nonneg (usize C))))
+  Dc-nonneg s = ΣV-nonneg {m} (λ C → mul-nonneg (ind-nonneg (conn C)) (mul-nonneg (ind-nonneg (size C ≡ᵇ s)) (q-nonneg (wt C))))
 
   moments : (cc : ℕ → Carrier) → S 0 ≤ cc 0 →
     (∀ j → cluster Dc cc (suc j) ≤ ι (suc j) * cc (suc j)) → ∀ j → S j ≤ cc j

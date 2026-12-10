@@ -33,7 +33,9 @@ V 1F 1F = true
 V 1F 2F = true
 V _ _ = false
 
-open import Combinatorics.ClusterRooted QP.+-*-commutativeRing ordered V q q-nonneg q-sub
+import Combinatorics.Components
+import Data.Nat.Base
+open import Combinatorics.ClusterRooted QP.+-*-commutativeRing ordered V Data.Nat.Base._+_ (Combinatorics.Components.usize V) (Combinatorics.Components.usize-split V) q q-nonneg q-sub
 
 -- One edge: S₁ = 2·q₂ = 1/5; the union {0, 1, 2} has q₃ = 0, so S₂ = 0.
 S₁ : S 1 ≡ + 1 / 5
