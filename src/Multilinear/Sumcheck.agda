@@ -14,8 +14,10 @@
 --   * the honest prover is always accepted (`completeness`);
 --   * if the verifier accepts a false claim, then in some round the sent
 --     line differs from the honest line but agrees with it at the
---     challenge rᵢ (`soundness`; needs decidable equality on R).
--- Over a field two distinct lines meet in at most one point, so a uniform
+--     challenge rᵢ (`soundness`; needs decidable equality on R);
+--   * without zero divisors, distinct lines meet at most once
+--     (`lines-meet-once`), so each bad round fixes its challenge.
+-- Hence a uniform
 -- challenge from a finite field F makes each such round happen with
 -- probability ≤ 1/|F| and a false claim survive with probability ≤ n/|F|;
 -- that probability bound is not formalized here.
@@ -120,3 +122,56 @@ module Soundness (_≟_ : Decidable _≈_) where
   -- An accepted claim is either true or exposes a bad round.
   soundness : ∀ {n} (w : Table n) {c} rs ms → Accept c (mle w) rs ms → c ≈ Σ w ⊎ Bad w rs ms
   soundness w = sound w (mle w) (λ _ → refl)
+
+------------------------------------------------------------------------
+-- Distinct lines meet at most once
+
+-- Over a ring without zero divisors, two lines that agree at two distinct
+-- points are equal. Hence a bad round fixes its challenge uniquely.
+module Lines (no-zero-divisors : ∀ a b → a * b ≈ 0# → a ≈ 0# ⊎ b ≈ 0#) where
+  open import Ring.IntegerSolver R using (solve; _:+_; _:*_; _:-_; _:=_; con)
+  open import Data.Integer.Base using (+_)
+
+  private
+    diff≈0 : ∀ {x y} → x - y ≈ 0# → x ≈ y
+    diff≈0 {x} {y} e = begin
+      x              ≈⟨ solve 2 (λ x y → x := (x :- y) :+ y) refl x y ⟩
+      (x - y) + y    ≈⟨ +-cong e refl ⟩
+      0# + y         ≈⟨ +-identityˡ y ⟩
+      y              ∎
+
+    -- line g r − line h r = d₀ + r (d₁ − d₀) with dᵢ = gᵢ − hᵢ.
+    gap : ∀ g₀ g₁ h₀ h₁ r → line (g₀ , g₁) r - line (h₀ , h₁) r ≈ (g₀ - h₀) + r * ((g₁ - h₁) - (g₀ - h₀))
+    gap = solve 5 (λ g₀ g₁ h₀ h₁ r →
+      (((con (+ 1) :- r) :* g₀ :+ r :* g₁) :- ((con (+ 1) :- r) :* h₀ :+ r :* h₁))
+        := (g₀ :- h₀) :+ r :* ((g₁ :- h₁) :- (g₀ :- h₀))) refl
+
+    two-points : ∀ d₀ k r s → d₀ + r * k ≈ 0# → d₀ + s * k ≈ 0# → (r - s) * k ≈ 0#
+    two-points d₀ k r s er es = begin
+      (r - s) * k                        ≈⟨ solve 4 (λ d₀ k r s → (r :- s) :* k := (d₀ :+ r :* k) :- (d₀ :+ s :* k)) refl d₀ k r s ⟩
+      (d₀ + r * k) - (d₀ + s * k)        ≈⟨ +-cong er (-‿cong es) ⟩
+      0# - 0#                            ≈⟨ -‿inverseʳ 0# ⟩
+      0#                                 ∎
+
+  lines-meet-once : ∀ {g₀ g₁ h₀ h₁ r s} → ¬ r ≈ s →
+    line (g₀ , g₁) r ≈ line (h₀ , h₁) r → line (g₀ , g₁) s ≈ line (h₀ , h₁) s →
+    g₀ ≈ h₀ × g₁ ≈ h₁
+  lines-meet-once {g₀} {g₁} {h₀} {h₁} {r} {s} r≉s er es
+    with no-zero-divisors (r - s) k (two-points d₀ k r s (zero-at r er) (zero-at s es))
+    where
+    d₀ = g₀ - h₀
+    k = (g₁ - h₁) - (g₀ - h₀)
+    zero-at : ∀ t → line (g₀ , g₁) t ≈ line (h₀ , h₁) t → d₀ + t * k ≈ 0#
+    zero-at t e = trans (sym (gap g₀ g₁ h₀ h₁ t)) (trans (+-cong e refl) (-‿inverseʳ _))
+  ... | inj₁ r-s≈0 = contradiction (diff≈0 r-s≈0) r≉s
+    where open import Relation.Nullary using (contradiction)
+  ... | inj₂ k≈0 = diff≈0 d₀≈0 , diff≈0 (trans (diff≈0 k≈0) d₀≈0)
+    where
+    d₀ = g₀ - h₀
+    k = (g₁ - h₁) - (g₀ - h₀)
+    d₀≈0 : d₀ ≈ 0#
+    d₀≈0 = begin
+      d₀                 ≈⟨ solve 3 (λ d r k → d := (d :+ r :* k) :- r :* k) refl d₀ r k ⟩
+      (d₀ + r * k) - r * k   ≈⟨ +-cong (trans (sym (gap g₀ g₁ h₀ h₁ r)) (trans (+-cong er refl) (-‿inverseʳ _))) (-‿cong (trans (*-congˡ k≈0) (zeroʳ r))) ⟩
+      0# - 0#            ≈⟨ -‿inverseʳ 0# ⟩
+      0#                 ∎
