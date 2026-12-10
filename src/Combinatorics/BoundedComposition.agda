@@ -183,3 +183,19 @@ module Complement (v : ℕ) where
 
   symmetric : ∀ n s → s ≤ n * v → C (suc v) n s ≡ C (suc v) n (n * v ∸ s)
   symmetric n s s≤ = ↔⇒≡ (↔-trans (↔-sym (layer (suc v) n s)) (↔-trans (mirror n s s≤) (layer (suc v) n (n * v ∸ s))))
+
+------------------------------------------------------------------------
+-- Σ_{s ≤ S} C w n s, read off the table.
+
+module Prefix (w S : ℕ) where
+  open Table w S public
+  open import Data.Vec.Base using (lookup)
+  open import Counting.Blocks using (total-cong)
+  import Data.Vec.Base as Vec
+
+  sum-lookup : ∀ {k} (v : Vec ℕ k) → Vec.sum v ≡ total (lookup v)
+  sum-lookup [] = refl
+  sum-lookup (x ∷ v) = cong (x +_) (sum-lookup v)
+
+  prefix-correct : ∀ n → Vec.sum (row n) ≡ total (λ (s : Fin (suc S)) → C w n (toℕ s))
+  prefix-correct n = trans (sum-lookup (row n)) (total-cong (row-correct n))
