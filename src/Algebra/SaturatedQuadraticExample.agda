@@ -1,0 +1,48 @@
+{-# OPTIONS --safe --without-K #-}
+-- Over ℚ with c = 1: g₁(1/2) = −1/4 and g₁(2) = 1. Jensen for the points
+-- 0 and 2 with equal weights: g₁(1) = 0 ≤ (g₁(0) + g₁(2))/2 = 1/2.
+module Algebra.SaturatedQuadraticExample where
+
+open import Data.Fin.Base using (Fin; zero; suc)
+open import Data.Nat.Base using (s≤s; z≤n)
+open import Data.Integer.Base using (+_; -[1+_])
+open import Data.Rational.Base as ℚ using (ℚ; 0ℚ; 1ℚ; ½; _/_; _≤_)
+import Data.Rational.Properties as QP
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Algebra.Bundles using (CommutativeRing)
+open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring QP.+-*-commutativeRing) using (sum)
+open import Algebra.RationalOrder
+open import Algebra.SaturatedQuadratic QP.+-*-commutativeRing ordered square-nonneg total
+
+two : ℚ
+two = 1ℚ ℚ.+ 1ℚ
+
+at-half : g 1ℚ ½ ≡ -[1+ 0 ] / 4
+at-half = refl
+
+at-two : g 1ℚ two ≡ 1ℚ
+at-two = refl
+
+w μ : Fin 2 → ℚ
+w _ = ½
+μ zero = 0ℚ
+μ (suc zero) = two
+
+average : g 1ℚ (sum (λ i → w i ℚ.* μ i)) ≤ sum (λ i → w i ℚ.* g 1ℚ (μ i))
+average = jensen 1ℚ (QP.nonNegative⁻¹ 1ℚ) w μ (λ _ → QP.nonNegative⁻¹ ½) refl
+  (λ { zero → QP.≤-refl ; (suc zero) → QP.nonNegative⁻¹ two })
+
+open Support zero?
+open import Algebra.Definitions.RawMonoid (CommutativeRing.+-rawMonoid QP.+-*-commutativeRing) using (_×_)
+
+-- q = (3, 0, −1) has support 2; with c = 1: 2·2 − 2 = 2 ≤ 10.
+q : Fin 3 → ℚ
+q zero = 1ℚ ℚ.+ two
+q (suc zero) = 0ℚ
+q (suc (suc zero)) = ℚ.- 1ℚ
+
+size : support q ≡ 2
+size = refl
+
+bound : (1ℚ ℚ.+ 1ℚ) ℚ.* sum q ℚ.- 2 × (1ℚ ℚ.* 1ℚ) ≤ sum (λ i → q i ℚ.* q i)
+bound = support-bound 1ℚ q 2 (s≤s (s≤s z≤n))
