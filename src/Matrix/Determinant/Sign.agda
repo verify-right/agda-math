@@ -36,6 +36,8 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Unit.Polymorphic.Base using (⊤; tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (yes; no; ¬_)
+import Relation.Nullary
+import Data.Vec.Base
 open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 import Relation.Binary.PropositionalEquality as P
 open import Relation.Binary.Reasoning.Setoid setoid
@@ -296,3 +298,48 @@ private
 
 ε-identity : ∀ n → ε (allFin n) ≈ 1#
 ε-identity n = ε-increasing 0 (allFin n) (tabulate-increasing 0 (λ i → i) (λ i → P.refl))
+
+------------------------------------------------------------------------
+-- Increasing words as order embeddings
+
+private
+  increasing-lower : ∀ {d} {ℓ} (v : Vec (Fin m) d) → Increasing ℓ v → ∀ i → ℓ ℕ.≤ toℕ (lookup v i)
+  increasing-lower (a ∷ v) (ℓ≤a , _) Fin.zero = ℓ≤a
+  increasing-lower (a ∷ v) (ℓ≤a , inc) (Fin.suc i) = NP.≤-trans ℓ≤a (NP.<⇒≤ (increasing-lower v inc i))
+
+-- An increasing word is strictly monotone as a map Fin d → Fin m.
+increasing-strict : ∀ {d} {ℓ} (S : Vec (Fin m) d) → Increasing ℓ S → ∀ {i j} → i < j → lookup S i < lookup S j
+increasing-strict (a ∷ S) (_ , inc) {Fin.zero} {Fin.suc j} _ = increasing-lower S inc j
+increasing-strict (a ∷ S) (_ , inc) {Fin.suc i} {Fin.suc j} (s≤s i<j) = increasing-strict S inc i<j
+
+increasing-reflect : ∀ {d} {ℓ} (S : Vec (Fin m) d) → Increasing ℓ S → ∀ {i j} → lookup S i < lookup S j → i < j
+increasing-reflect S inc {i} {j} lt with <-cmp i j
+... | tri< i<j _ _ = i<j
+... | tri≈ _ P.refl _ = ⊥-elim (<-irrefl P.refl lt)
+... | tri> _ _ j<i = ⊥-elim (<-asym lt (increasing-strict S inc j<i))
+
+-- If S is increasing and S ∘ σ is increasing, then σ is increasing.
+pullback-increasing : ∀ {d e} {ℓ} (S : Vec (Fin m) d) → Increasing ℓ S → ∀ {ℓ′} (σ : Vec (Fin d) e) →
+  Increasing ℓ′ (Data.Vec.Base.map (lookup S) σ) → Increasing 0 σ
+pullback-increasing S inc [] _ = tt
+pullback-increasing S inc (a ∷ σ) (_ , rest) = z≤n , go a σ rest
+  where
+  go : ∀ {e} a (σ : Vec _ e) → Increasing (suc (toℕ (lookup S a))) (Data.Vec.Base.map (lookup S) σ) → Increasing (suc (toℕ a)) σ
+  go a [] _ = tt
+  go a (c ∷ σ) (lt , rest) = increasing-reflect S inc lt , go c σ rest
+
+-- Increasing is decidable.
+increasing? : ∀ {d} ℓ (v : Vec (Fin m) d) → Relation.Nullary.Dec (Increasing ℓ v)
+increasing? ℓ [] = yes tt
+increasing? ℓ (a ∷ v) with ℓ NP.≤? toℕ a | increasing? (suc (toℕ a)) v
+... | yes p | yes q = yes (p , q)
+... | no ¬p | _ = no (λ h → ¬p (proj₁ h))
+... | yes _ | no ¬q = no (λ h → ¬q (proj₂ h))
+
+-- A sorted word is increasing or repeats a letter.
+sort-classify : ∀ {d} (v : Vec (Fin m) d) → Increasing 0 (sort v) ⊎ Adjacent (sort v)
+sort-classify v = classify 0 (sort v) (sort-sorted v) (above-zero (sort v))
+
+-- ε vanishes when the sorted word repeats a letter.
+ε-repeated : ∀ {d} (v : Vec (Fin m) d) → Adjacent (sort v) → ε v ≈ 0#
+ε-repeated {d = d} v adj = trans (sort-alternating (ε-alternating d) v) (trans (*-congˡ (adjacent-zero (ε-alternating d) adj)) (zeroʳ _))
