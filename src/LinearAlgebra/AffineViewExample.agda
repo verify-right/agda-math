@@ -40,3 +40,12 @@ shifted-hits = refl
 -- The point B·1 = (1, 2) has as many preimages as 0 (one each).
 fibre : _ ≡ _
 fibre = fibre-size B (λ _ → 1F) zero-view
+
+-- Conversely, equal laws of the views with offsets 0 and B·1 recover the
+-- translation x = 1.
+open import Data.Product.Base using (proj₁)
+open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid 𝔽₃) using (sum)
+open import Data.Vec.Base using ([]; _∷_)
+
+recovered : proj₁ (converse B (λ _ → 0F) (λ i → CommutativeRing._+_ 𝔽₃ 0F (sum (λ j → CommutativeRing._*_ 𝔽₃ (B i j) 1F))) (λ T? → same-law B (λ _ → 0F) (λ _ → 1F) T?)) ≡ 1F ∷ []
+recovered = refl

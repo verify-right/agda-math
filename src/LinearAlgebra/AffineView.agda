@@ -27,7 +27,7 @@ open import Data.Vec.Base using (Vec; lookup; tabulate)
 open import Data.Vec.Properties using (lookup∘tabulate; tabulate∘lookup; tabulate-cong)
 open import Relation.Unary using (Pred; Decidable)
 open import Relation.Nullary using (does)
-open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; _≢_)
 open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid F) using (sum; sum-cong-≋; ∑-distrib-+)
 open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring F) using (*-distribˡ-sum)
 open import Counting.Finite using (vectors; count; count-bijection)
@@ -80,3 +80,77 @@ fibre-size {p} {m} B d T? = trans (same-law B (λ i → - sum (λ j → B i j * 
   (count-bijection (vectors q m) (λ x → T? (view o′ B x)) (λ x → T? (view (λ _ → 0#) B x)) (λ x → x) (λ x → x) (λ _ → refl) (λ _ → refl)
     (λ x → cong (λ v → does (T? v)) (tabulate-cong (λ i → cong (_+ apply B x i) (CommutativeRing.-‿inverseˡ F (sum (λ j → B i j * d j)))))))
   where o′ = λ i → - sum (λ j → B i j * d j) + sum (λ j → B i j * d j)
+
+------------------------------------------------------------------------
+-- The converse: equal laws force o′ − o ∈ im B
+
+open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Fin.Properties using (any?)
+open import Relation.Nullary using (yes; no)
+open import Counting.Finite using (Finite; indicator)
+open import Data.Empty using (⊥-elim)
+open import Data.Bool.Base using (false)
+import Data.Nat.Properties
+import Data.Nat.Base as ℕ
+import Data.Fin.Base as Fin
+open import Algebra.Properties.CommutativeMonoid.Sum Data.Nat.Properties.+-0-commutativeMonoid using () renaming (sum to Σℕ)
+
+private
+  -- A positive count has a witness.
+  witness : ∀ {n} (E : Finite (Vec (Fin q) n)) {t} {T : Pred (Vec (Fin q) n) t} (T? : Decidable T) →
+    count E T? ≢ 0 → Σ (Vec (Fin q) n) T
+  witness E T? pos with any? (λ i → T? (Finite.to E i))
+  ... | yes (i , t) = Finite.to E i , t
+  ... | no none = ⊥-elim (pos (zeros (λ i → none′ i)))
+    where
+    open import Relation.Nullary using (does)
+    none′ : ∀ i → does (T? (Finite.to E i)) ≡ false
+    none′ i with T? (Finite.to E i)
+    ... | yes t = ⊥-elim (none (i , t))
+    ... | no _ = refl
+    zeros : (∀ i → does (T? (Finite.to E i)) ≡ false) → count E T? ≡ 0
+    zeros h = trans (Algebra.Properties.CommutativeMonoid.Sum.sum-cong-≋ Data.Nat.Properties.+-0-commutativeMonoid {Finite.size E} {λ i → indicator (does (T? (Finite.to E i)))} {λ _ → 0} (λ i → cong indicator (h i)))
+      (Algebra.Properties.CommutativeMonoid.Sum.sum-replicate-zero Data.Nat.Properties.+-0-commutativeMonoid (Finite.size E))
+      where import Algebra.Properties.CommutativeMonoid.Sum
+            import Data.Nat.Properties
+
+  -- A witness makes the count positive.
+  positive : ∀ {n} (E : Finite (Vec (Fin q) n)) {t} {T : Pred (Vec (Fin q) n) t} (T? : Decidable T) →
+    ∀ x → T x → count E T? ≢ 0
+  positive E {T = T} T? x t zero-count = Data.Nat.Properties.<⇒≱ (ℕ.s≤s ℕ.z≤n) (subst₀ zero-count (subst₁ hit (term-le (λ i → indicator (does (T? (Finite.to E i)))) (Finite.from E x))))
+    where
+    term-le : ∀ {k} (f : Fin k → ℕ) i → f i ℕ.≤ Σℕ f
+    term-le {ℕ.suc k} f Fin.zero = Data.Nat.Properties.m≤m+n (f Fin.zero) _
+    term-le {ℕ.suc k} f (Fin.suc i) = Data.Nat.Properties.≤-trans (term-le (λ j → f (Fin.suc j)) i) (Data.Nat.Properties.m≤n+m _ (f Fin.zero))
+    hit : indicator (does (T? (Finite.to E (Finite.from E x)))) ≡ 1
+    hit with T? (Finite.to E (Finite.from E x))
+    ... | yes _ = refl
+    ... | no ¬t = ⊥-elim (¬t (subst′ (Finite.strictlyInverseˡ E x) t))
+      where subst′ : ∀ {a b} → a ≡ b → T b → T a
+            subst′ refl t = t
+    subst₁ : ∀ {a b c} → a ≡ b → a ℕ.≤ c → b ℕ.≤ c
+    subst₁ refl h = h
+    subst₀ : ∀ {a b c} → b ≡ c → a ℕ.≤ b → a ℕ.≤ c
+    subst₀ refl h = h
+
+-- If o + B·X and o′ + B·X have the same law, then o′ = o + B·x for some x
+-- (`converse`): o′ is hit by the second view (x = 0), so also by the first.
+converse : ∀ {p m} (B : Fin p → Row m) (o o′ : Row p) →
+  (∀ {t} {T : Pred (Vec (Fin q) p) t} (T? : Decidable T) →
+    count (vectors q m) (λ x → T? (view o B x)) ≡ count (vectors q m) (λ x → T? (view o′ B x))) →
+  Σ (Vec (Fin q) m) λ x → ∀ i → o′ i ≡ o i + apply B x i
+converse {p} {m} B o o′ same with witness (vectors q m) (λ x → hits (view o B x))
+  (λ zero-count → positive (vectors q m) (λ x → hits (view o′ B x)) (replicate m 0#) origin (trans (sym (same hits)) zero-count))
+  where
+  open import Data.Vec.Base using (replicate)
+  open import Data.Vec.Properties using (≡-dec; lookup-replicate)
+  open import Data.Fin.Properties using (_≟_)
+  hits : ∀ v → Relation.Nullary.Dec (v ≡ tabulate o′)
+  hits v = ≡-dec _≟_ v (tabulate o′)
+  origin : view o′ B (replicate m 0#) ≡ tabulate o′
+  origin = tabulate-cong (λ i → trans (cong (o′ i +_) (trans (sum-cong-≋ (λ j → trans (cong (B i j *_) (lookup-replicate j 0#)) (CommutativeRing.zeroʳ F (B i j)))) (zeros m))) (CommutativeRing.+-identityʳ F (o′ i)))
+    where
+    zeros : ∀ k → sum {k} (λ _ → 0#) ≡ 0#
+    zeros ℕ.zero = refl
+    zeros (ℕ.suc k) = trans (CommutativeRing.+-identityˡ F _) (zeros k)
+... | x , e = x , λ i → trans (sym (trans (cong (λ v → lookup v i) e) (lookup∘tabulate o′ i))) (lookup∘tabulate (λ i → o i + apply B x i) i)
