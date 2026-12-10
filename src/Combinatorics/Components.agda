@@ -188,3 +188,97 @@ connected E e = all-intro _ (λ f → all-intro _ (λ g → pair f g))
   ... | false | _ = refl
   ... | true | false = refl
   ... | true | true = Within.reach-true C (Within.reverse C (from-root f hf) ◅◅ from-root g hg)
+
+------------------------------------------------------------------------
+-- Sizes: |E| and |⋃E| split over the component and the rest.
+
+open import Data.Nat.Base using (_+_; _≤_; s≤s; z≤n)
+import Data.Nat.Properties as NP
+open import Algebra.Properties.CommutativeMonoid.Sum NP.+-0-commutativeMonoid using () renaming (sum to Σℕ; sum-cong-≋ to Σℕ-cong; ∑-distrib-+ to Σℕ-+)
+
+ιℕ : Bool → ℕ
+ιℕ true = 1
+ιℕ false = 0
+
+-- Number of edges.
+size : Vec Bool m → ℕ
+size E = Σℕ {m} (λ f → ιℕ (lookup E f))
+
+-- The vertex v is covered by E.
+cover : Vec Bool m → Fin n → Bool
+cover E v = any (λ f → lookup E f ∧ V f v)
+
+-- Number of covered vertices, |⋃E|.
+usize : Vec Bool m → ℕ
+usize E = Σℕ {n} (λ v → ιℕ (cover E v))
+
+private
+  comp-at : ∀ E e f → lookup (comp E e) f ≡ lookup E f ∧ reach E e f
+  comp-at E e f = lookup∘tabulate (λ f → lookup E f ∧ reach E e f) f
+  rest-at : ∀ E e f → lookup (rest E e) f ≡ lookup E f ∧ not (reach E e f)
+  rest-at E e f = lookup∘tabulate (λ f → lookup E f ∧ not (reach E e f)) f
+
+  ι-split : ∀ x r → ιℕ x ≡ ιℕ (x ∧ r) + ιℕ (x ∧ not r)
+  ι-split true true = refl
+  ι-split true false = refl
+  ι-split false r = refl
+
+  any-∨ : ∀ {k} (p q : Fin k → Bool) → any (λ i → p i ∨ q i) ≡ any p ∨ any q
+  any-∨ {zero} p q = refl
+  any-∨ {suc k} p q rewrite any-∨ (λ i → p (F.suc i)) (λ i → q (F.suc i)) = shuffle (p F.zero) (q F.zero) (any (λ i → p (F.suc i))) (any (λ i → q (F.suc i)))
+    where
+    shuffle : ∀ a b c d → (a ∨ b) ∨ (c ∨ d) ≡ (a ∨ c) ∨ (b ∨ d)
+    shuffle true b c d = refl
+    shuffle false true c d = sym (Data.Bool.Properties.∨-zeroʳ c)
+      where import Data.Bool.Properties
+    shuffle false false c d = refl
+
+  ι-∨ : ∀ x y → (x ∧ y) ≡ false → ιℕ (x ∨ y) ≡ ιℕ x + ιℕ y
+  ι-∨ true false _ = refl
+  ι-∨ false y _ = refl
+
+size-split : ∀ E e → size E ≡ size (comp E e) + size (rest E e)
+size-split E e = trans (Σℕ-cong {m} (λ f → trans (ι-split (lookup E f) (reach E e f))
+    (sym (cong₂ _+_ (cong ιℕ (comp-at E e f)) (cong ιℕ (rest-at E e f))))))
+  (Σℕ-+ {m} (λ f → ιℕ (lookup (comp E e) f)) (λ f → ιℕ (lookup (rest E e) f)))
+
+size-root : ∀ E e → lookup E e ≡ true → 1 ≤ size (comp E e)
+size-root E e inE = NP.≤-trans (NP.≤-reflexive (cong ιℕ (sym (root E e inE)))) (term (λ f → ιℕ (lookup (comp E e) f)) e)
+  where
+  term : ∀ {k} (g : Fin k → ℕ) i → g i ≤ Σℕ {k} g
+  term g F.zero = NP.m≤m+n _ _
+  term g (F.suc i) = NP.≤-trans (term (λ j → g (F.suc j)) i) (NP.m≤n+m _ _)
+
+usize-split : ∀ E e → usize E ≡ usize (comp E e) + usize (rest E e)
+usize-split E e = trans (Σℕ-cong {n} per-vertex) (Σℕ-+ {n} (λ v → ιℕ (cover (comp E e) v)) (λ v → ιℕ (cover (rest E e) v)))
+  where
+  C = comp E e
+  D = rest E e
+  union-at : ∀ f → lookup E f ≡ lookup C f ∨ lookup D f
+  union-at f = sym (trans (sym (lookup∘tabulate (λ f → lookup C f ∨ lookup D f) f)) (cong (λ X → lookup X f) (rebuild E e)))
+  cover-∨ : ∀ v → cover E v ≡ cover C v ∨ cover D v
+  cover-∨ v = trans (any-cong (λ f → trans (cong (_∧ V f v) (union-at f)) (∧-distribʳ-∨ (V f v) (lookup C f) (lookup D f))))
+    (any-∨ (λ f → lookup C f ∧ V f v) (λ f → lookup D f ∧ V f v))
+    where open import Data.Bool.Properties using (∧-distribʳ-∨)
+  disjoint : ∀ v → (cover C v ∧ cover D v) ≡ false
+  disjoint v with cover C v in hc | cover D v in hd
+  ... | false | _ = refl
+  ... | true | false = refl
+  ... | true | true = ⊥-elim (clash (trans (sym (any-intro (λ w → V f w ∧ V g w) v (cong₂ _∧_ vf vg))) (separated E e f g cf dg)))
+    where
+    wf = any-witness (λ f → lookup C f ∧ V f v) hc
+    wg = any-witness (λ g → lookup D g ∧ V g v) hd
+    f = proj₁ wf
+    g = proj₁ wg
+    cf : lookup C f ≡ true
+    cf = proj₁ (∧-true (proj₂ wf))
+    vf : V f v ≡ true
+    vf = proj₂ (∧-true (proj₂ wf))
+    dg : lookup D g ≡ true
+    dg = proj₁ (∧-true (proj₂ wg))
+    vg : V g v ≡ true
+    vg = proj₂ (∧-true (proj₂ wg))
+    clash : true ≡ false → _
+    clash ()
+  per-vertex : ∀ v → ιℕ (cover E v) ≡ ιℕ (cover C v) + ιℕ (cover D v)
+  per-vertex v = trans (cong ιℕ (cover-∨ v)) (ι-∨ (cover C v) (cover D v) (disjoint v))
