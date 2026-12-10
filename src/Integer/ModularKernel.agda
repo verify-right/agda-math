@@ -219,3 +219,37 @@ kernel-count A = begin
   where
   open P.≡-Reasoning
   eq = S.equivalent (S.smith A)
+
+------------------------------------------------------------------------
+-- roots d = gcd(d, N)
+
+open import Data.Nat.GCD using (gcd)
+open import NumberTheory.LinearRoots using (roots-count)
+import NumberTheory.KernelCount as KC
+open import Data.Nat.Divisibility using () renaming (_∣_ to _∣ℕ_; _∣?_ to _∣ℕ?_)
+open import Data.Integer.Divisibility.Signed using (∣⇒∣ᵤ; ∣ᵤ⇒∣)
+open import Data.Fin.Base using (toℕ)
+
+private
+  -- Counting from the bottom.
+  count-bottom : ∀ n (Q : ℕ → Bool) → KC.count (suc n) Q ≡ indicator (Q 0) ℕ.+ KC.count n (λ x → Q (suc x))
+  count-bottom zero Q = ℕP.+-comm 0 _
+  count-bottom (suc n) Q = P.trans (P.cong (ℕ._+ indicator (Q (suc n))) (count-bottom n Q)) (ℕP.+-assoc (indicator (Q 0)) _ _)
+
+  Σ-count : ∀ n (Q : ℕ → Bool) → Σ {n} (λ x → indicator (Q (toℕ x))) ≡ KC.count n Q
+  Σ-count zero Q = P.refl
+  Σ-count (suc n) Q = P.trans (P.cong (indicator (Q 0) ℕ.+_) (Σ-count n (λ x → Q (suc x)))) (P.sym (count-bottom n Q))
+
+  zero-to : ∀ a → M.encode (+ a) ≡ M.encode (+ 0) → N ∣ℕ a
+  zero-to a e = P.subst (N ∣ℕ_) (P.cong ℤ.∣_∣ (ZP.+-identityʳ (+ a)))
+    (∣⇒∣ᵤ (M.divisible (≈-trans (≈-sym (M.decode-encode (+ a))) (≈-trans (lift (P.cong M.decode e)) (M.decode-encode (+ 0))))))
+
+  zero-from : ∀ a → N ∣ℕ a → M.encode (+ a) ≡ M.encode (+ 0)
+  zero-from a d = M.encode-cong {+ a} {+ 0} (M.mod (∣ᵤ⇒∣ (P.subst (N ∣ℕ_) (P.sym (P.cong ℤ.∣_∣ (ZP.+-identityʳ (+ a)))) d)))
+
+roots-gcd : ∀ d → roots (+ suc d) ≡ gcd (suc d) N
+roots-gcd d = P.trans (Σ-ext {N} {g = λ x → indicator (does (N ∣ℕ? (suc d ℕ.* toℕ x)))} (λ x → P.cong indicator (does-⇔
+    (λ e → zero-to (suc d ℕ.* toℕ x) (P.trans (P.cong M.encode (ZP.pos-* (suc d) (toℕ x))) e))
+    (λ n∣ → P.trans (P.cong M.encode (P.sym (ZP.pos-* (suc d) (toℕ x)))) (zero-from (suc d ℕ.* toℕ x) n∣))
+    (root? (+ suc d) x) (N ∣ℕ? (suc d ℕ.* toℕ x)))))
+  (P.trans (Σ-count N (λ y → does (N ∣ℕ? (suc d ℕ.* y)))) (roots-count N (suc d)))

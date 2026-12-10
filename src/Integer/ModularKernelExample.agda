@@ -20,3 +20,8 @@ solutions = refl
 
 from-smith : count (vectors 8 2) (kernel? A) ≡ 8
 from-smith = kernel-count A
+
+-- Each pivot contributes gcd(dᵢ, 8): gcd(2, 8)·gcd(4, 8) = 2·4.
+open import Data.Nat.GCD using (gcd)
+pivot-2 : roots (+ 2) ≡ gcd 2 8
+pivot-2 = roots-gcd 1
