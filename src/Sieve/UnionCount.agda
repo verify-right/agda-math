@@ -6,10 +6,10 @@
 -- in both, and each element outside U lies in neither. In the Λ² sieve
 -- the coefficient of the moment m(U) is Σ_{S∪T=U} λ_S λ_T, so with
 -- |λ_S| ≤ 1 it is at most 3^|U| in absolute value.
--- Provenance: the bound used for the Selberg Λ² sieve error term, e.g.
---   H. Halberstam, H.-E. Richert, Sieve Methods, Academic Press, 1974,
---   Chapter 3 (Selberg's upper bound method), where Σ_{[d₁,d₂]=d} 1 =
---   3^ω(d) for squarefree d; here stated for subsets.
+-- Background: H. Halberstam, H.-E. Richert, Sieve Methods, Academic Press,
+--   1974, Chapter 3 (Selberg's upper bound method, p. 97), where the Λ²
+--   error term is controlled by such counts. The identity itself is the
+--   elementary count of 3 choices per element of U, stated for subsets.
 module Sieve.UnionCount where
 
 open import Data.Bool.Base using (Bool; true; false; _∨_; if_then_else_)
