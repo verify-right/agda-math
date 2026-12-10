@@ -87,3 +87,7 @@ root = decide (horner coefficients X) []
 
 conjugate-root : horner coefficients (X ^ 7) ≈ []
 conjugate-root = frobenius-root coefficients fixed X root
+
+-- Fermat in 𝔽₄₉: the prime field 𝔽₇ = {n·1} is fixed by x ↦ x⁷.
+three : (3 × const 1F) ^ 7 ≈ 3 × const 1F
+three = fermat 3

@@ -11,7 +11,9 @@
 -- x ↦ x^p is a ring endomorphism. If the coefficients of f are fixed by
 -- it, then f(α^p) = f(α)^p (`frobenius-eval`), so roots go to roots
 -- (`frobenius-root`): in F[X]/(f) over F = 𝔽_p, X, X^p, X^(p²), … are
--- roots of f, the conjugates of the root X.
+-- roots of f, the conjugates of the root X. The multiples n·1 are fixed
+-- (`fermat`: (n·1)^p = n·1, Fermat's little theorem in characteristic p,
+-- by induction on n with (1 + x)^p = 1 + x^p).
 -- Reference: S. Lang, Algebra, rev. 3rd ed., GTM 211, Springer, 2002,
 --   Chapter V, §5 (the Frobenius map in characteristic p).
 -- Related formalization: Mathlib (35ec9f9683d3b0b7779e3c3cad1eee404e19498b)
@@ -182,3 +184,22 @@ module Characteristic {p} (prime : Prime p) (char : p × 1# ≈ 0#) where
     p-zero′ zero eq = Data.Empty.⊥-elim (Data.Nat.Base.≢-nonZero⁻¹ p {{prime⇒nonZero prime}} (P.sym eq))
       where import Data.Empty; import Data.Nat.Base
     p-zero′ (suc n) _ = zero^ n
+
+  ----------------------------------------------------------------------
+  -- Fermat's little theorem: the prime field is fixed.
+
+  one^ : ∀ n → 1# ^ n ≈ 1#
+  one^ zero = refl
+  one^ (suc n) = trans (*-identityˡ _) (one^ n)
+
+  fermat : ∀ n → (n × 1#) ^ p ≈ n × 1#
+  fermat zero = p-zero p P.refl
+    where
+    p-zero : ∀ n → n ≡ p → 0# ^ n ≈ 0#
+    p-zero zero eq = Data.Empty.⊥-elim (Data.Nat.Base.≢-nonZero⁻¹ p {{prime⇒nonZero prime}} (P.sym eq))
+      where import Data.Empty; import Data.Nat.Base
+    p-zero (suc n) _ = zeroˡ _
+  fermat (suc n) = begin
+    (1# + n × 1#) ^ p        ≈⟨ frobenius-+ 1# (n × 1#) ⟩
+    1# ^ p + (n × 1#) ^ p    ≈⟨ +-cong (one^ p) (fermat n) ⟩
+    1# + n × 1#              ∎
