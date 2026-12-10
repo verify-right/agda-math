@@ -77,10 +77,7 @@ encode-matrix : ∀ {n} (e : Echelon n) (u : Row (free-count e)) → encode e u 
 encode-matrix end u ()
 encode-matrix (free e) u Fin.zero = sym (trans (cong₂ _+_ (*-identityˡ _) (trans (sum-cong-≋ {free-count e} (λ k → zeroˡ (u (Fin.suc k)))) (zeros (free-count e)))) (+-identityʳ _))
   where
-  open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Field) using (sum; sum-cong-≋)
-  zeros : ∀ k → sum {k} (λ _ → 0#) ≡ 0#
-  zeros ℕ.zero = refl
-  zeros (ℕ.suc k) = trans (+-identityˡ _) (zeros k)
+  open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Field) using (sum; sum-cong-≋) renaming (sum-replicate-zero to zeros)
 encode-matrix (free e) u (Fin.suc j) = trans (encode-matrix e (λ k → u (Fin.suc k)) j) (sym (trans (cong (_+ dot (matrix e j) (λ k → u (Fin.suc k))) (zeroˡ (u Fin.zero))) (+-identityˡ _)))
 encode-matrix (pivot r e) u Fin.zero = trans (dot-cong r (encode-matrix e u)) (dot-dot r (matrix e) u)
 encode-matrix (pivot r e) u (Fin.suc j) = encode-matrix e u j

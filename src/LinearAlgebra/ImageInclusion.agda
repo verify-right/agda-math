@@ -34,7 +34,7 @@ open import LinearAlgebra.AffineView isField using (view; same-law)
 open import Counting.Finite using (vectors; count; count-bijection)
 open import Algebra.Bundles using (CommutativeRing)
 open CommutativeRing Field using (_+_; _*_; -_; 0#; 1#; *-comm; *-identityʳ; zeroʳ; +-identityˡ; +-identityʳ)
-open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Field) using (sum; sum-cong-≋; ∑-distrib-+)
+open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Field) using (sum; sum-cong-≋; ∑-distrib-+) renaming (sum-replicate-zero to zeros)
 open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring Field) using (*-distribˡ-sum)
 open import Ring.IntegerSolver Field using (solve; _:=_; _:+_; _:*_; :-_; con)
 open import Data.Vec.Base using (Vec; tabulate)
@@ -45,11 +45,6 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary using (¬_; does)
 open import Relation.Unary using (Pred; Decidable)
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂)
-
-private
-  zeros : ∀ k → sum {k} (λ _ → 0#) ≡ 0#
-  zeros zero = refl
-  zeros (suc k) = trans (+-identityˡ _) (zeros k)
 
 -- The unit vector δ_k.
 unit : ∀ {n} → Fin n → Row n

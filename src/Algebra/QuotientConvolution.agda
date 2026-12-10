@@ -34,7 +34,7 @@ import Data.Fin.Base as Fin
 open import Data.Bool.Base using (true; false; if_then_else_)
 open import Relation.Nullary using (yes; no)
 import Relation.Binary.PropositionalEquality as PE
-open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum)
+open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum) renaming (sum-replicate-zero to zeros)
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum-cong-≋; ∑-comm)
 open import Ring.IntegerSolver R using (solve; _:*_; _:=_)
 open import Relation.Binary.Reasoning.Setoid setoid
@@ -51,10 +51,6 @@ push f a = sum (λ z → [ does (π z ≟ a) ] * f z)
 private
   Σ-scaleˡ : ∀ {n} a (f : Fin n → Carrier) → sum (λ i → a * f i) ≈ a * sum f
   Σ-scaleˡ {n} a f = sym (*-distribˡ-sum {n} a f)
-
-  zeros : ∀ n → sum {n} (λ _ → 0#) ≈ 0#
-  zeros zero = refl
-  zeros (suc n) = trans (+-identityˡ _) (zeros n)
 
   -- Σ_b [a = b]·g(b) = g(a).
   point : ∀ {n} (a : Fin n) (g : Fin n → Carrier) → sum (λ b → [ does (a ≟ b) ] * g b) ≈ g a

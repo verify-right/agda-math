@@ -37,7 +37,7 @@ open import Data.List.Base using (_∷_)
 open import Data.Bool.Base using (true; false; if_then_else_; not)
 open import Relation.Binary.Reasoning.Setoid setoid
 import Relation.Binary.PropositionalEquality as PE
-open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-distrib-+)
+open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-distrib-+) renaming (sum-replicate-zero to sum-zero)
 open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
 open import Ring.NaturalSolver R using (solve; _:=_; _:+_; _:*_; con)
@@ -73,10 +73,6 @@ private
 
 conservation : (∀ h → sum {N} (P h) ≈ 1#) → ∀ K h → sum {N} (law K h) + fail K h ≈ 1#
 conservation total zero h = trans (+-congʳ (sum-zero N)) (+-identityˡ 1#)
-  where
-  sum-zero : ∀ n → sum {n} (λ _ → 0#) ≈ 0#
-  sum-zero zero = refl
-  sum-zero (suc n) = trans (+-identityˡ _) (sum-zero n)
 conservation total (suc K) h = begin
   sum {N} (λ y → P h y * [ not (rej h y) ] + sum {N} (λ x → P h x * [ rej h x ] * law K (x ∷ h) y))
     + sum {N} (λ x → P h x * [ rej h x ] * fail K (x ∷ h))

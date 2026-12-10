@@ -27,7 +27,7 @@ open import Relation.Nullary using (yes; no)
 import Algebra.Bundles
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality
-open import Algebra.Properties.CommutativeMonoid.Sum QP.+-0-commutativeMonoid using (sum; sum-cong-≋)
+open import Algebra.Properties.CommutativeMonoid.Sum QP.+-0-commutativeMonoid using (sum; sum-cong-≋; sum-replicate-zero)
 open import Algebra.Properties.Semiring.Sum (Algebra.Bundles.CommutativeRing.semiring QP.+-*-commutativeRing) using (*-distribˡ-sum; *-distribʳ-sum)
 
 private
@@ -61,15 +61,11 @@ module _ {X H : ℕ} (J : Fin X → Fin H → ℚ) (J-nonneg : ∀ x h → 0ℚ 
   ... | yes _ = 0ℚ
   ... | no ne = J x h * J x′ h * 1/_ (w h) {{≢-nonZero ne}}
 
-  private
-    zeros : ∀ {n} → sum {n} (λ _ → 0ℚ) ≡ 0ℚ
-    zeros {zero} = refl
-    zeros {suc n} = trans (QP.+-identityˡ _) (zeros {n})
 
 
   marginalˡ : ∀ x h → sum (λ x′ → copies x x′ h) ≡ J x h
   marginalˡ x h with w h QP.≟ 0ℚ
-  ... | yes z = trans (zeros {X}) (sym (zero-row h z x))
+  ... | yes z = trans (sum-replicate-zero X) (sym (zero-row h z x))
   ... | no ne = begin
     sum (λ x′ → J x h * J x′ h * i)       ≡⟨ sum-cong-≋ {X} (λ x′ → solve-∀′ (J x h) (J x′ h) i) ⟩
     sum (λ x′ → J x′ h * (J x h * i))     ≡⟨ sym (*-distribʳ-sum {X} (J x h * i) (λ x′ → J x′ h)) ⟩
@@ -86,7 +82,7 @@ module _ {X H : ℕ} (J : Fin X → Fin H → ℚ) (J-nonneg : ∀ x h → 0ℚ 
 
   marginalʳ : ∀ x′ h → sum (λ x → copies x x′ h) ≡ J x′ h
   marginalʳ x′ h with w h QP.≟ 0ℚ
-  ... | yes z = trans (zeros {X}) (sym (zero-row h z x′))
+  ... | yes z = trans (sum-replicate-zero X) (sym (zero-row h z x′))
   ... | no ne = begin
     sum (λ x → J x h * J x′ h * i)        ≡⟨ sum-cong-≋ {X} (λ x → solve-∀′ (J x h) (J x′ h) i) ⟩
     sum (λ x → J x h * (J x′ h * i))      ≡⟨ sym (*-distribʳ-sum {X} (J x′ h * i) (λ x → J x h)) ⟩
