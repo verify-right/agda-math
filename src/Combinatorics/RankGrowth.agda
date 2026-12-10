@@ -94,3 +94,29 @@ normalization q≥1 r₀ r₀≤d (suc j) = begin
     ≡⟨ cong (q ^_) (sym (*-suc d j)) ⟩
   q ^ (d * suc j) ∎
   where open ≡-Reasoning
+
+------------------------------------------------------------------------
+-- Closed form from rank 0
+
+open import Combinatorics.QBinomial +-*-commutativeSemiring q using (binom; binom-zero)
+
+-- ∏_{i<r} (q^d − q^i): ordered choices of r independent vectors.
+falling : ℕ → ℕ
+falling zero = 1
+falling (suc r) = falling r * (q ^ d ∸ q ^ r)
+
+-- A_j(r) = [j, r]_q · ∏_{i<r} (q^d − q^i) when starting from rank 0.
+closed : ∀ j r → A 0 j r ≡ binom j r * falling r
+closed zero zero = refl
+closed zero (suc r) = refl
+closed (suc j) zero = trans (closed j zero) (cong (_* 1) (trans (binom-zero j) (sym (binom-zero (suc j)))))
+closed (suc j) (suc r) = trans (cong₂ (λ a b → q ^ suc r * a + (q ^ d ∸ q ^ r) * b) (closed j (suc r)) (closed j r))
+  (trans (e (q ^ suc r) (binom j (suc r)) (falling r) (q ^ d ∸ q ^ r) (binom j r))
+    (cong (λ t → (binom j r + t * binom j (suc r)) * (falling r * (q ^ d ∸ q ^ r))) (sym (powers (suc r)))))
+  where
+  open import Algebra.Properties.Semiring.Exp +-*-semiring renaming (_^_ to _^ᴬ_)
+  powers : ∀ n → q ^ᴬ n ≡ q ^ n
+  powers zero = refl
+  powers (suc n) = cong (q *_) (powers n)
+  e : ∀ s b f x b′ → s * (b * (f * x)) + x * (b′ * f) ≡ (b′ + s * b) * (f * x)
+  e = solve-∀

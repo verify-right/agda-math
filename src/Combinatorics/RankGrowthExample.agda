@@ -31,6 +31,8 @@ inverse 1F _ = 1F , refl
 
 open import LinearAlgebra.ReducedEchelon.Existence (CommutativeRing.isCommutativeRing 𝔽₂) (λ ()) Data.Fin.Properties._≟_ inverse using (form)
 open import Combinatorics.RankGrowth 2 2
+import Data.Nat.Base
+open import Combinatorics.QBinomial ℕP.+-*-commutativeSemiring 2 using (binom)
 
 -- Rows (a, b) and (c, e).
 rows : Fin 2 → Fin 2 → Fin 2 → Fin 2 → Fin 2 → Fin 2 → Fin 2
@@ -50,3 +52,10 @@ values = refl
 
 all-pairs : total 3 (A 0 2) ≡ 16
 all-pairs = normalization (s≤s z≤n) 0 z≤n 2
+
+-- Full rank: A_2(2) = [2, 2]₂ · (4 − 1)(4 − 2) = 6.
+full-rank : A 0 2 2 ≡ binom 2 2 Data.Nat.Base.* falling 2
+full-rank = closed 2 2
+
+falling-value : falling 2 ≡ 6
+falling-value = refl
