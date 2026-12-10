@@ -30,3 +30,15 @@ large = refl
 -- `row-correct` avoids unfolding the exponential recursion C 4 64 133.
 large-C : C 4 64 (toℕ (fromℕ 133)) ≡ 2431602111493789746437827710854208
 large-C = trans (sym (T.row-correct 64 (fromℕ 133))) large
+
+-- Symmetry: C(4, 5, 4) = C(4, 5, 15 − 4) = 65.
+open import Data.Nat.Base using (s≤s; z≤n)
+open import Data.Nat.Properties using (≤-trans)
+open import Relation.Nullary.Decidable using (from-yes)
+import Data.Nat.Properties as ℕP
+
+symmetric-value : C 4 5 4 ≡ 65
+symmetric-value = refl
+
+mirrored : C 4 5 4 ≡ C 4 5 11
+mirrored = Complement.symmetric 3 5 4 (from-yes (4 ℕP.≤? 15))

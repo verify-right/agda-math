@@ -124,3 +124,62 @@ module Table (w S : ℕ) where
 
   fast : ℕ → Fin (suc S) → ℕ
   fast n s = lookup (row n) s
+
+------------------------------------------------------------------------
+-- Complement symmetry
+
+module Complement (v : ℕ) where
+  -- Digits 0, …, v (so w = v + 1); x ↦ v − x on every digit.
+  open import Data.Fin.Base using (opposite)
+  open import Data.Fin.Properties using (opposite-prop; opposite-involutive; toℕ≤pred[n])
+  open import Data.Vec.Base using (map)
+  open import Data.Vec.Properties using (map-∘; map-id)
+  open import Data.Nat.Base using (_*_)
+  open import Data.Nat.Properties using (+-comm; +-assoc; m∸n+n≡m; m+n∸n≡m; m∸[m∸n]≡n)
+  open import Data.Fin.Permutation using (↔⇒≡)
+
+  flip : ∀ {n} → Vec (Fin (suc v)) n → Vec (Fin (suc v)) n
+  flip = map opposite
+
+  flip-flip : ∀ {n} (x : Vec (Fin (suc v)) n) → flip (flip x) ≡ x
+  flip-flip [] = refl
+  flip-flip (d ∷ x) = cong₂ _∷_ (opposite-involutive d) (flip-flip x)
+
+  digit : ∀ (d : Fin (suc v)) → toℕ (opposite d) + toℕ d ≡ v
+  digit d = trans (cong (_+ toℕ d) (opposite-prop d)) (m∸n+n≡m (toℕ≤pred[n] d))
+
+  -- digits (flip x) + digits x = n·v.
+  complement : ∀ {n} (x : Vec (Fin (suc v)) n) → digits (flip x) + digits x ≡ n * v
+  complement [] = refl
+  complement {suc n} (d ∷ x) = begin
+    (toℕ (opposite d) + digits (flip x)) + (toℕ d + digits x)
+      ≡⟨ shuffle (toℕ (opposite d)) (digits (flip x)) (toℕ d) (digits x) ⟩
+    (toℕ (opposite d) + toℕ d) + (digits (flip x) + digits x)
+      ≡⟨ cong₂ _+_ (digit d) (complement x) ⟩
+    v + n * v ∎
+    where
+    open ≡-Reasoning
+    shuffle : ∀ a b c e → (a + b) + (c + e) ≡ (a + c) + (b + e)
+    shuffle a b c e = trans (+-assoc a b (c + e)) (trans (cong (a +_) (trans (sym (+-assoc b c e))
+      (trans (cong (_+ e) (+-comm b c)) (+-assoc c b e)))) (sym (+-assoc a c (b + e))))
+
+  private
+    pair : ∀ {n t} {x y : Vec (Fin (suc v)) n} (e : digits x ≡ t) (f : digits y ≡ t) → x ≡ y → _≡_ {A = Layer (suc v) n t} (x , e) (y , f)
+    pair e f refl = cong (_ ,_) (≡-irrelevant e f)
+
+    -- digits (flip x) = n·v − digits x.
+    flipped : ∀ {n} (x : Vec (Fin (suc v)) n) → digits (flip x) ≡ n * v ∸ digits x
+    flipped x = trans (sym (m+n∸n≡m (digits (flip x)) (digits x))) (cong (_∸ digits x) (complement x))
+
+  -- Layer s ≅ Layer (n·v − s) for s ≤ n·v.
+  mirror : ∀ n s → s ≤ n * v → Layer (suc v) n s ↔ Layer (suc v) n (n * v ∸ s)
+  mirror n s s≤ = mk↔ₛ′ (λ (x , e) → flip x , there x e) (λ (x , e) → flip x , back x e)
+    (λ (x , e) → pair _ e (flip-flip x)) (λ (x , e) → pair _ e (flip-flip x))
+    where
+    there : ∀ x → digits x ≡ s → digits (flip x) ≡ n * v ∸ s
+    there x e = trans (flipped x) (cong (n * v ∸_) e)
+    back : ∀ x → digits x ≡ n * v ∸ s → digits (flip x) ≡ s
+    back x e = trans (flipped x) (trans (cong (n * v ∸_) e) (m∸[m∸n]≡n s≤))
+
+  symmetric : ∀ n s → s ≤ n * v → C (suc v) n s ≡ C (suc v) n (n * v ∸ s)
+  symmetric n s s≤ = ↔⇒≡ (↔-trans (↔-sym (layer (suc v) n s)) (↔-trans (mirror n s s≤) (layer (suc v) n (n * v ∸ s))))
