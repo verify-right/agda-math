@@ -8,7 +8,10 @@
 --   * inversion W (W f) = 2ⁿ · f (`inversion`);
 --   * Plancherel Σᵤ W f u · W g u = 2ⁿ · Σₓ f x · g x (`plancherel`);
 --   * the XOR convolution (f ⋆ g) x = Σ_y f y · g (x ⊕ y) is mapped to the
---     pointwise product: W (f ⋆ g) = W f · W g (`convolution`).
+--     pointwise product: W (f ⋆ g) = W f · W g (`convolution`);
+--   * the inner-product function (−1)^⟨x, y⟩ on 𝔽₂ᵐ × 𝔽₂ᵐ has Walsh
+--     coefficients 2ᵐ · (−1)^⟨a, b⟩, whose squares are all 2²ᵐ, so it is
+--     bent (`inner-product-spectrum`, `inner-product-bent`).
 -- Dividing by 2^(n/2) gives the normalized statements of the source,
 -- which works over ℝ.
 -- Provenance:
@@ -17,7 +20,8 @@
 --   namespace PaperLib.Data.BitVec.GrayPopcountWalsh: `walshCharacter`,
 --   `walshCharacter_comm`, `sum_walshCharacter_mul`,
 --   `booleanWalshTransform_involutive`, `booleanWalshTransform_plancherel`,
---   `booleanWalshTransform_convolution`
+--   `booleanWalshTransform_convolution`, `exists_isBooleanBent_even`
+--   (here the explicit spectrum of the witness).
 --   (generalized from ℝ to commutative rings, without normalization).
 -- Reference: R. O'Donnell, Analysis of Boolean Functions (2014), §1.2,
 -- Theorem 1.5 and Plancherel's Theorem 1.17, arXiv:2105.10386.
@@ -267,3 +271,50 @@ convolution {n} f g u = begin
     Σ (λ x → (χ u y * f y) * (χ u x * g x))
       ≈⟨ Σ-*ˡ {n} _ _ ⟩
     (χ u y * f y) * W g u  ∎
+
+------------------------------------------------------------------------
+-- The inner-product bent function
+
+sign-sq : ∀ b → sign b * sign b ≈ 1#
+sign-sq false = *-identityˡ 1#
+sign-sq true = solve 0 ((:- con (+ 1)) :* (:- con (+ 1)) := con (+ 1)) refl
+
+χ-sq : ∀ {n} (u x : Bits n) → χ u x * χ u x ≈ 1#
+χ-sq [] [] = *-identityˡ 1#
+χ-sq (u ∷ us) (x ∷ xs) = begin
+  (sign (u ∧ x) * χ us xs) * (sign (u ∧ x) * χ us xs)
+    ≈⟨ solve 2 (λ s c → (s :* c) :* (s :* c) := (s :* s) :* (c :* c)) refl _ _ ⟩
+  (sign (u ∧ x) * sign (u ∧ x)) * (χ us xs * χ us xs)
+    ≈⟨ *-cong (sign-sq (u ∧ x)) (χ-sq us xs) ⟩
+  1# * 1#
+    ≈⟨ *-identityˡ 1# ⟩
+  1#  ∎
+
+inner-product-spectrum : ∀ {m} (a b : Bits m) →
+  Σ (λ x → Σ (λ y → (χ a x * χ b y) * χ x y)) ≈ pow2 m * χ a b
+inner-product-spectrum {m} a b = begin
+  Σ (λ x → Σ (λ y → (χ a x * χ b y) * χ x y))
+    ≈⟨ Σ-cong {m} (λ x → Σ-cong {m} (λ y → trans (*-assoc _ _ _) (*-congˡ (*-congˡ (χ-comm x y))))) ⟩
+  Σ (λ x → Σ (λ y → χ a x * (χ b y * χ y x)))
+    ≈⟨ Σ-cong {m} (λ x → Σ-*ˡ {m} _ _) ⟩
+  Σ (λ x → χ a x * Σ (λ y → χ b y * χ y x))
+    ≈⟨ Σ-cong {m} (λ x → *-congˡ (trans (Σ-cong {m} (λ y → *-congʳ (χ-comm b y))) (dual-orthogonality b x))) ⟩
+  Σ (λ x → χ a x * δ b x)
+    ≈⟨ Σ-cong {m} (λ x → trans (*-comm _ _) (*-congˡ (χ-comm a x))) ⟩
+  Σ (λ x → δ b x * χ x a)
+    ≈⟨ pick b (λ x → χ x a) ⟩
+  pow2 m * χ b a
+    ≈⟨ *-congˡ (χ-comm b a) ⟩
+  pow2 m * χ a b  ∎
+
+inner-product-bent : ∀ {m} (a b : Bits m) →
+  let c = Σ (λ x → Σ (λ y → (χ a x * χ b y) * χ x y)) in c * c ≈ pow2 m * pow2 m
+inner-product-bent {m} a b = begin
+  _ ≈⟨ *-cong (inner-product-spectrum a b) (inner-product-spectrum a b) ⟩
+  (pow2 m * χ a b) * (pow2 m * χ a b)
+    ≈⟨ solve 2 (λ p c → (p :* c) :* (p :* c) := (p :* p) :* (c :* c)) refl _ _ ⟩
+  (pow2 m * pow2 m) * (χ a b * χ a b)
+    ≈⟨ *-congˡ (χ-sq a b) ⟩
+  (pow2 m * pow2 m) * 1#
+    ≈⟨ *-identityʳ _ ⟩
+  pow2 m * pow2 m  ∎
