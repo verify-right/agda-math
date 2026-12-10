@@ -50,3 +50,12 @@ sum-split (suc a) b f = trans (+-congˡ (sum-split a b _)) (sym (+-assoc _ _ _))
 sum-const : ∀ n x → sum n (λ _ → x) ≈ n × x
 sum-const zero x = refl
 sum-const (suc n) x = +-congˡ (sum-const n x)
+
+sum-zero : ∀ n → sum n (λ _ → 0#) ≈ 0#
+sum-zero zero = refl
+sum-zero (suc n) = trans (+-identityˡ _) (sum-zero n)
+
+-- Fubini: Σ_{i<m} Σ_{j<n} f i j = Σ_{j<n} Σ_{i<m} f i j.
+sum-swap : ∀ m n (f : ℕ → ℕ → Carrier) → sum m (λ i → sum n (f i)) ≈ sum n (λ j → sum m (λ i → f i j))
+sum-swap zero n f = sym (sum-zero n)
+sum-swap (suc m) n f = trans (+-congˡ (sum-swap m n (λ i → f (suc i)))) (sym (sum-+ n (f 0) _))
