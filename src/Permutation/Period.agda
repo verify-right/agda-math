@@ -11,7 +11,9 @@
 -- Provenance: lsernau/grh-lean 72fead102f663d5c7a407964a13dc0cf9d977207,
 --   grh/src/Lib/General/NumberTheory/FrobeniusOrbits.lean,
 --   `New.root_pow_card_pow_eq_self_iff` (abstract counterpart: any map
---   with decidable equality, period given by search).
+--   with decidable equality, period given by search). Related:
+--   agda-number-theory 616ead0, src/Order/Period.agda, `period-gcd`, for
+--   periods of powers in a monoid (that library is not a dependency).
 module Permutation.Period where
 
 open import Data.Nat.Base
