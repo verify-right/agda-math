@@ -5,7 +5,8 @@
 -- With the embedding `int : ℤ → ℚ` (denominator 1):
 --   int ⌊p⌋ ≤ p < int (⌊p⌋ + 1)                    (`floor-≤`, `floor->`),
 -- from integer division with remainder, ↥p = r + ⌊p⌋·↧p with 0 ≤ r < ↧p
--- (stdlib `Data.Integer.DivMod`). These are the facts needed to round
+-- (stdlib `Data.Integer.DivMod`); int (z + 1) = int z + 1 (`int-suc`). These
+-- are the facts needed to round
 -- coefficients down to a grid 1/S with error below 1/S.
 module Rational.Floor where
 
@@ -45,3 +46,13 @@ floor-> p@(mkℚ n d c) = *<* (subst₂ ℤ._<_ (sym (ZP.*-identityʳ n)) (sym (
     where
     arith : ∀ q d → d ℤ.+ q ℤ.* d ≡ (q ℤ.+ + 1) ℤ.* d
     arith = solve-∀
+
+-- The embedding is additive on z + 1.
+int-suc : ∀ z → int (z ℤ.+ + 1) ≡ int z ℚ.+ ℚ.1ℚ
+int-suc z = QP.toℚᵘ-injective (ℚᵘ.≃-trans (ℚᵘ.*≡* (arith z)) (ℚᵘ.≃-sym (QP.toℚᵘ-homo-+ (int z) ℚ.1ℚ)))
+  where
+  import Data.Rational.Properties as QP
+  import Data.Rational.Unnormalised.Base as ℚᵘ
+  import Data.Rational.Unnormalised.Properties as ℚᵘ using (≃-trans; ≃-sym)
+  arith : ∀ z → (z ℤ.+ + 1) ℤ.* + 1 ≡ (z ℤ.* + 1 ℤ.+ + 1 ℤ.* + 1) ℤ.* + 1
+  arith = solve-∀
