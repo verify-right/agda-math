@@ -51,3 +51,9 @@ bound = support-bound 1ℚ q 2 (s≤s (s≤s z≤n))
 termwise : 1ℚ ℚ.* two ℚ.+ g 1ℚ two ℚ.- (1ℚ ℚ.+ 1ℚ) ℚ.* ½ ≤ (two ℚ.- ½) ℚ.* (two ℚ.- ½)
 termwise = sq-sub-ge-g 1ℚ {two} {½} (toWitness {a? = 0ℚ QP.≤? ½} _)
   where open import Relation.Nullary.Decidable using (toWitness)
+
+-- k = 1, p = (3, 0, −1) (support 2 ≤ 2), m = 0: 2·2 − 2 − 0 = 2 ≤ 10.
+diff-lower : (1ℚ ℚ.+ 1ℚ) ℚ.* sum q ℚ.- 2 × (1ℚ ℚ.* 1ℚ) ℚ.- ((1ℚ ℚ.+ 1ℚ) ℚ.+ (1ℚ ℚ.+ 1ℚ)) ℚ.* sum (λ (_ : Fin 3) → 0ℚ)
+  ≤ sum (λ i → (q i ℚ.- 0ℚ) ℚ.* (q i ℚ.- 0ℚ))
+diff-lower = sum-sq-diff-lower q (λ _ → 0ℚ) 2 (toWitness {a? = 0ℚ QP.≤? 1ℚ} _) (λ _ → toWitness {a? = 0ℚ QP.≤? 0ℚ} _) (s≤s (s≤s z≤n))
+  where open import Relation.Nullary.Decidable using (toWitness)

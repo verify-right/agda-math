@@ -12,7 +12,10 @@
 --   2cΣqᵢ − b·c² ≤ Σqᵢ²                              (`support-bound`),
 -- since 2cq − c² ≤ q² termwise and the term is 0 when q = 0. For n ≥ 0,
 --   c·p + g_c(p) − 2c·n ≤ (p − n)²                    (`sq-sub-ge-g`),
--- and summed over i (`sum-sq-sub-ge-g`).
+-- and summed over i (`sum-sq-sub-ge-g`). For k ≥ 0, m ≥ 0 and at most r
+-- nonzero pᵢ,
+--   2kΣpᵢ − r·k² − 4kΣmᵢ ≤ Σ(pᵢ − mᵢ)²               (`sum-sq-diff-lower`),
+-- from (p − m)² ≥ 2k(p − m) − k² and 2km ≥ 0.
 -- The order is `Probability.Order.Ordered` with nonnegative squares and a
 -- totality witness (computational for ℚ).
 -- Provenance:
@@ -22,7 +25,8 @@
 --   `sum_sq_sub_ge_gc` (direct port to ordered commutative rings, g_c
 --   defined by cases; `sq_sub_ge_gc` needs only n ≥ 0, not p, c ≥ 0);
 --   zeta23/Zeta23/LinAlg/RankTrace.lean, `sum_sq_lower_of_card_pos_le`
---   (direct port; the support count is the number of i with qᵢ ≉ 0).
+--   (direct port; the support count is the number of i with qᵢ ≉ 0),
+--   `sum_sq_diff_lower` (specialization c = 2k, which avoids dividing by 4).
 open import Algebra.Bundles using (CommutativeRing)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Probability.Order using (Ordered)
@@ -214,3 +218,38 @@ module Support (zero? : ∀ x → Dec (x ≈ 0#)) where
           ≈⟨ trans (+-congˡ (sym (sum-neg (λ i → penalty k (q i))))) (sym (CSum.∑-distrib-+ (λ i → (k + k) * q i) (λ i → - penalty k (q i)))) ⟩
         sum (λ i → (k + k) * q i - penalty k (q i)) ∎))
       (sum-mono (λ i → pointwise k (q i))))
+
+  private
+    pointwise-diff : ∀ {k} p {m} → 0# ≤ k → 0# ≤ m →
+      (k + k) * p - ((k + k) + (k + k)) * m - penalty k p ≤ (p - m) * (p - m)
+    pointwise-diff {k} p {m} k≥0 m≥0 with zero? p
+    ... | yes p≈0 = ≤-trans (≤-reflexive (+-congʳ (+-congʳ (*-congˡ p≈0))))
+          (≤-trans (from-difference (≤-trans (add-nonneg (square-nonneg m) (mul-nonneg (add-nonneg k2 k2) m≥0))
+            (≤-reflexive (solve 2 (λ k m → m :* m :+ ((k :+ k) :+ (k :+ k)) :* m
+              := (con (+ 0) :- m) :* (con (+ 0) :- m) :- ((k :+ k) :* con (+ 0) :- ((k :+ k) :+ (k :+ k)) :* m :- con (+ 0))) refl k m))))
+          (≤-reflexive (*-cong (+-congʳ (sym p≈0)) (+-congʳ (sym p≈0)))))
+      where k2 = add-nonneg k≥0 k≥0
+    ... | no _ = from-difference (≤-trans (add-nonneg (square-nonneg (p - m - k)) (mul-nonneg (add-nonneg k≥0 k≥0) m≥0))
+          (≤-reflexive (solve 3 (λ k p m → (p :- m :- k) :* (p :- m :- k) :+ (k :+ k) :* m
+            := (p :- m) :* (p :- m) :- ((k :+ k) :* p :- ((k :+ k) :+ (k :+ k)) :* m :- k :* k)) refl k p m)))
+
+  -- With c = 2k: 2kΣp − r·k² − 4kΣm ≤ Σ(p − m)² when at most r of the pᵢ
+  -- are nonzero.
+  sum-sq-diff-lower : ∀ {k} {n} (p m : Fin n → Carrier) r → 0# ≤ k → (∀ i → 0# ≤ m i) → support p ≤ℕ r →
+    (k + k) * sum p - r × (k * k) - ((k + k) + (k + k)) * sum m ≤ sum (λ i → (p i - m i) * (p i - m i))
+  sum-sq-diff-lower {k} p m r k≥0 m≥0 supp≤r = ≤-trans
+    (+-mono (+-mono ≤-refl (neg-anti (×-mono supp≤r (square-nonneg k)))) ≤-refl)
+    (≤-trans (≤-reflexive (begin
+        (k + k) * sum p - support p × (k * k) - k4 * sum m
+          ≈⟨ +-cong (+-cong (*-distribˡ-sum (k + k) p) (-‿cong (sym (penalty-sum k p)))) (-‿cong (*-distribˡ-sum k4 m)) ⟩
+        sum (λ i → (k + k) * p i) - sum (λ i → penalty k (p i)) - sum (λ i → k4 * m i)
+          ≈⟨ solve 3 (λ a b c → a :- b :- c := a :- c :- b) refl _ _ _ ⟩
+        sum (λ i → (k + k) * p i) - sum (λ i → k4 * m i) - sum (λ i → penalty k (p i))
+          ≈⟨ +-cong (+-congˡ (sym (sum-neg (λ i → k4 * m i)))) (sym (sum-neg (λ i → penalty k (p i)))) ⟩
+        sum (λ i → (k + k) * p i) + sum (λ i → - (k4 * m i)) + sum (λ i → - penalty k (p i))
+          ≈⟨ +-congʳ (sym (CSum.∑-distrib-+ (λ i → (k + k) * p i) (λ i → - (k4 * m i)))) ⟩
+        sum (λ i → (k + k) * p i - k4 * m i) + sum (λ i → - penalty k (p i))
+          ≈⟨ sym (CSum.∑-distrib-+ (λ i → (k + k) * p i - k4 * m i) (λ i → - penalty k (p i))) ⟩
+        sum (λ i → (k + k) * p i - k4 * m i - penalty k (p i)) ∎))
+      (sum-mono (λ i → pointwise-diff (p i) k≥0 (m≥0 i))))
+    where k4 = (k + k) + (k + k)
