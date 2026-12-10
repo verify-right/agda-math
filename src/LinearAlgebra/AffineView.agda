@@ -69,3 +69,14 @@ same-law {p} {m} B o d T? = count-bijection (vectors q m) (λ x → T? (view o B
   (λ x → cong (λ v → does (T? v)) (tabulate-cong (λ i → sym (trans (cong (o′ i +_) (apply-shift B d x i))
     (solve 3 (λ a e b → a :+ e :+ (b :+ :- e) := a :+ b) refl (o i) (sum (λ j → B i j * d j)) (apply B x i))))))
   where o′ = λ i → o i + sum (λ j → B i j * d j)
+
+-- Every reachable output has as many preimages as 0: the pushforward of
+-- the uniform law by x ↦ B·x is uniform on im B, each point with
+-- |ker B| = q^(m − rank B) preimages (`fibre-size`: the views −B·d + B·x
+-- and 0 + B·x hit 0 equally often).
+fibre-size : ∀ {p m} (B : Fin p → Row m) (d : Row m) {t} {T : Pred (Vec (Fin q) p) t} (T? : Decidable T) →
+  count (vectors q m) (λ x → T? (view (λ i → - sum (λ j → B i j * d j)) B x)) ≡ count (vectors q m) (λ x → T? (view (λ _ → 0#) B x))
+fibre-size {p} {m} B d T? = trans (same-law B (λ i → - sum (λ j → B i j * d j)) d T?)
+  (count-bijection (vectors q m) (λ x → T? (view o′ B x)) (λ x → T? (view (λ _ → 0#) B x)) (λ x → x) (λ x → x) (λ _ → refl) (λ _ → refl)
+    (λ x → cong (λ v → does (T? v)) (tabulate-cong (λ i → cong (_+ apply B x i) (CommutativeRing.-‿inverseˡ F (sum (λ j → B i j * d j)))))))
+  where o′ = λ i → - sum (λ j → B i j * d j) + sum (λ j → B i j * d j)

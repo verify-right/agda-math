@@ -36,3 +36,7 @@ same = same-law B (λ _ → 0F) (λ _ → 1F) zero-view
 
 shifted-hits : count (vectors 3 1) (λ x → zero-view (view (λ i → B i 0F) B x)) ≡ 1
 shifted-hits = refl
+
+-- The point B·1 = (1, 2) has as many preimages as 0 (one each).
+fibre : _ ≡ _
+fibre = fibre-size B (λ _ → 1F) zero-view
