@@ -86,3 +86,15 @@ weighted-variance w x = trans (product-difference w (λ j → w j * (x j * x j))
   (off-diagonal (λ i j → w i * (w j * (x j * x j)) - w i * x i * (w j * x j)) (λ i j → w i * w j * ((x i - x j) * (x i - x j))) (λ i → solve 2 (λ w x → w :* (w :* (x :* x)) :- w :* x :* (w :* x) := con (+ 0)) refl (w i) (x i))
     (λ i j → solve 4 (λ wi xi wj xj → (wi :* (wj :* (xj :* xj)) :- wi :* xi :* (wj :* xj)) :+ (wj :* (wi :* (xi :* xi)) :- wj :* xj :* (wi :* xi))
                                      := wi :* wj :* ((xi :- xj) :* (xi :- xj))) refl (w i) (x i) (w j) (x j)))
+
+-- (Σ wa²)(Σ wb²) − (Σ wab)² = Σᵢ Σ_{j<i} wᵢwⱼ(aᵢbⱼ − aⱼbᵢ)².
+weighted-lagrange : ∀ {n} (w a b : Fin n → Carrier) →
+  sum (λ i → w i * (a i * a i)) * sum (λ j → w j * (b j * b j)) - sum (λ i → w i * (a i * b i)) * sum (λ i → w i * (a i * b i))
+    ≈ lower (λ i j → w i * w j * ((a i * b j - a j * b i) * (a i * b j - a j * b i)))
+weighted-lagrange w a b = trans (product-difference (λ i → w i * (a i * a i)) (λ j → w j * (b j * b j)) (λ i → w i * (a i * b i)) (λ i → w i * (a i * b i)))
+  (off-diagonal (λ i j → w i * (a i * a i) * (w j * (b j * b j)) - w i * (a i * b i) * (w j * (a j * b j)))
+    (λ i j → w i * w j * ((a i * b j - a j * b i) * (a i * b j - a j * b i)))
+    (λ i → solve 3 (λ w x y → w :* (x :* x) :* (w :* (y :* y)) :- w :* (x :* y) :* (w :* (x :* y)) := con (+ 0)) refl (w i) (a i) (b i))
+    (λ i j → solve 6 (λ wi ai bi wj aj bj → (wi :* (ai :* ai) :* (wj :* (bj :* bj)) :- wi :* (ai :* bi) :* (wj :* (aj :* bj)))
+                                          :+ (wj :* (aj :* aj) :* (wi :* (bi :* bi)) :- wj :* (aj :* bj) :* (wi :* (ai :* bi)))
+                                          := wi :* wj :* ((ai :* bj :- aj :* bi) :* (ai :* bj :- aj :* bi))) refl (w i) (a i) (b i) (w j) (a j) (b j)))

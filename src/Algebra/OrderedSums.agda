@@ -7,7 +7,7 @@
 -- Results:
 --   * Cauchy–Schwarz (Σaᵢbᵢ)² ≤ (Σaᵢ²)(Σbᵢ²) and the weighted form
 --     (Σwᵢcᵢ)² ≤ (Σwᵢ)(Σwᵢcᵢ²) for w ≥ 0 (`cauchy-schwarz`,
---     `weighted-cauchy`), from the exact identities of
+--     `weighted-cauchy`), and (Σwab)² ≤ (Σwa²)(Σwb²) (`weighted-cauchy-schwarz`), from the exact identities of
 --     `Algebra.LagrangeIdentity`;
 --   * (Σ_{i<n} aᵢ)² ≤ Σ_{i<n} 2^(i+1) aᵢ² (`sq-sum-le`);
 --   * for 0 ≤ x and 2x ≤ 1, Σ_{r<R} x^(r+1) ≤ 2x (`geometric-partial`).
@@ -34,7 +34,7 @@ open import Data.Nat.Base using (ℕ) renaming (zero to 0ℕ; suc to 1+)
 open import Algebra.Properties.Semiring.Sum semiring using (sum)
 open import Algebra.Definitions.RawSemiring (Algebra.Bundles.Semiring.rawSemiring semiring) using (_^_)
 import Algebra.Bundles
-open import Algebra.LagrangeIdentity R using (lower; lagrange; weighted-variance)
+open import Algebra.LagrangeIdentity R using (lower; lagrange; weighted-variance; weighted-lagrange)
 open import Combinatorics.InvolutionSum +-commutativeMonoid using (side)
 open import Ring.IntegerSolver R using (solve; _:+_; _:*_; _:-_; _:=_; :-_; con)
 open import Data.Integer.Base using (+_)
