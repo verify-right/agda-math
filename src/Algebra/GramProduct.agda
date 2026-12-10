@@ -38,16 +38,16 @@ private
   Σ-cong : ∀ {n} {f g : Fin n → Carrier} → (∀ i → f i ≈ g i) → sum f ≈ sum g
   Σ-cong {n} {f} {g} e = CM.sum-cong-≋ {n} {f} {g} e
 
-  -- Σ_{k < a+b} f k = Σ_{i<a} f(i ↑ˡ b) + Σ_{j<b} f(a ↑ʳ j).
-  sum-↑ : ∀ a b (f : Fin (a ℕ.+ b) → Carrier) → sum f ≈ sum (λ i → f (i ↑ˡ b)) + sum (λ j → f (a ↑ʳ j))
-  sum-↑ ℕ.zero b f = sym (+-identityˡ _)
-  sum-↑ (ℕ.suc a) b f = trans (+-congˡ (sum-↑ a b (λ k → f (Fin.suc k)))) (sym (+-assoc _ _ _))
-    where import Data.Fin.Base as Fin
+-- Σ_{k < a+b} f k = Σ_{i<a} f(i ↑ˡ b) + Σ_{j<b} f(a ↑ʳ j).
+sum-↑ : ∀ a b (f : Fin (a ℕ.+ b) → Carrier) → sum f ≈ sum (λ i → f (i ↑ˡ b)) + sum (λ j → f (a ↑ʳ j))
+sum-↑ ℕ.zero b f = sym (+-identityˡ _)
+sum-↑ (ℕ.suc a) b f = trans (+-congˡ (sum-↑ a b (λ k → f (Fin.suc k)))) (sym (+-assoc _ _ _))
+  where import Data.Fin.Base as Fin
 
-  -- Σ_{k < m·n} f k = Σ_{i<m} Σ_{j<n} f(combine i j).
-  sum-combine : ∀ m n (f : Fin (m ℕ.* n) → Carrier) → sum f ≈ sum (λ i → sum (λ j → f (combine {m} {n} i j)))
-  sum-combine ℕ.zero n f = refl
-  sum-combine (ℕ.suc m) n f = trans (sum-↑ n (m ℕ.* n) f) (+-congˡ (sum-combine m n (λ k → f (n ↑ʳ k))))
+-- Σ_{k < m·n} f k = Σ_{i<m} Σ_{j<n} f(combine i j).
+sum-combine : ∀ m n (f : Fin (m ℕ.* n) → Carrier) → sum f ≈ sum (λ i → sum (λ j → f (combine {m} {n} i j)))
+sum-combine ℕ.zero n f = refl
+sum-combine (ℕ.suc m) n f = trans (sum-↑ n (m ℕ.* n) f) (+-congˡ (sum-combine m n (λ k → f (n ↑ʳ k))))
 
 gram-product : ∀ {p q} (u u′ : Fin p → Carrier) (v v′ : Fin q → Carrier) →
   dot u u′ * dot v v′ ≈ sum (λ a → sum (λ b → (u a * v b) * (u′ a * v′ b)))
