@@ -1,72 +1,82 @@
 {-# OPTIONS --safe --without-K #-}
--- The entrywise (Schur) product of two Gram matrices is a Gram matrix.
+-- Entrywise products of Gram matrices have explicit Gram factors.
 --
--- For vectors u, u′ ∈ Rᵖ and v, v′ ∈ R^q over a commutative semiring,
---   ⟨u, u′⟩·⟨v, v′⟩ = Σ_{a,b} (u_a v_b)(u′_a v′_b)          (`gram-product`)
---   ⟨u ⊗ v, u′ ⊗ v′⟩ = ⟨u, u′⟩·⟨v, v′⟩                      (`tensor-dot`)
--- where (u ⊗ v)(combine a b) = u_a v_b. So for families uᵢ, vᵢ the matrix
--- ⟨uᵢ, uⱼ⟩⟨vᵢ, vⱼ⟩ is the Gram matrix of uᵢ ⊗ vᵢ; iterating covers any
--- finite number of factors. Over an ordered ring this gives the Schur
--- product theorem for Gram (explicitly factored) positive semidefinite
--- matrices without eigenvalues.
--- Provenance: leanprover-community/riemann-hypothesis
---   0238554e06aa2f729492dc42ee84ac9d552fa472,
+-- For vectors uᵢ ∈ R^A and vᵢ ∈ R^B (i < n) over a commutative ring,
+--   ⟨uᵢ, uⱼ⟩·⟨vᵢ, vⱼ⟩ = ⟨uᵢ ⊗ vᵢ, uⱼ ⊗ vⱼ⟩
+--                    = Σ_{a,b} (uᵢ[a]vᵢ[b])(uⱼ[a]vⱼ[b])        (`gram-product`).
+-- Hence the quadratic form of the entrywise product is a sum of squares,
+--   Σ_{i,j} cᵢcⱼ⟨uᵢ,uⱼ⟩⟨vᵢ,vⱼ⟩ = Σ_{a,b} (Σᵢ cᵢuᵢ[a]vᵢ[b])²    (`schur`),
+-- and is nonnegative in an ordered ring with nonnegative squares
+-- (`schur-nonneg`): the Schur product theorem with explicit Gram vectors,
+-- no spectral theory. Iterating covers finitely many factors.
+-- Source: riemann-hypothesis 0238554e06aa2f729492dc42ee84ac9d552fa472,
 --   src/New/Spanning/MainTerm/SieveSystem.lean, `New.posSemidef_prod_mul`
---   (constructive counterpart: explicit Gram factors instead of PosSemidef).
--- Related: `Matrix.KroneckerVec.vec-outer`.
-open import Algebra.Bundles using (CommutativeSemiring)
-module Algebra.GramProduct {c ℓ} (R : CommutativeSemiring c ℓ) where
+--   (constructive counterpart with explicit Gram factors).
+open import Algebra.Bundles using (CommutativeRing)
+import Probability.Order
+module Algebra.GramProduct {c ℓ} (R : CommutativeRing c ℓ) where
 
-open CommutativeSemiring R
-open import Data.Nat.Base as ℕ using (ℕ)
-open import Data.Fin.Base using (Fin; combine; remQuot; _↑ˡ_; _↑ʳ_)
-open import Data.Fin.Properties using (remQuot-combine)
-open import Data.Product.Base using (_,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality as P using (_≡_)
+open CommutativeRing R
+open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Fin.Base using (Fin)
+open import Algebra.Properties.Semiring.Sum semiring using (sum; sum-cong-≋; *-distribˡ-sum; ∑-comm)
+open import Ring.IntegerSolver R using (solve; _:*_; _:=_)
 open import Relation.Binary.Reasoning.Setoid setoid
-open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum; *-distribʳ-sum)
-import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid as CM
-open import Ring.NaturalSolver R using (solve; _:=_; _:*_)
 
-dot : ∀ {p} → (Fin p → Carrier) → (Fin p → Carrier) → Carrier
-dot u u′ = sum (λ a → u a * u′ a)
-
-tensor : ∀ {p q} → (Fin p → Carrier) → (Fin q → Carrier) → Fin (p ℕ.* q) → Carrier
-tensor {p} {q} u v k = u (proj₁ (remQuot {p} q k)) * v (proj₂ (remQuot {p} q k))
+inner : ∀ {k} → (Fin k → Carrier) → (Fin k → Carrier) → Carrier
+inner x y = sum (λ a → x a * y a)
 
 private
-  Σ-cong : ∀ {n} {f g : Fin n → Carrier} → (∀ i → f i ≈ g i) → sum f ≈ sum g
-  Σ-cong {n} {f} {g} e = CM.sum-cong-≋ {n} {f} {g} e
+  -- (Σ_a f a)(Σ_b g b) = Σ_a Σ_b f a g b.
+  product-sum : ∀ {A B} (f : Fin A → Carrier) (g : Fin B → Carrier) → sum f * sum g ≈ sum (λ a → sum (λ b → f a * g b))
+  product-sum {A} {B} f g = trans (*-comm (sum f) (sum g)) (trans (*-distribˡ-sum {A} (sum g) f)
+    (sum-cong-≋ {A} (λ a → trans (*-comm (sum g) (f a)) (*-distribˡ-sum {B} (f a) g))))
 
--- Σ_{k < a+b} f k = Σ_{i<a} f(i ↑ˡ b) + Σ_{j<b} f(a ↑ʳ j).
-sum-↑ : ∀ a b (f : Fin (a ℕ.+ b) → Carrier) → sum f ≈ sum (λ i → f (i ↑ˡ b)) + sum (λ j → f (a ↑ʳ j))
-sum-↑ ℕ.zero b f = sym (+-identityˡ _)
-sum-↑ (ℕ.suc a) b f = trans (+-congˡ (sum-↑ a b (λ k → f (Fin.suc k)))) (sym (+-assoc _ _ _))
-  where import Data.Fin.Base as Fin
+gram-product : ∀ {A B} (ui uj : Fin A → Carrier) (vi vj : Fin B → Carrier) →
+  inner ui uj * inner vi vj ≈ sum (λ a → sum (λ b → (ui a * vi b) * (uj a * vj b)))
+gram-product {A} {B} ui uj vi vj = trans (product-sum {A} {B} (λ a → ui a * uj a) (λ b → vi b * vj b))
+  (sum-cong-≋ {A} (λ a → sum-cong-≋ {B} (λ b → solve 4 (λ x y z w → (x :* y) :* (z :* w) := (x :* z) :* (y :* w)) refl (ui a) (uj a) (vi b) (vj b))))
 
--- Σ_{k < m·n} f k = Σ_{i<m} Σ_{j<n} f(combine i j).
-sum-combine : ∀ m n (f : Fin (m ℕ.* n) → Carrier) → sum f ≈ sum (λ i → sum (λ j → f (combine {m} {n} i j)))
-sum-combine ℕ.zero n f = refl
-sum-combine (ℕ.suc m) n f = trans (sum-↑ n (m ℕ.* n) f) (+-congˡ (sum-combine m n (λ k → f (n ↑ʳ k))))
+module _ {n A B : ℕ} (u : Fin n → Fin A → Carrier) (v : Fin n → Fin B → Carrier) (c : Fin n → Carrier) where
 
-gram-product : ∀ {p q} (u u′ : Fin p → Carrier) (v v′ : Fin q → Carrier) →
-  dot u u′ * dot v v′ ≈ sum (λ a → sum (λ b → (u a * v b) * (u′ a * v′ b)))
-gram-product u u′ v v′ = begin
-  dot u u′ * dot v v′                                      ≈⟨ *-distribʳ-sum (dot v v′) (λ a → u a * u′ a) ⟩
-  sum (λ a → u a * u′ a * dot v v′)                         ≈⟨ Σ-cong (λ a → *-distribˡ-sum (u a * u′ a) (λ b → v b * v′ b)) ⟩
-  sum (λ a → sum (λ b → u a * u′ a * (v b * v′ b)))         ≈⟨ Σ-cong (λ a → Σ-cong (λ b → solve 4 (λ x x′ y y′ → x :* x′ :* (y :* y′) := (x :* y) :* (x′ :* y′)) refl (u a) (u′ a) (v b) (v′ b))) ⟩
-  sum (λ a → sum (λ b → (u a * v b) * (u′ a * v′ b))) ∎
+  -- Σᵢ cᵢ uᵢ[a] vᵢ[b].
+  component : Fin A → Fin B → Carrier
+  component a b = sum (λ i → c i * (u i a * v i b))
 
-tensor-combine : ∀ {p q} (u : Fin p → Carrier) (v : Fin q → Carrier) a b → tensor u v (combine a b) ≡ u a * v b
-tensor-combine {p} {q} u v a b = P.cong (λ x → u (proj₁ x) * v (proj₂ x)) (remQuot-combine {p} {q} a b)
+  schur : sum (λ i → sum (λ j → c i * c j * (inner (u i) (u j) * inner (v i) (v j))))
+        ≈ sum (λ a → sum (λ b → component a b * component a b))
+  schur = begin
+    sum (λ i → sum (λ j → c i * c j * (inner (u i) (u j) * inner (v i) (v j))))
+      ≈⟨ sum-cong-≋ {n} (λ i → sum-cong-≋ {n} (λ j → trans (*-congˡ (gram-product (u i) (u j) (v i) (v j)))
+           (trans (*-distribˡ-sum {A} _ _) (sum-cong-≋ {A} (λ a → *-distribˡ-sum {B} _ _))))) ⟩
+    sum (λ i → sum (λ j → sum (λ a → sum (λ b → c i * c j * ((u i a * v i b) * (u j a * v j b))))))
+      ≈⟨ sum-cong-≋ {n} (λ i → ∑-comm {n} {A} _) ⟩
+    sum (λ i → sum (λ a → sum (λ j → sum (λ b → c i * c j * ((u i a * v i b) * (u j a * v j b))))))
+      ≈⟨ sum-cong-≋ {n} (λ i → sum-cong-≋ {A} (λ a → ∑-comm {n} {B} _)) ⟩
+    sum (λ i → sum (λ a → sum (λ b → sum (λ j → c i * c j * ((u i a * v i b) * (u j a * v j b))))))
+      ≈⟨ ∑-comm {n} {A} _ ⟩
+    sum (λ a → sum (λ i → sum (λ b → sum (λ j → c i * c j * ((u i a * v i b) * (u j a * v j b))))))
+      ≈⟨ sum-cong-≋ {A} (λ a → ∑-comm {n} {B} _) ⟩
+    sum (λ a → sum (λ b → sum (λ i → sum (λ j → c i * c j * ((u i a * v i b) * (u j a * v j b))))))
+      ≈⟨ sum-cong-≋ {A} (λ a → sum-cong-≋ {B} (λ b → sym (square a b))) ⟩
+    sum (λ a → sum (λ b → component a b * component a b)) ∎
+    where
+    square : ∀ a b → component a b * component a b ≈ sum (λ i → sum (λ j → c i * c j * ((u i a * v i b) * (u j a * v j b))))
+    square a b = trans (product-sum {n} {n} (λ i → c i * (u i a * v i b)) (λ j → c j * (u j a * v j b))) (sum-cong-≋ {n} (λ i → sum-cong-≋ {n} (λ j →
+      solve 6 (λ ci x y cj z w → (ci :* (x :* y)) :* (cj :* (z :* w)) := ci :* cj :* ((x :* y) :* (z :* w))) refl (c i) (u i a) (v i b) (c j) (u j a) (v j b))))
 
-tensor-dot : ∀ {p q} (u u′ : Fin p → Carrier) (v v′ : Fin q → Carrier) →
-  dot (tensor u v) (tensor u′ v′) ≈ dot u u′ * dot v v′
-tensor-dot {p} {q} u u′ v v′ = begin
-  dot (tensor u v) (tensor u′ v′)
-    ≈⟨ sum-combine p q (λ k → tensor u v k * tensor u′ v′ k) ⟩
-  sum {p} (λ a → sum {q} (λ b → tensor u v (combine a b) * tensor u′ v′ (combine a b)))
-    ≈⟨ Σ-cong {p} {λ a → sum (λ b → tensor u v (combine a b) * tensor u′ v′ (combine a b))} (λ a → Σ-cong {q} {λ b → tensor u v (combine a b) * tensor u′ v′ (combine a b)} (λ b → reflexive (P.cong₂ _*_ (tensor-combine u v a b) (tensor-combine u′ v′ a b)))) ⟩
-  sum {p} (λ a → sum {q} (λ b → (u a * v b) * (u′ a * v′ b)))
-    ≈⟨ gram-product u u′ v v′ ⟨
-  dot u u′ * dot v v′ ∎
+module _ {ℓ′} (O : Probability.Order.Ordered (CommutativeRing.commutativeSemiring R) ℓ′)
+  (square-nonneg : ∀ x → Probability.Order.Ordered._≤_ O 0# (x * x)) where
+  open Probability.Order.Ordered O
+  open import Probability.Order (CommutativeRing.commutativeSemiring R) using (module Properties)
+  open Properties O using (≤-refl)
+
+  private
+    sum-nonneg : ∀ {k} {f : Fin k → Carrier} → (∀ i → 0# ≤ f i) → 0# ≤ sum f
+    sum-nonneg {zero} h = ≤-refl
+    sum-nonneg {suc k} h = ≤-trans (≤-reflexive (sym (+-identityˡ 0#))) (+-mono (h Fin.zero) (sum-nonneg (λ i → h (Fin.suc i))))
+      where import Data.Fin.Base as Fin
+
+  schur-nonneg : ∀ {n A B} (u : Fin n → Fin A → Carrier) (v : Fin n → Fin B → Carrier) (c : Fin n → Carrier) →
+    0# ≤ sum (λ i → sum (λ j → c i * c j * (inner (u i) (u j) * inner (v i) (v j))))
+  schur-nonneg u v c = ≤-trans (sum-nonneg (λ a → sum-nonneg (λ b → square-nonneg (component u v c a b)))) (≤-reflexive (sym (schur u v c)))

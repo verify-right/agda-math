@@ -1,29 +1,28 @@
 {-# OPTIONS --safe --without-K #-}
--- u = (1, 2), u′ = (3, 1), v = (1, 1, 2), v′ = (2, 0, 1):
--- ⟨u, u′⟩⟨v, v′⟩ = 5 · 4 = 20 = ⟨u ⊗ v, u′ ⊗ v′⟩.
+-- u = (1), (2) and v = (1), (−1) in ℚ¹, c = (1, 1): the Schur quadratic
+-- form equals the square of Σᵢ cᵢuᵢvᵢ = −1, namely 1 (`form`).
 module Algebra.GramProductExample where
 
-import Data.Nat.Properties as ℕP
-open import Data.Nat.Base using (ℕ; _*_)
-open import Data.Fin.Base using (Fin; zero; suc)
+open import Data.Integer.Base using (+_; -[1+_])
+open import Data.Rational.Base using (ℚ; 1ℚ; _/_)
+import Data.Rational.Properties as QP
+open import Data.Fin.Base using (Fin)
+open import Data.Fin.Patterns using (0F; 1F)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Algebra.GramProduct ℕP.+-*-commutativeSemiring
+import Algebra.Bundles
+import Data.Rational.Base
+open import Algebra.Properties.Semiring.Sum (Algebra.Bundles.CommutativeRing.semiring QP.+-*-commutativeRing) using (sum)
+open import Algebra.RationalOrder using (ordered; square-nonneg)
+open import Algebra.GramProduct QP.+-*-commutativeRing
 
-u u′ : Fin 2 → ℕ
-u zero = 1
-u (suc _) = 2
-u′ zero = 3
-u′ (suc _) = 1
+u v : Fin 2 → Fin 1 → ℚ
+u 0F _ = 1ℚ
+u 1F _ = + 2 / 1
+v 0F _ = 1ℚ
+v 1F _ = -[1+ 0 ] / 1
 
-v v′ : Fin 3 → ℕ
-v (suc (suc _)) = 2
-v _ = 1
-v′ zero = 2
-v′ (suc zero) = 0
-v′ (suc (suc _)) = 1
+form : sum (λ i → sum (λ j → Data.Rational.Base._*_ (Data.Rational.Base._*_ 1ℚ 1ℚ) (Data.Rational.Base._*_ (inner (u i) (u j)) (inner (v i) (v j))))) ≡ 1ℚ
+form = refl
 
-value : dot (tensor u v) (tensor u′ v′) ≡ 20
-value = refl
-
-theorem : dot (tensor u v) (tensor u′ v′) ≡ dot u u′ * dot v v′
-theorem = tensor-dot u u′ v v′
+nonneg : _
+nonneg = schur-nonneg ordered square-nonneg u v (λ _ → 1ℚ)
