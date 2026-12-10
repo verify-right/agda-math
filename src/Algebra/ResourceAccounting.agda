@@ -14,7 +14,8 @@
 -- Spending keeps the mass (`spend-mass`), delegation does not increase
 -- it (`delegate-mass`), so along any finite sequence of moves the mass
 -- does not increase (`conservation`) and the invariant mass ≤ B is
--- preserved (`invariant`).
+-- preserved (`invariant`). Sequential composition of grades is monotone
+-- (`total-mono`).
 -- Elementary; motivated by budget delegation in capability systems.
 module Algebra.ResourceAccounting where
 
@@ -96,6 +97,15 @@ module Accounting {c ℓ ℓ′} (O : OrderedMonoid c ℓ ℓ′) where
 
   invariant : ∀ {B s t} → Star Step s t → mass s ≤ B → mass t ≤ B
   invariant sts le = ≤-trans (conservation sts) le
+
+  -- Weakening: componentwise smaller grades compose to a smaller total.
+  data _≤*_ : List Carrier → List Carrier → Set (c ⊔ ℓ′) where
+    [] : [] ≤* []
+    _∷_ : ∀ {x y xs ys} → x ≤ y → xs ≤* ys → (x ∷ xs) ≤* (y ∷ ys)
+
+  total-mono : ∀ {xs ys} → xs ≤* ys → total xs ≤ total ys
+  total-mono [] = ≤-refl
+  total-mono (h ∷ hs) = ∙-mono h (total-mono hs)
 
 ------------------------------------------------------------------------
 -- Instances.
