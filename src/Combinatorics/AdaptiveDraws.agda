@@ -36,6 +36,7 @@ open import Data.Nat.Base using (zero; suc)
 open import Data.List.Base using (_∷_)
 open import Data.Bool.Base using (true; false; if_then_else_; not)
 open import Relation.Binary.Reasoning.Setoid setoid
+import Relation.Binary.PropositionalEquality as PE
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-distrib-+)
 open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
@@ -165,3 +166,39 @@ module Bounds (P-nonneg : ∀ h x → 0# ≤ P h x) (β : Carrier) (β-nonneg : 
   used-bound : ∀ K h → used K h ≤ geometric K
   used-bound zero h = ≤-refl′
   used-bound (suc K) h = +-mono ≤-refl′ (weighted h (λ x → used K (x ∷ h)) (geometric K) (geometric-nonneg K) (λ x → used-bound K (x ∷ h)))
+
+------------------------------------------------------------------------
+-- Independent draws: exact expected count and output law.
+
+module Independent (P₀ : Fin N → Carrier) (r₀ : Fin N → Bool)
+  (P-const : ∀ h x → P h x ≈ P₀ x) (rej-const : ∀ h x → rej h x PE.≡ r₀ x) where
+
+  -- Rejection mass q = Σ_x P₀ x·[r₀ x].
+  q : Carrier
+  q = sum {N} (λ x → P₀ x * [ r₀ x ])
+
+  -- G′ K = 1 + q + … + q^(K−1).
+  G′ : ℕ → Carrier
+  G′ zero = 0#
+  G′ (suc K) = 1# + q * G′ K
+
+  private
+    step : ∀ h (g : List (Fin N) → Carrier) c → (∀ h′ → g h′ ≈ c) → sum {N} (λ x → P h x * [ rej h x ] * g (x ∷ h)) ≈ q * c
+    step h g c e = trans (Σ-cong (λ x → *-cong (*-cong (P-const h x) (reflexive (PE.cong [_] (rej-const h x)))) (e (x ∷ h))))
+      (sym (*-distribʳ-sum {N} c (λ x → P₀ x * [ r₀ x ])))
+
+  -- The expected number of draws is G′ K.
+  used-exact : ∀ K h → used K h ≈ G′ K
+  used-exact zero h = refl
+  used-exact (suc K) h = +-congˡ (step h (used K) (G′ K) (used-exact K))
+
+  -- The first accepted output is y with mass P₀ y·[accept y]·G′ K.
+  law-exact : ∀ K h y → law K h y ≈ P₀ y * [ not (r₀ y) ] * G′ K
+  law-exact zero h y = sym (zeroʳ _)
+  law-exact (suc K) h y = begin
+    P h y * [ not (rej h y) ] + sum {N} (λ x → P h x * [ rej h x ] * law K (x ∷ h) y)
+      ≈⟨ +-cong (*-cong (P-const h y) (reflexive (PE.cong (λ b → [ not b ]) (rej-const h y)))) (step h (λ h′ → law K h′ y) _ (λ h′ → law-exact K h′ y)) ⟩
+    a + q * (a * G′ K)
+      ≈⟨ solve 3 (λ a q g → a :+ q :* (a :* g) := a :* (con 1 :+ q :* g)) refl a q (G′ K) ⟩
+    a * (1# + q * G′ K) ∎
+    where a = P₀ y * [ not (r₀ y) ]
