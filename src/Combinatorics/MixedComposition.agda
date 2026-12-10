@@ -40,10 +40,12 @@ C : List ℕ → ℕ → ℕ
 C [] s = Guard (s ≟ 0) 1
 C (w ∷ ws) s = total (λ (j : Fin w) → Guard (toℕ j ≤? s) (C ws (s ∸ toℕ j)))
 
+-- Fin (Guard d k) is P × Fin k (used by the table-driven ranks).
+guard : ∀ {p} {P : Set p} (d : Dec P) k → (∀ (a b : P) → a ≡ b) → Fin (Guard d k) ↔ (P × Fin k)
+guard (yes a) k irr = mk↔ₛ′ (λ i → a , i) proj₂ (λ (b , i) → cong (_, i) (irr a b)) (λ _ → refl)
+guard (no ¬a) k irr = mk↔ₛ′ (λ ()) (λ (a , _) → ⊥-elim (¬a a)) (λ (a , _) → ⊥-elim (¬a a)) (λ ())
+
 private
-  guard : ∀ {p} {P : Set p} (d : Dec P) k → (∀ (a b : P) → a ≡ b) → Fin (Guard d k) ↔ (P × Fin k)
-  guard (yes a) k irr = mk↔ₛ′ (λ i → a , i) proj₂ (λ (b , i) → cong (_, i) (irr a b)) (λ _ → refl)
-  guard (no ¬a) k irr = mk↔ₛ′ (λ ()) (λ (a , _) → ⊥-elim (¬a a)) (λ (a , _) → ⊥-elim (¬a a)) (λ ())
 
   first-digit : ∀ {w ws s} → Layer (w ∷ ws) s ↔ Σ (Fin w) (λ j → toℕ j ≤ s × Layer ws (s ∸ toℕ j))
   first-digit {w} {ws} {s} = mk↔ₛ′ to from to-from from-to
