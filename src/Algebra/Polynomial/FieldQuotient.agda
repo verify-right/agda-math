@@ -40,7 +40,7 @@ open P using (_:=_; _:+_; _:*_; :-_; _:-_)
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties as ℕP
 open import Data.List.Base using (List; []; _∷_; length)
-open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
 import Data.Empty
@@ -226,3 +226,36 @@ small-irreducible {f} {d} D le no-root = record { f-degree = D ; divisors = divi
           ⊥-elim (no-root r (trans (eval-cong r eu) (trans (eval-* u g r) (trans (cong (eval u r *_) z) (zeroʳ _)))))
   ...   | inj₂ (inj₂ refl) = let r , z = linear-root K in
           ⊥-elim (no-root r (trans (eval-cong r eu) (trans (eval-* u g r) (trans (cong (_* eval g r) z) (zeroˡ _)))))
+
+------------------------------------------------------------------------
+-- Canonical representatives: F[X]/(f) has basis 1, X, …, X^(d−1).
+
+-- Every class contains a polynomial with d coefficients …
+reduce : ∀ {f d} → Degree f d → ∀ a → Σ Poly λ r → (length r ≡ d) × (a ≈[ f ] r)
+reduce {f} {d} D a = r , Division.short Dv , mod (divides q (begin
+    a +ₚ (-ₚ r)                   ≈⟨ +-cong (Division.equation Dv) ≈-refl ⟩
+    (q *ₚ f +ₚ r) +ₚ (-ₚ r)       ≈⟨ P.solve 2 (λ x r → (x :+ r) :- r := x) ≈-refl (q *ₚ f) r ⟩
+    q *ₚ f                        ∎))
+  where
+  Dv = divide a f D
+  q = Division.quotient Dv
+  r = Division.remainder Dv
+
+-- … and only one: congruent polynomials with at most d coefficients are
+-- equal.
+unique-representative : ∀ {f d r s} → Degree f d → length r ℕ.≤ d → length s ℕ.≤ d →
+  r ≈[ f ] s → r ≈ₚ s
+unique-representative {f} {d} {r} {s} D lr ls (mod (divides c e)) with view (r +ₚ (-ₚ s))
+... | zero-poly z = sub-zero r s z
+... | degree j J lt with view c
+...   | zero-poly zc = ⊥-elim (degree-nonzero J (≈-trans e (zero-* f zc)))
+...   | degree i I _ = ⊥-elim (ℕP.<-irrefl refl (ℕP.<-≤-trans (subst (_< length (r +ₚ (-ₚ s))) j≡ lt)
+          (ℕP.≤-trans (length-sub r s) (ℕP.≤-trans (ℕP.⊔-lub lr ls) (ℕP.m≤n+m d i)))))
+  where
+  j≡ : j ≡ i ℕ.+ d
+  j≡ = degree-unique J (degree-cong (≈-sym e) (degree-* I D))
+  length-sub : ∀ (r s : Poly) → length (r +ₚ (-ₚ s)) ℕ.≤ length r ℕ.⊔ length s
+  length-sub [] s = ℕP.≤-reflexive (Data.List.Properties.length-map _ s)
+    where import Data.List.Properties
+  length-sub (a ∷ r) [] = ℕP.≤-refl
+  length-sub (a ∷ r) (b ∷ s) = s≤s (length-sub r s)

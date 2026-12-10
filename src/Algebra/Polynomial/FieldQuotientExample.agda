@@ -82,3 +82,7 @@ lift-values = refl
 
 lift-values′ : eval lift 2F ≡ 5F
 lift-values′ = refl
+
+-- X³ ≡ −X modulo X² + 1: the canonical representative of X³ is 6X.
+cube : proj₁ (reduce f-degree (0F ∷ 0F ∷ 0F ∷ 1F ∷ [])) ≈ₚ (0F ∷ 6F ∷ [])
+cube = from-yes (proj₁ (reduce f-degree (0F ∷ 0F ∷ 0F ∷ 1F ∷ [])) ≈? (0F ∷ 6F ∷ []))
