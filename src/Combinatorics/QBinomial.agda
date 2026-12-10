@@ -26,6 +26,9 @@ open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _<_; z≤n; s≤s)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Exp semiring using (_^_; ^-homo-*)
 open import Algebra.Properties.CommutativeSemiring.Exp R using (^-distrib-*)
+open import Algebra.RangeSum semiring public using (sum; product)
+open import Algebra.RangeSum semiring using (sum-cong; product-cong; sum-+; sum-last)
+  renaming (sum-scaleˡ to sum-scale)
 open import Ring.NaturalSolver R using (solve; _:=_; _:+_; _:*_; con)
 
 -- Gaussian binomial [d, j] at q.
@@ -40,13 +43,6 @@ tri : ℕ → ℕ
 tri zero = 0
 tri (suc j) = j ℕ.+ tri j
 
--- Σ_{j<n} f j and ∏_{j<n} f j.
-sum product : ℕ → (ℕ → Carrier) → Carrier
-sum zero f = 0#
-sum (suc n) f = f 0 + sum n (λ j → f (suc j))
-product zero f = 1#
-product (suc n) f = f 0 * product n (λ j → f (suc j))
-
 -- (1 + X)(1 + qX)⋯(1 + q^(d−1)X), by recursion on d.
 pochhammer : ℕ → Carrier → Carrier
 pochhammer zero X = 1#
@@ -58,27 +54,6 @@ term d X j = q ^ tri j * binom d j * X ^ j
 -- Σ_{j≤d} q^(j(j−1)/2) [d, j] Xʲ.
 expansion : ℕ → Carrier → Carrier
 expansion d X = sum (suc d) (term d X)
-
-private
-  sum-cong : ∀ n {f g} → (∀ j → f j ≈ g j) → sum n f ≈ sum n g
-  sum-cong zero h = refl
-  sum-cong (suc n) h = +-cong (h 0) (sum-cong n (λ j → h (suc j)))
-
-  sum-+ : ∀ n f g → sum n (λ j → f j + g j) ≈ sum n f + sum n g
-  sum-+ zero f g = sym (+-identityˡ 0#)
-  sum-+ (suc n) f g = trans (+-congˡ (sum-+ n _ _)) (solve 4 (λ a b c d → ((a :+ b) :+ (c :+ d)) := ((a :+ c) :+ (b :+ d))) refl _ _ _ _)
-
-  sum-scale : ∀ n x f → sum n (λ j → x * f j) ≈ x * sum n f
-  sum-scale zero x f = sym (zeroʳ x)
-  sum-scale (suc n) x f = trans (+-congˡ (sum-scale n x _)) (sym (distribˡ x _ _))
-
-  sum-last : ∀ n f → sum (suc n) f ≈ sum n f + f n
-  sum-last zero f = trans (+-identityʳ _) (sym (+-identityˡ _))
-  sum-last (suc n) f = trans (+-congˡ (sum-last n _)) (sym (+-assoc _ _ _))
-
-  product-cong : ∀ n {f g} → (∀ j → f j ≈ g j) → product n f ≈ product n g
-  product-cong zero h = refl
-  product-cong (suc n) h = *-cong (h 0) (product-cong n (λ j → h (suc j)))
 
 binom-zero : ∀ d → binom d 0 ≈ 1#
 binom-zero zero = refl
