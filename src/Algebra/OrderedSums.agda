@@ -73,6 +73,13 @@ weighted-cauchy {n} w x nn = from-difference (≤-trans
   (lower-nonneg {n} (λ i j → mul-nonneg (mul-nonneg (nn i) (nn j)) (square-nonneg (x i - x j))))
   (≤-reflexive (sym (weighted-variance w x))))
 
+-- (Σ wab)² ≤ (Σ wa²)(Σ wb²) for w ≥ 0.
+weighted-cauchy-schwarz : ∀ {n} (w a b : Fin n → Carrier) → (∀ i → 0# ≤ w i) →
+  sum (λ i → w i * (a i * b i)) * sum (λ i → w i * (a i * b i)) ≤ sum (λ i → w i * (a i * a i)) * sum (λ j → w j * (b j * b j))
+weighted-cauchy-schwarz {n} w a b nn = from-difference (≤-trans
+  (lower-nonneg {n} (λ i j → mul-nonneg (mul-nonneg (nn i) (nn j)) (square-nonneg (a i * b j - a j * b i))))
+  (≤-reflexive (sym (weighted-lagrange w a b))))
+
 ------------------------------------------------------------------------
 -- (Σ aᵢ)² ≤ Σ 2^(i+1) aᵢ²
 
