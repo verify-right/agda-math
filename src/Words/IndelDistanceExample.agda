@@ -15,3 +15,8 @@ shift = refl
 
 common : lcs (1 ∷ 3 ∷ 4 ∷ 1 ∷ 2 ∷ []) (3 ∷ 4 ∷ 1 ∷ 2 ∷ 1 ∷ 3 ∷ []) ≡ 4
 common = refl
+
+open import Data.Product.Base using (proj₁)
+
+longest : proj₁ (witness (1 ∷ 3 ∷ 4 ∷ 1 ∷ 2 ∷ []) (3 ∷ 4 ∷ 1 ∷ 2 ∷ 1 ∷ 3 ∷ [])) ≡ 3 ∷ 4 ∷ 1 ∷ 2 ∷ []
+longest = refl
