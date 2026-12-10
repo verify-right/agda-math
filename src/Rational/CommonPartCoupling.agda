@@ -9,17 +9,19 @@
 -- has marginals p and q (`left-marginal`, `right-marginal`) and puts mass
 -- exactly d off the diagonal (`mismatch`): the residuals p − a and q − a
 -- have disjoint supports, so the second term vanishes on the diagonal.
--- No real-valued optimization is involved.
+-- If d = 0 then p = q (`Diagonal.equal`) and the diagonal coupling has
+-- mismatch 0. No real-valued optimization is involved.
 -- Source: ePrint 2026/2880, Theorem 1 and Appendix D.1; the coupling is
 --   standard (Lindvall, Lectures on the Coupling Method, 1992, I.5).
 -- Related: agda-probability 5342b92, Probability/Distance.agda
 --   (`Coupling`, `coupling-bound`: the converse inequality).
 module Rational.CommonPartCoupling where
 
-open import Data.Nat.Base using (ℕ)
+open import Data.Nat.Base as ℕ using (ℕ)
 open import Data.Rational.Base
 import Data.Rational.Properties as QP
 open import Data.Fin.Base using (Fin)
+import Data.Fin.Base as Fin
 open import Data.Fin.Properties using (_≟_)
 open import Data.Bool.Base using (if_then_else_)
 open import Data.Sum.Base using (inj₁; inj₂)
@@ -152,3 +154,36 @@ module _ {n : ℕ} (p q : Fin n → ℚ) (p-sum : sum p ≡ 1ℚ) (q-sum : sum q
       diagonal x = trans (cong₂ (λ e r → e * a x + r * 1/ d) (self x) (disjoint x))
         (solve 2 (λ a i → con (Data.Integer.Base.+ 1) :* a :+ con (Data.Integer.Base.+ 0) :* i := a) refl (a x) (1/ d))
         where import Data.Integer.Base
+
+  -- d = 0: then p = a = q and the diagonal coupling has no mismatch.
+  module Diagonal (p-nonneg : ∀ x → 0ℚ ≤ p x) (q-nonneg : ∀ x → 0ℚ ≤ q x) (d-zero : d ≡ 0ℚ) where
+    private
+      sum-nonneg : ∀ {k} (g : Fin k → ℚ) → (∀ i → 0ℚ ≤ g i) → 0ℚ ≤ sum g
+      sum-nonneg {ℕ.zero} g _ = QP.≤-refl
+      sum-nonneg {ℕ.suc k} g h = QP.+-mono-≤ (h Fin.zero) (sum-nonneg (λ i → g (Fin.suc i)) (λ i → h (Fin.suc i)))
+
+      term-le : ∀ {k} (g : Fin k → ℚ) → (∀ i → 0ℚ ≤ g i) → ∀ i → g i ≤ sum g
+      term-le {ℕ.suc k} g h Fin.zero = subst (_≤ sum g) (QP.+-identityʳ (g Fin.zero)) (QP.+-monoʳ-≤ (g Fin.zero) (sum-nonneg (λ i → g (Fin.suc i)) (λ i → h (Fin.suc i))))
+      term-le {ℕ.suc k} g h (Fin.suc i) = QP.≤-trans (term-le (λ i → g (Fin.suc i)) (λ i → h (Fin.suc i)) i)
+        (subst (_≤ sum g) (QP.+-identityˡ (sum (λ i → g (Fin.suc i)))) (QP.+-monoˡ-≤ (sum (λ i → g (Fin.suc i))) (h Fin.zero)))
+
+      -- A nonnegative family with zero sum vanishes.
+      vanish : ∀ {k} (f : Fin k → ℚ) → (∀ i → 0ℚ ≤ f i) → sum f ≡ 0ℚ → ∀ i → f i ≡ 0ℚ
+      vanish f nn s i = QP.≤-antisym (subst (f i ≤_) s (term-le f nn i)) (nn i)
+
+      gap′ : ∀ x → 0ℚ ≤ p x - a x
+      gap′ x = gap (QP.p⊓q≤p (p x) (q x))
+      gapᵠ : ∀ x → 0ℚ ≤ q x - a x
+      gapᵠ x = gap (QP.p⊓q≤q (p x) (q x))
+
+    p≡a : ∀ x → p x ≡ a x
+    p≡a x = trans (sym (QP.+-identityʳ (p x))) (trans (cong (p x +_) (sym (QP.+-inverseˡ (a x))))
+      (trans (sym (QP.+-assoc (p x) (- a x) (a x))) (trans (cong (_+ a x) (vanish (λ y → p y - a y) gap′ (trans residualᵖ d-zero) x)) (QP.+-identityˡ (a x)))))
+
+    q≡a : ∀ x → q x ≡ a x
+    q≡a x = trans (sym (QP.+-identityʳ (q x))) (trans (cong (q x +_) (sym (QP.+-inverseˡ (a x))))
+      (trans (sym (QP.+-assoc (q x) (- a x) (a x))) (trans (cong (_+ a x) (vanish (λ y → q y - a y) gapᵠ (trans residual d-zero) x)) (QP.+-identityˡ (a x)))))
+
+    -- So p = q, and the diagonal coupling [x = y]·p(x) has mismatch 0 = d.
+    equal : ∀ x → p x ≡ q x
+    equal x = trans (p≡a x) (sym (q≡a x))
