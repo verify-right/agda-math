@@ -8,7 +8,8 @@
 -- with `splitAt`. Empty families and empty blocks need no special cases.
 -- Consequences: the total is additive over concatenated families
 -- (`total-++`) and invariant under reindexing the blocks by a bijection
--- (`total-permute`, from Fin m ≅ Fin n ⇒ m ≡ n).
+-- (`total-permute`, from Fin m ≅ Fin n ⇒ m ≡ n); a family of block
+-- families flattens to one block family (`flatten`).
 -- Related: stdlib `Data.Fin.Properties.+↔⊎` (two blocks) and `*↔×`
 --   (equal blocks); `Counting.Finite.vectors`.
 module Counting.Blocks where
@@ -102,3 +103,30 @@ total-++ {suc m} b c = trans (cong (b zero +_) (trans (total-cong shift) (total-
   shift i with splitAt m i
   ... | inj₁ _ = refl
   ... | inj₂ _ = refl
+
+-- Pairs in a block family are equal when indices and positions agree.
+block-pair : ∀ {k} {L : Fin k → ℕ} {i j} (u : Fin (L i)) (u′ : Fin (L j)) → i ≡ j → toℕ u ≡ toℕ u′ →
+  _≡_ {A = Block L} (i , u) (j , u′)
+block-pair u u′ refl e = cong (_ ,_) (toℕ-injective e)
+
+-- Σ_c Σ_{j < m c} Fin (L c j) ≅ Σ_{i < Σ m} Fin (L (unrank i)).
+flatten : ∀ {k} (m : Fin k → ℕ) (L : ∀ c → Fin (m c) → ℕ) →
+  Σ (Fin k) (λ c → Block (L c)) ↔ Block (λ i → L (proj₁ (unrank m i)) (proj₂ (unrank m i)))
+flatten m L = mk↔ₛ′ to from to-from from-to
+  where
+  L′ = λ i → L (proj₁ (unrank m i)) (proj₂ (unrank m i))
+  -- Fin (L c j) ≅ Fin (L′ (rank (c , j))) by a cast along unrank ∘ rank = id.
+  fits : ∀ c j → L c j ≡ L′ (rank m (c , j))
+  fits c j = cong (λ p → L (proj₁ p) (proj₂ p)) (sym (unrank-rank m (c , j)))
+  to : Σ (Fin _) (λ c → Block (L c)) → Block L′
+  to (c , j , u) = rank m (c , j) , cast (fits c j) u
+  from : Block L′ → Σ (Fin _) (λ c → Block (L c))
+  from (i , u) = proj₁ (unrank m i) , proj₂ (unrank m i) , u
+  to-from : ∀ b → to (from b) ≡ b
+  to-from (i , u) = block-pair _ u (rank-unrank m i) (toℕ-cast _ u)
+  from-to : ∀ a → from (to a) ≡ a
+  from-to (c , j , u) = go (unrank m (rank m (c , j))) (unrank-rank m (c , j)) (cast (fits c j) u) (toℕ-cast _ u)
+    where
+    go : ∀ p → p ≡ (c , j) → (u′ : Fin (L (proj₁ p) (proj₂ p))) → toℕ u′ ≡ toℕ u →
+         _≡_ {A = Σ (Fin _) (λ c → Block (L c))} (proj₁ p , proj₂ p , u′) (c , j , u)
+    go .(c , j) refl u′ e = cong (λ x → c , j , x) (toℕ-injective e)
