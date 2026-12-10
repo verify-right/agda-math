@@ -99,3 +99,13 @@ error-bound : ∀ s (f F g G : ℕ → Carrier) →
 error-bound s f F g G df F≥0 dg g≥0 g≤1 F≤1 = ≤-trans (≤-reflexive (sum-+ s (conv (λ a → f a - F a) g) (conv F (λ b → g b - G b))))
   (+-mono (≤-trans (conv-bound s (λ a → f a - F a) g df g≥0) (times-one (sum-nonneg s df) g≤1))
           (≤-trans (conv-bound s F (λ b → g b - G b) F≥0 dg) (≤-trans (≤-reflexive (*-comm _ _)) (times-one (sum-nonneg s dg) F≤1))))
+
+-- Prefix inequalities, exported for reuse.
+prefix-product : ∀ s (p q : ℕ → Carrier) → (∀ j → 0# ≤ p j) → (∀ j → 0# ≤ q j) → sum s (conv p q) ≤ sum s p * sum s q
+prefix-product = conv-bound
+
+prefix-nonneg : ∀ n {f : ℕ → Carrier} → (∀ j → 0# ≤ f j) → 0# ≤ sum n f
+prefix-nonneg = sum-nonneg
+
+prefix-≤ : ∀ n {f g : ℕ → Carrier} → (∀ j → f j ≤ g j) → sum n f ≤ sum n g
+prefix-≤ = sum-mono
