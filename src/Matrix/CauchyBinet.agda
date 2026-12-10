@@ -141,6 +141,10 @@ private
                  (*-congʳ (delta-right b r)))))
     , λ r → ml-scale (r b) (term-multilinear τ)
 
+-- D is multilinear in its rows.
+D-multilinear : ∀ {d} → Multilinear {k = k} {d = d} D
+D-multilinear {k = k} {d = d} = ml-box {m = k} (λ σ rs → ε σ * term rs σ) (λ σ → ml-scale (ε σ) (term-multilinear σ))
+
 ------------------------------------------------------------------------
 -- Minors
 
