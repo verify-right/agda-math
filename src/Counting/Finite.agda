@@ -94,10 +94,10 @@ private
   sum-↑ zero b f = refl
   sum-↑ (suc a) b f = trans (cong (f F.zero +_) (sum-↑ a b (λ k → f (F.suc k)))) (sym (+-assoc (f F.zero) _ _))
 
-  -- Σ_{k < m·n} f k = Σ_{i<m} Σ_{j<n} f(combine i j).
-  sum-combine : ∀ m n (f : Fin (m * n) → ℕ) → sum {m * n} f ≡ sum {m} (λ i → sum {n} (λ j → f (combine i j)))
-  sum-combine zero n f = refl
-  sum-combine (suc m) n f = trans (sum-↑ n (m * n) f) (cong (sum {n} (λ j → f (j ↑ˡ m * n)) +_) (sum-combine m n (λ k → f (n ↑ʳ k))))
+-- Σ_{k < m·n} f k = Σ_{i<m} Σ_{j<n} f(combine i j).
+sum-combine : ∀ m n (f : Fin (m * n) → ℕ) → sum {m * n} f ≡ sum {m} (λ i → sum {n} (λ j → f (combine i j)))
+sum-combine zero n f = refl
+sum-combine (suc m) n f = trans (sum-↑ n (m * n) f) (cong (sum {n} (λ j → f (j ↑ˡ m * n)) +_) (sum-combine m n (λ k → f (n ↑ʳ k))))
 
 count-cons : ∀ N n {p} {P : Pred (Vec (Fin N) (suc n)) p} (P? : Decidable P) →
   count (vectors N (suc n)) P? ≡ sum {N} (λ x → count (vectors N n) (λ w → P? (x ∷ w)))
