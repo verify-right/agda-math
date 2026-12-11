@@ -74,6 +74,14 @@ anisotropic n c e u = trans (sum-cong-≋ {n} (λ i → trans (cong (u i ℚ.*_)
   zero-entry : ∀ i → c i ≡ 0ℚ
   zero-entry i = square-zero (c i) (sum-zero-terms (λ i → c i ℚ.* c i) (λ i → square-nonneg (c i)) e i)
 
+-- ⟨v, v⟩ ≥ 0.
+self-nonneg : ∀ {n} (v : Fin n → ℚ) → 0ℚ ≤ sum (λ i → v i ℚ.* v i)
+self-nonneg v = sum-nonneg (λ i → v i ℚ.* v i) (λ i → square-nonneg (v i))
+
+-- p² ≥ 0.
+square-nonnegative : ∀ p → 0ℚ ≤ p ℚ.* p
+square-nonnegative = square-nonneg
+
 ------------------------------------------------------------------------
 -- Gram–Schmidt on ℚⁿ.
 
