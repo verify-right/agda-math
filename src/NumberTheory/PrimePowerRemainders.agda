@@ -21,6 +21,12 @@
 -- (`coefficients`, from `Polynomial.Roots.IntegralDomain.roots-bound`), and
 -- `Polynomial.Monic.unique` identifies the remainder.
 --
+-- Remainder composition: if g divides f (explicit cofactor, `Divides`),
+-- then (w mod f) mod g = w mod g (`remainder-compose`), from the two
+-- division identities and an explicit quotient Q_f·c + Q_g. Products use
+-- `Polynomial.Convolution`. `phi-divides` and `cycle-divides` give
+-- X^((k+1)h) − 1 = Φ·(X^h − 1).
+--
 -- The coefficient step is where the assumptions enter; over rings with
 -- zero divisors or few points the remainder identities still hold, but this
 -- proof does not apply. ℤ satisfies the assumptions
@@ -29,6 +35,7 @@ open import Algebra.Bundles using (CommutativeRing)
 module NumberTheory.PrimePowerRemainders {c ℓ} (R : CommutativeRing c ℓ) where
 
 open CommutativeRing R
+open import Level using (_⊔_)
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; z≤n; s≤s; NonZero)
 import Data.Nat.Properties as ℕP
 open import Data.Integer.Base using (+_)
@@ -37,7 +44,8 @@ open import Data.Sum.Base using (_⊎_)
 open import Data.Empty using (⊥-elim)
 open import Data.List.Base using (List; length)
 open import Data.List.Relation.Unary.All as All using (All)
-open import Data.Vec.Base using (Vec; []; _∷_; _++_; concat; map; replicate; zipWith; padRight)
+open import Data.Vec.Base using (Vec; []; _∷_; _++_; concat; map; replicate; zipWith; padRight; tabulate)
+open import Data.Fin.Base using (toℕ)
 open import Data.Vec.Relation.Binary.Pointwise.Inductive using (Pointwise; []; _∷_)
 open import Relation.Binary.Definitions using (Decidable)
 open import Relation.Nullary.Decidable using (Dec; yes; no)
@@ -45,6 +53,8 @@ import Relation.Binary.PropositionalEquality as Eq
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Polynomial.Vector semiring using (eval; _^_; eval-append)
 open import Polynomial.Hasse commutativeSemiring using (eval-zeros)
+open import Polynomial.Convolution R using (convolution; convolution-eval; prefix-tabulate)
+open import Algebra.Properties.Semiring.Exp semiring using (^-homo-*; ^-assocʳ)
 import Polynomial.DenseLaws R as D
 import Polynomial.Roots R as Roots
 import Polynomial.Monic R as M
@@ -270,3 +280,103 @@ module Domain
     suffixes t vs Z * (t - 1#) + total vs Z  ≈⟨ sym (cycle-identity t vs Z) ⟩
     horner t vs Z                            ≈⟨ sym (eval-blocks x xs z) ⟩
     eval (concat xs ++ z) x                  ∎
+
+  ----------------------------------------------------------------------
+  -- Remainder composition.
+
+  -- Any quotient length: q·f + r = w with q of length m.
+  remainder-of-any : ∀ {p n m} (g : Vec Carrier p) (w : Vec Carrier n) (q : Vec Carrier m) (r : Vec Carrier p) →
+    (∀ x → eval q x * eval (g ++ (1# ∷ [])) x + eval r x ≈ eval w x) → M._≋_ (M.remainder g w) r
+  remainder-of-any {p} {n} {m} g w q r e = M.≋-trans (M.≋-sym padded) direct
+    where
+    w′ = w ++ M.zeros m
+    direct : M._≋_ (M.remainder g w′) r
+    direct = remainder-of g w′ (padRight (ℕP.m≤n+m m n) 0# q) r λ x →
+      trans (+-congʳ (*-congʳ (eval-pad x (ℕP.m≤n+m m n) q))) (trans (e x) (sym (eval-zeros-tail x w m)))
+    padded : M._≋_ (M.remainder g w′) (M.remainder g w)
+    padded = remainder-of g w′ (padRight (ℕP.m≤m+n n m) 0# (M.quotient g w)) (M.remainder g w) λ x →
+      trans (+-congʳ (*-congʳ (eval-pad x (ℕP.m≤m+n n m) (M.quotient g w))))
+        (trans (sym (ME.division-eval g w x)) (sym (eval-zeros-tail x w m)))
+
+  -- Products and sums of coefficient vectors, with their evaluations.
+  infixl 7 _⊛_
+  _⊛_ : ∀ {m n} → Vec Carrier m → Vec Carrier n → Vec Carrier (n ℕ.+ m)
+  _⊛_ {m} {n} a b = tabulate (λ i → convolution a b (toℕ i))
+
+  eval-⊛ : ∀ {m n} (a : Vec Carrier m) (b : Vec Carrier n) x → eval (a ⊛ b) x ≈ eval a x * eval b x
+  eval-⊛ {m} {n} a b x = trans (prefix-tabulate (n ℕ.+ m) (convolution a b) x) (convolution-eval a b x)
+
+  infixl 6 _⊞_
+  _⊞_ : ∀ {m n} → Vec Carrier m → Vec Carrier n → Vec Carrier (m ℕ.+ n)
+  _⊞_ {m} {n} a b = padRight (ℕP.m≤m+n m n) 0# a +ᵥ padRight (ℕP.m≤n+m n m) 0# b
+
+  eval-⊞ : ∀ {m n} (a : Vec Carrier m) (b : Vec Carrier n) x → eval (a ⊞ b) x ≈ eval a x + eval b x
+  eval-⊞ {m} {n} a b x = trans (eval-+ x (padRight (ℕP.m≤m+n m n) 0# a) (padRight (ℕP.m≤n+m n m) 0# b)) (+-cong (eval-pad x (ℕP.m≤m+n m n) a) (eval-pad x (ℕP.m≤n+m n m) b))
+
+  -- The monic polynomial g + X^p divides f + X^q, with cofactor c.
+  record Divides {p q} (g : Vec Carrier p) (f : Vec Carrier q) : Set (c ⊔ ℓ) where
+    field
+      {degree} : ℕ
+      cofactor : Vec Carrier degree
+      factors  : ∀ x → eval (f ++ (1# ∷ [])) x ≈ eval (g ++ (1# ∷ [])) x * eval cofactor x
+
+  divides-refl : ∀ {p} (g : Vec Carrier p) → Divides g g
+  divides-refl g = record { cofactor = 1# ∷ [] ; factors = λ x →
+    sym (trans (*-congˡ (trans (+-congˡ (zeroʳ x)) (+-identityʳ 1#))) (*-identityʳ _)) }
+
+  divides-trans : ∀ {p q r} {g : Vec Carrier p} {f : Vec Carrier q} {h : Vec Carrier r} →
+    Divides g f → Divides f h → Divides g h
+  divides-trans d₁ d₂ = record { cofactor = D₁.cofactor ⊛ D₂.cofactor ; factors = λ x →
+    trans (D₂.factors x) (trans (*-congʳ (D₁.factors x))
+      (trans (*-assoc _ _ _) (*-congˡ (sym (eval-⊛ D₁.cofactor D₂.cofactor x))))) }
+    where module D₁ = Divides d₁; module D₂ = Divides d₂
+
+  -- If g divides f then w mod f mod g = w mod g.
+  remainder-compose : ∀ {p q n} (g : Vec Carrier p) (f : Vec Carrier q) → Divides g f → (w : Vec Carrier n) →
+    M._≋_ (M.remainder g (M.remainder f w)) (M.remainder g w)
+  remainder-compose g f d w = M.≋-sym (remainder-of-any g w ((Qf ⊛ C) ⊞ Qg) Rg λ x → begin
+      eval ((Qf ⊛ C) ⊞ Qg) x * G x + eval Rg x
+        ≈⟨ +-congʳ (*-congʳ (trans (eval-⊞ (Qf ⊛ C) Qg x) (+-congʳ (eval-⊛ Qf C x)))) ⟩
+      (eval Qf x * eval C x + eval Qg x) * G x + eval Rg x
+        ≈⟨ solve 5 (λ a c b g r → (a :* c :+ b) :* g :+ r := a :* (g :* c) :+ (b :* g :+ r)) refl
+             (eval Qf x) (eval C x) (eval Qg x) (G x) (eval Rg x) ⟩
+      eval Qf x * (G x * eval C x) + (eval Qg x * G x + eval Rg x)
+        ≈⟨ +-cong (*-congˡ (sym (Divides.factors d x))) (sym (ME.division-eval g Rf x)) ⟩
+      eval Qf x * eval (f ++ (1# ∷ [])) x + eval Rf x
+        ≈⟨ sym (ME.division-eval f w x) ⟩
+      eval w x ∎)
+    where
+    C = Divides.cofactor d
+    Qf = M.quotient f w; Rf = M.remainder f w
+    Qg = M.quotient g Rf; Rg = M.remainder g Rf
+    G = λ x → eval (g ++ (1# ∷ [])) x
+
+  ----------------------------------------------------------------------
+  -- Divisibilities among X^((k+1)h) − 1, X^h − 1 and Φ = Σ_{i≤k} X^{ih}.
+
+  private
+    -- (1 + t + ⋯ + t^k)(t − 1) = t^(k+1) − 1
+    geometric : ∀ k t → phi k t * (t - 1#) ≈ t ^ suc k - 1#
+    geometric zero t = solve 1 (λ t → con (+ 1) :* (t :- con (+ 1)) := t :* con (+ 1) :- con (+ 1)) refl t
+    geometric (suc k) t = trans
+      (solve 3 (λ t P Q → (con (+ 1) :+ t :* P) :* (t :- con (+ 1)) := (t :- con (+ 1)) :+ t :* (P :* (t :- con (+ 1)))) refl t (phi k t) (t ^ suc k))
+      (trans (+-congˡ (*-congˡ (geometric k t)))
+        (solve 2 (λ t Q → (t :- con (+ 1)) :+ t :* (Q :- con (+ 1)) := t :* Q :- con (+ 1)) refl t (t ^ suc k)))
+
+    power : ∀ k h x → x ^ (k ℕ.* h ℕ.+ h) ≈ (x ^ h) ^ suc k
+    power k h x = trans (^-homo-* x (k ℕ.* h) h) (trans (*-comm _ _) (*-congˡ (trans
+      (reflexive (Eq.cong (x ^_) (ℕP.*-comm k h))) (sym (^-assocʳ x h k)))))
+
+    nonZero-sum : ∀ k h → .{{NonZero h}} → NonZero (k ℕ.* h ℕ.+ h)
+    nonZero-sum k h = ℕ.>-nonZero (ℕP.<-≤-trans (ℕ.>-nonZero⁻¹ h) (ℕP.m≤n+m h (k ℕ.* h)))
+
+  -- X^((k+1)h) − 1 = Φ · (X^h − 1)
+  phi-divides : ∀ k h .{{_ : NonZero h}} → Divides (phi-lower k h) (cycle-lower (k ℕ.* h ℕ.+ h))
+  phi-divides k h = record { cofactor = cycle-lower h ++ (1# ∷ []) ; factors = λ x →
+    trans (eval-cycle x (k ℕ.* h ℕ.+ h) {{nonZero-sum k h}}) (trans (+-congʳ (power k h x))
+      (trans (sym (geometric k (x ^ h))) (sym (*-cong (eval-phi x k h) (eval-cycle x h))))) }
+
+  -- X^((k+1)h) − 1 = (X^h − 1) · Φ
+  cycle-divides : ∀ k h .{{_ : NonZero h}} → Divides (cycle-lower h) (cycle-lower (k ℕ.* h ℕ.+ h))
+  cycle-divides k h = record { cofactor = phi-lower k h ++ (1# ∷ []) ; factors = λ x →
+    trans (Divides.factors (phi-divides k h) x) (*-comm _ _) }
