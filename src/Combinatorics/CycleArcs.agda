@@ -10,9 +10,9 @@
 -- path inside C every intermediate coordinate occurs (a discrete
 -- intermediate-value argument): the coordinates of C form an interval, and
 -- C is the arc of s consecutive edges starting at its first edge
--- (`connected-arc`, in progress). An arc of s < n edges covers s + 1 vertices
+-- (`connected-arc`). An arc of s < n edges covers s + 1 vertices
 -- (`arc-cover`). Hence the cluster weights of the cycle satisfy
---   D_s ≤ n·q(s + 1)  (1 ≤ s < n),     D_n ≤ q(n)        (`cycle-clusters`),
+--   D_s ≤ n·q(s + 1)  (1 ≤ s < n),     D_n ≤ q(n)  (`Combinatorics.CycleClusters`),
 -- the bound needed by the cluster expansion (`Combinatorics.ClusterRooted`);
 -- equality holds (checked on the 4-cycle in `CycleClustersExample`).
 -- Source: HQC seed-free report §4 and HQC hypergraph-counting note §1
@@ -505,3 +505,60 @@ connected-arc C s connC sizeC 1≤s s<n =
   ha = proj₁ (proj₂ mn)
   hb : lookup C b ≡ true
   hb = proj₁ (proj₂ mx)
+
+------------------------------------------------------------------------
+-- An arc of t < n edges covers t + 1 vertices.
+
+private
+  arc-at : ∀ a t k → k < t → arcM a t (add k a) ≡ true
+  arc-at a t k k<t = any-intro (λ j → add k a ≐ add (toℕ j) a) (F.fromℕ< k<t)
+    (subst (λ u → (add k a ≐ add u a) ≡ true) (sym (toℕ-fromℕ< k<t)) (≐-refl (add k a)))
+
+  arc-witness : ∀ a t i → arcM a t i ≡ true → ∃ λ k → k < t × i ≡ add k a
+  arc-witness a t i h = let w = Comp.any-witness V (λ j → i ≐ add (toℕ j) a) h in
+    toℕ (proj₁ w) , toℕ<n (proj₁ w) , does-sound {i} (proj₂ w)
+
+  next-add : ∀ k a → next (add k a) ≡ add (suc k) a
+  next-add k a = trans (add-add 1 k a) (cong (λ u → add u a) (NP.+-comm k 1))
+
+  or-intro₁ : ∀ {x} y → x ≡ true → (x ∨ y) ≡ true
+  or-intro₁ y refl = refl
+
+  or-intro₂ : ∀ x {y} → y ≡ true → (x ∨ y) ≡ true
+  or-intro₂ true _ = refl
+  or-intro₂ false h = h
+
+  and-intro : ∀ {x y} → x ≡ true → y ≡ true → (x ∧ y) ≡ true
+  and-intro refl refl = refl
+
+-- v is covered by arc a t iff v is on arc a (t + 1).
+cover-arc : ∀ a t → 1 ≤ t → ∀ v → cover (arc a t) v ≡ arcM a (suc t) v
+cover-arc a t 1≤t v = bool-ext _ _ forth back
+  where
+  forth : cover (arc a t) v ≡ true → arcM a (suc t) v ≡ true
+  forth h with Comp.any-witness V (λ e → lookup (arc a t) e ∧ V e v) h
+  ... | e , he with ∧-true {lookup (arc a t) e} {V e v} he
+  ...   | ine , ve with arc-witness a t e (trans (sym (lookup∘tabulate (arcM a t) e)) ine)
+  ...     | k , k<t , refl with or-cases {v ≐ add k a} {v ≐ next (add k a)} ve
+  ...       | inj₁ x = subst (λ y → arcM a (suc t) y ≡ true) (sym (does-sound {v} x)) (arc-at a (suc t) k (NP.m≤n⇒m≤1+n k<t))
+  ...       | inj₂ x = subst (λ y → arcM a (suc t) y ≡ true) (sym (trans (does-sound {v} x) (next-add k a))) (arc-at a (suc t) (suc k) (s≤s k<t))
+  back : arcM a (suc t) v ≡ true → cover (arc a t) v ≡ true
+  back h with arc-witness a (suc t) v h
+  ... | k , s≤s k≤t , refl with k NP.<? t
+  ...   | yes k<t = any-intro (λ e → lookup (arc a t) e ∧ V e (add k a)) (add k a)
+            (and-intro (trans (lookup∘tabulate (arcM a t) (add k a)) (arc-at a t k k<t)) (or-intro₁ _ (≐-refl (add k a))))
+  ...   | no k≮t with k | NP.≤-antisym k≤t (NP.≮⇒≥ k≮t)
+  ...     | .t | refl = any-intro (λ e → lookup (arc a t) e ∧ V e (add t a)) (add t′ a)
+            (and-intro (trans (lookup∘tabulate (arcM a t) (add t′ a)) (arc-at a t t′ t′<t))
+              (or-intro₂ _ (subst (λ y → (add t a ≐ y) ≡ true) (sym (trans (next-add t′ a) (cong (λ u → add u a) st′))) (≐-refl (add t a)))))
+    where
+    t′ = t ∸ 1
+    st′ : suc t′ ≡ t
+    st′ = NP.m+[n∸m]≡n 1≤t
+    t′<t : t′ < t
+    t′<t = NP.≤-reflexive st′
+
+-- |⋃ arc a t| = t + 1 for 1 ≤ t < n.
+arc-cover : ∀ a t → 1 ≤ t → t < n → usize (arc a t) ≡ suc t
+arc-cover a t 1≤t t<n = trans (Σℕ-cong {n} (λ v → cong ιℕ (trans (cover-arc a t 1≤t v) (sym (lookup∘tabulate (arcM a (suc t)) v)))))
+  (arc-size a (suc t) t<n)
