@@ -10,8 +10,8 @@
 -- is 0 (`sum-zero`), q(y)q(y′) ≠ 0 cancels, and a sum of squares is 0
 -- only if every square is 0.
 -- The converse also holds (every term of the gap vanishes). For q = p,
--- p is uniform on its support (`self-uniform`); that the support is a
--- coset of a subgroup is not derived here.
+-- p is uniform on its support (`self-uniform`) and the support is closed
+-- under x + y − y′ (`support-affine`), i.e. it is a coset of a subgroup.
 -- Source: pfr 33488bf, PFR/HundredPercent.lean (zero Ruzsa distance and
 -- coset-uniform laws); collision counterpart of the first step.
 open import Data.Nat.Base using (ℕ)
@@ -114,3 +114,11 @@ self-uniform : (_⊕_ : Fin N → Fin N → Fin N) →
 self-uniform _⊕_ cancelʳ cancelˡ p total p≥0 same x x′ px px′ =
   trans (cong p (sym (cancelʳ x x′)))
     (trans (equality p p total p≥0 same x′ x px′ px (x ⊕ x′)) (cong p (cancelˡ x x′)))
+
+-- The support is closed under x + y − y′; a nonempty subset with this
+-- closure is a coset of the subgroup supp p − supp p.
+support-affine : (_⊕_ : Fin N → Fin N → Fin N) → (∀ a b → (a ⊕ b) ⊖ b ≡ a) →
+  ∀ (p : Fin N → ℚ) → sum p ≡ 1ℚ → (∀ x → 0ℚ ≤ p x) → collision (conv p p) ≡ collision p →
+  ∀ x y y′ → 0ℚ < p x → 0ℚ < p y → 0ℚ < p y′ → 0ℚ < p ((x ⊕ y) ⊖ y′)
+support-affine _⊕_ cancelʳ p total p≥0 same x y y′ px py py′ =
+  subst (0ℚ <_) (trans (cong p (sym (cancelʳ x y))) (equality p p total p≥0 same y y′ py py′ (x ⊕ y))) px
