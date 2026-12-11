@@ -8,7 +8,9 @@
 -- coset x + H. Then
 --   Ā(Ā f) = Ā f                                 (`idempotent`),
 --   Σ_x f(x)·(Ā g)(x) = Σ_x (Ā f)(x)·g(x)          (`self-adjoint`),
---   Σ_x (f − Ā f)² = Σ_x f² − Σ_x (Ā f)²           (`pythagoras`).
+--   Σ_x (f − Ā f)² = Σ_x f² − Σ_x (Ā f)²           (`pythagoras`),
+--   Σ_x (Ā f)² = w·Σ_x f(x)·Σⱼ f(x ∙ hⱼ)            (`coset-collision`),
+--   Ā f = f convolved with the uniform law on H     (`averaging-convolution`).
 -- For a probability vector p this is C(p) − C(Ā p) = Σ (p − Ā p)², the
 -- exact collision drop from averaging over cosets of H.
 -- Builds on `Fourier.SubgroupAverage.idempotent` (unnormalized).
@@ -36,6 +38,8 @@ open import Algebra.Properties.Semiring.Mult semiring using (×-assoc-*; ×-cong
 open import Matrix.Ring ring using (sum-neg)
 open import Ring.IntegerSolver R using (solve; _:+_; _:*_; _:-_; _:=_; :-_)
 open import Fourier.Reindex R using (translate-sum)
+open import Algebra.FiniteSums R using (delta; select)
+open import Fourier.GroupConvolution R using (module On)
 import Fourier.SubgroupAverage R as SA
 open import Relation.Binary.Reasoning.Setoid setoid
 
@@ -110,3 +114,34 @@ module _ (w : Carrier) (unit : w * (m × 1#) ≈ 1#) where
     -- Σ f·Āf = Σ f·Ā(Āf) = Σ Āf·Āf
     cross : sum (λ x → f x * a x) ≈ sum (λ x → a x * a x)
     cross = trans (sum-cong-≋ {n} (λ x → *-congˡ (sym (idempotent f x)))) (self-adjoint f a)
+
+  -- Collision of the averaged vector: Σ (Ā f)² = w·Σ_x f(x)·Σⱼ f(x ∙ hⱼ),
+  -- i.e. Σ_c P_c²/|H| with P_c the mass of the coset c (each pair x, y in
+  -- one coset is counted once per hⱼ with y = x ∙ hⱼ).
+  coset-collision : ∀ f → sum (λ x → Ā f x * Ā f x) ≈ w * sum (λ x → f x * Av f x)
+  coset-collision f = begin
+    sum (λ x → Ā f x * Ā f x)        ≈⟨ sym (self-adjoint f (Ā f)) ⟩
+    sum (λ x → f x * Ā (Ā f) x)      ≈⟨ sum-cong-≋ {n} (λ x → *-congˡ (idempotent f x)) ⟩
+    sum (λ x → f x * (w * Av f x))   ≈⟨ sum-cong-≋ {n} (λ x → solve 3 (λ a b c → a :* (b :* c) := b :* (a :* c)) refl (f x) w (Av f x)) ⟩
+    sum (λ x → w * (f x * Av f x))   ≈⟨ sym (*-distribˡ-sum {n} w _) ⟩
+    w * sum (λ x → f x * Av f x) ∎
+
+  -- The uniform law on H, and averaging as convolution with it.
+  uniform : Fin n → Carrier
+  uniform x = w * sum (λ j → delta (h j) x)
+
+  averaging-convolution : ∀ f z → On.difference G uniform f z ≈ Ā f z
+  averaging-convolution f z = begin
+    sum (λ x → (w * sum (λ j → delta (h j) x)) * f (neg x ∙ z))
+      ≈⟨ sum-cong-≋ {n} (λ x → trans (*-assoc w _ _) (*-congˡ (*-distribʳ-sum {m} (f (neg x ∙ z)) _))) ⟩
+    sum (λ x → w * sum (λ j → delta (h j) x * f (neg x ∙ z)))
+      ≈⟨ sym (*-distribˡ-sum {n} w _) ⟩
+    w * sum (λ x → sum (λ j → delta (h j) x * f (neg x ∙ z)))
+      ≈⟨ *-congˡ (∑-comm {n} {m} _) ⟩
+    w * sum (λ j → sum (λ x → delta (h j) x * f (neg x ∙ z)))
+      ≈⟨ *-congˡ (sum-cong-≋ {m} (λ j → select n (h j) (λ x → f (neg x ∙ z)))) ⟩
+    w * sum (λ j → f (neg (h j) ∙ z))
+      ≈⟨ *-congˡ (sum-cong-≋ {m} (λ j → reflexive (P.cong f (P.trans (comm (neg (h j)) z) (P.cong (z ∙_) (P.sym (inverse j))))))) ⟩
+    w * sum (λ j → f (z ∙ h (ι ⟨$⟩ʳ j)))
+      ≈⟨ *-congˡ (sym (sum-permute (λ j → f (z ∙ h j)) ι)) ⟩
+    Ā f z ∎
