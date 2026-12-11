@@ -25,6 +25,8 @@ module W = AbelianGroup 𝕎
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Function.Bundles using (_↔_; mk↔ₛ′)
 open import Axiom.UniquenessOfIdentityProofs using (module Decidable⇒UIP)
+import Probability.Finite
+import Probability.SplitProjection
 
 module _ (L : V.Carrier → W.Carrier) (L-+ : ∀ x y → L (x V.∙ y) ≡ L x W.∙ L y)
          (s : W.Carrier → V.Carrier) (s-+ : ∀ x y → s (x W.∙ y) ≡ s x V.∙ s y)
@@ -72,6 +74,14 @@ module _ (L : V.Carrier → W.Carrier) (L-+ : ∀ x y → L (x V.∙ y) ≡ L x 
         pair : ∀ {a} → a ≡ k → ∀ {p q} → _≡_ {A = Ker} (a , p) (k , q)
         pair P.refl = P.cong (k ,_) (Decidable⇒UIP.≡-irrelevant _≟W_ _ _)
 
+  -- The same law for finite setoid enumerations (`Probability.Finite`):
+  -- `Probability.SplitProjection.projection-law`, whose `project` is this
+  -- one. That version needs only λ(s a) ≈ a and setoid equality; here it
+  -- is specialized to the hypotheses of this module.
+  module Counting (FV : Probability.Finite.Finite V.setoid) (FW : Probability.Finite.Finite W.setoid) =
+    Probability.SplitProjection 𝕍 FV 𝕎 FW L (λ e → W.reflexive (P.cong L (V≡ e))) (λ x y → W.reflexive (L-+ x y))
+      s (λ e → V.reflexive (P.cong s (W≡ e))) (λ a → W.reflexive (section a))
+
   -- Summing a test of P v over V.
   module Sums {c ℓ} (R : Algebra.Bundles.CommutativeSemiring c ℓ) where
     open Algebra.Bundles.CommutativeSemiring R using (Carrier; _≈_; refl; sym; trans; reflexive; setoid; +-commutativeMonoid; semiring)
@@ -84,7 +94,7 @@ module _ (L : V.Carrier → W.Carrier) (L-+ : ∀ x y → L (x V.∙ y) ≡ L x 
     open import Data.Product.Function.NonDependent.Propositional using (_×-↔_)
     open import Algebra.Properties.Semiring.Sum semiring using (sum)
     import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid as CM
-    open import Algebra.GramProduct R using (sum-combine)
+    open import Counting.WeightedFinite +-commutativeMonoid using (sum-combine)
 
     projection-sum : ∀ {a k b} (eV : Fin a ↔ V.Carrier) (eK : Fin k ↔ Ker) (eW : Fin b ↔ W.Carrier) (g : V.Carrier → Carrier) →
       sum (λ i → g (project (Inverse.to eV i))) ≈ sum {b} (λ _ → sum (λ j → g (proj₁ (Inverse.to eK j))))
