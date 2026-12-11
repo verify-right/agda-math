@@ -61,3 +61,21 @@
 51. Make code and proofs understandable through their structure, types and names.
 52. Remove filler, repetition, artificial terminology, promotional language and unsupported claims.
 53. Review every contribution for correctness, clarity, reproducibility and reuse.
+
+## Reuse before porting
+
+Aggressively reuse existing mathematics from the Agda standard library and our foundational libraries:
+
+- `agda-probability`
+- `agda-polynomial-algebra`
+- `agda-coding-theory`
+- `agda-finite-fourier`
+- `agda-number-theory`
+
+Search these repositories before introducing definitions or proving lemmas. Import existing results directly and add dependencies where needed.
+
+The purpose of `agda-math` is to extend our mathematical capabilities through new results, stronger theorems and connections between existing mathematics.
+
+**Defer refactoring, not reuse.** Do not reimplement existing mathematics merely to make a port self-contained.
+
+Keep new results in `agda-math` until reviewed and migrated to their appropriate libraries. Preserve an acyclic dependency graph. Do not depend on protocol-specific repositories.
