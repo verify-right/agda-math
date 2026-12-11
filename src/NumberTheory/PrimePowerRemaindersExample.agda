@@ -30,16 +30,16 @@ open Domain _≟_ (λ a b → i*j≡0⇒i≡0∨j≡0 a) (λ n →
   subst (n ℕ.<_) (sym (trans (LP.length-map +_ (upTo (suc n))) (LP.length-upTo (suc n)))) (ℕP.n<1+n n))
 
 -- p = 2, e = 2.
-four-phi : M.remainder (phi-lower 1 1) (+ 3 ∷ + 1 ∷ + 4 ∷ + 1 ∷ []) ≡ -[1+ 0 ] ∷ + 0 ∷ []
+four-phi : M.remainder (phi-lower 1 2) (+ 3 ∷ + 1 ∷ + 4 ∷ + 1 ∷ []) ≡ -[1+ 0 ] ∷ + 0 ∷ []
 four-phi = refl
 
-four-cycle : M.remainder (cycle-lower 1) (+ 3 ∷ + 1 ∷ + 4 ∷ + 1 ∷ []) ≡ + 7 ∷ + 2 ∷ []
+four-cycle : M.remainder (cycle-lower 2) (+ 3 ∷ + 1 ∷ + 4 ∷ + 1 ∷ []) ≡ + 7 ∷ + 2 ∷ []
 four-cycle = refl
 
-two-phi : M.remainder (phi-lower 1 0) (+ 7 ∷ + 2 ∷ []) ≡ + 5 ∷ []
+two-phi : M.remainder (phi-lower 1 1) (+ 7 ∷ + 2 ∷ []) ≡ + 5 ∷ []
 two-phi = refl
 
-two-cycle : M.remainder (cycle-lower 0) (+ 7 ∷ + 2 ∷ []) ≡ + 9 ∷ []
+two-cycle : M.remainder (cycle-lower 1) (+ 7 ∷ + 2 ∷ []) ≡ + 9 ∷ []
 two-cycle = refl
 
 -- The theorems give the same remainders for every w; here for w above.
@@ -50,16 +50,16 @@ four-cycle-theorem = cycle-remainder ((+ 3 ∷ + 1 ∷ []) ∷ []) (+ 4 ∷ + 1 
 nine : Data.Vec.Base.Vec ℤ 9
 nine = + 1 ∷ + 2 ∷ + 3 ∷ + 4 ∷ + 5 ∷ + 6 ∷ + 7 ∷ + 8 ∷ + 9 ∷ []
 
-nine-phi : M.remainder (phi-lower 2 2) nine ≡ -[1+ 5 ] ∷ -[1+ 5 ] ∷ -[1+ 5 ] ∷ -[1+ 2 ] ∷ -[1+ 2 ] ∷ -[1+ 2 ] ∷ []
+nine-phi : M.remainder (phi-lower 2 3) nine ≡ -[1+ 5 ] ∷ -[1+ 5 ] ∷ -[1+ 5 ] ∷ -[1+ 2 ] ∷ -[1+ 2 ] ∷ -[1+ 2 ] ∷ []
 nine-phi = refl
 
-nine-cycle : M.remainder (cycle-lower 2) nine ≡ + 12 ∷ + 15 ∷ + 18 ∷ []
+nine-cycle : M.remainder (cycle-lower 3) nine ≡ + 12 ∷ + 15 ∷ + 18 ∷ []
 nine-cycle = refl
 
-three-phi : M.remainder (phi-lower 2 0) (+ 12 ∷ + 15 ∷ + 18 ∷ []) ≡ -[1+ 5 ] ∷ -[1+ 2 ] ∷ []
+three-phi : M.remainder (phi-lower 2 1) (+ 12 ∷ + 15 ∷ + 18 ∷ []) ≡ -[1+ 5 ] ∷ -[1+ 2 ] ∷ []
 three-phi = refl
 
-three-cycle : M.remainder (cycle-lower 0) (+ 12 ∷ + 15 ∷ + 18 ∷ []) ≡ + 45 ∷ []
+three-cycle : M.remainder (cycle-lower 1) (+ 12 ∷ + 15 ∷ + 18 ∷ []) ≡ + 45 ∷ []
 three-cycle = refl
 
 nine-phi-theorem = phi-remainder ((+ 1 ∷ + 2 ∷ + 3 ∷ []) ∷ (+ 4 ∷ + 5 ∷ + 6 ∷ []) ∷ []) (+ 7 ∷ + 8 ∷ + 9 ∷ [])

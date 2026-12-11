@@ -29,7 +29,7 @@ open import Algebra.Bundles using (CommutativeRing)
 module NumberTheory.PrimePowerRemainders {c ℓ} (R : CommutativeRing c ℓ) where
 
 open CommutativeRing R
-open import Data.Nat.Base as ℕ using (ℕ; zero; suc; z≤n; s≤s)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc; z≤n; s≤s; NonZero)
 import Data.Nat.Properties as ℕP
 open import Data.Integer.Base using (+_)
 open import Data.Product.Base using (Σ; Σ-syntax; _×_; _,_; proj₂)
@@ -113,11 +113,17 @@ suffix-blocks []       z = []
 suffix-blocks (b ∷ bs) z = sum-blocks bs z ∷ suffix-blocks bs z
 
 -- Lower coefficients of the monic Φ = Σ_{i≤k} X^{ih} and of X^h − 1.
-phi-lower : ∀ k h′ → Vec Carrier (k ℕ.* suc h′)
-phi-lower k h′ = concat (replicate k (1# ∷ M.zeros h′))
+-- 1 followed by zeros; empty for h = 0 (only h ≥ 1 is used).
+unit : ∀ h → Vec Carrier h
+unit zero     = []
+unit (suc h′) = 1# ∷ M.zeros h′
 
-cycle-lower : ∀ h′ → Vec Carrier (suc h′)
-cycle-lower h′ = - 1# ∷ M.zeros h′
+phi-lower : ∀ k h → Vec Carrier (k ℕ.* h)
+phi-lower k h = concat (replicate k (unit h))
+
+cycle-lower : ∀ h → Vec Carrier h
+cycle-lower zero     = []
+cycle-lower (suc h′) = - 1# ∷ M.zeros h′
 
 module _ (x : Carrier) where
 
@@ -176,21 +182,24 @@ module _ (x : Carrier) where
   eval-reduced (b ∷ bs) z = +-cong (eval-- b z) (*-congˡ (eval-reduced bs z))
 
   private
-    unit : ∀ h′ → ev (1# ∷ M.zeros h′) ≈ 1#
-    unit h′ = trans (+-congˡ (trans (*-congˡ (eval-zeros h′ x)) (zeroʳ x))) (+-identityʳ 1#)
+    unit-1 : ∀ h′ → ev (1# ∷ M.zeros h′) ≈ 1#
+    unit-1 h′ = trans (+-congˡ (trans (*-congˡ (eval-zeros h′ x)) (zeroʳ x))) (+-identityʳ 1#)
+
+    eval-unit : ∀ h → .{{NonZero h}} → ev (unit h) ≈ 1#
+    eval-unit (suc h′) = unit-1 h′
 
     ones : ∀ {h} k (u : Vec Carrier h) → ev u ≈ 1# → ∀ {z z′} → z ≈ z′ →
       horner (x ^ h) (map ev (replicate k u)) z ≈ horner (x ^ h) (replicate k 1#) z′
     ones zero u e ez = ez
     ones (suc k) u e ez = +-cong e (*-congˡ (ones k u e ez))
 
-  eval-phi : ∀ k h′ → ev (phi-lower k h′ ++ (1# ∷ [])) ≈ phi k (x ^ suc h′)
-  eval-phi k h′ = trans (eval-blocks (replicate k (1# ∷ M.zeros h′)) (1# ∷ []))
-    (ones k _ (unit h′) (unit 0))
+  eval-phi : ∀ k h → .{{NonZero h}} → ev (phi-lower k h ++ (1# ∷ [])) ≈ phi k (x ^ h)
+  eval-phi k h = trans (eval-blocks (replicate k (unit h)) (1# ∷ []))
+    (ones k _ (eval-unit h) (unit-1 0))
 
-  eval-cycle : ∀ h′ → ev (cycle-lower h′ ++ (1# ∷ [])) ≈ x ^ suc h′ - 1#
-  eval-cycle h′ = trans (+-congˡ (*-congˡ (trans (eval-append (M.zeros h′) (1# ∷ []) x)
-      (trans (+-cong (eval-zeros h′ x) (*-congˡ (unit 0))) (trans (+-identityˡ _) (*-identityʳ _))))))
+  eval-cycle : ∀ h → .{{NonZero h}} → ev (cycle-lower h ++ (1# ∷ [])) ≈ x ^ h - 1#
+  eval-cycle (suc h′) = trans (+-congˡ (*-congˡ (trans (eval-append (M.zeros h′) (1# ∷ []) x)
+      (trans (+-cong (eval-zeros h′ x) (*-congˡ (unit-1 0))) (trans (+-identityˡ _) (*-identityʳ _))))))
     (+-comm _ _)
 
 ------------------------------------------------------------------------
@@ -238,25 +247,25 @@ module Domain
       trans (ME.compose-eval g q r x) (trans (e x) (sym (eval-zeros-tail x w p)))))))
 
   -- w mod Φ, Φ = Σ_{i≤k} X^{ih}: blocks xᵢ − z.
-  phi-remainder : ∀ {k h′} (xs : Vec (Vec Carrier (suc h′)) k) (z : Vec Carrier (suc h′)) →
-    M._≋_ (M.remainder (phi-lower k h′) (concat xs ++ z)) (concat (map (_-ᵥ z) xs))
-  phi-remainder {k} {h′} xs z = remainder-of (phi-lower k h′) (concat xs ++ z)
-    (padRight (ℕP.m≤n+m (suc h′) (k ℕ.* suc h′)) 0# z) (concat (map (_-ᵥ z) xs)) λ x →
-    let t = x ^ suc h′; vs = map (ev x) xs; Z = ev x z in begin
-    eval (padRight _ 0# z) x * ev x (phi-lower k h′ ++ (1# ∷ [])) + eval (concat (map (_-ᵥ z) xs)) x
-      ≈⟨ +-cong (*-cong (eval-pad x (ℕP.m≤n+m (suc h′) (k ℕ.* suc h′)) z) (eval-phi x k h′)) (trans (eval-concat x (map (_-ᵥ z) xs)) (eval-reduced x xs z)) ⟩
+  phi-remainder : ∀ {k h} .{{_ : NonZero h}} (xs : Vec (Vec Carrier h) k) (z : Vec Carrier h) →
+    M._≋_ (M.remainder (phi-lower k h) (concat xs ++ z)) (concat (map (_-ᵥ z) xs))
+  phi-remainder {k} {h} xs z = remainder-of (phi-lower k h) (concat xs ++ z)
+    (padRight (ℕP.m≤n+m h (k ℕ.* h)) 0# z) (concat (map (_-ᵥ z) xs)) λ x →
+    let t = x ^ h; vs = map (ev x) xs; Z = ev x z in begin
+    eval (padRight _ 0# z) x * ev x (phi-lower k h ++ (1# ∷ [])) + eval (concat (map (_-ᵥ z) xs)) x
+      ≈⟨ +-cong (*-cong (eval-pad x (ℕP.m≤n+m h (k ℕ.* h)) z) (eval-phi x k h)) (trans (eval-concat x (map (_-ᵥ z) xs)) (eval-reduced x xs z)) ⟩
     Z * phi k t + reduced t vs Z   ≈⟨ trans (+-comm _ _) (sym (phi-identity t vs Z)) ⟩
     horner t vs Z                  ≈⟨ sym (eval-blocks x xs z) ⟩
     eval (concat xs ++ z) x        ∎
 
   -- w mod (X^h − 1): the sum of the blocks.
-  cycle-remainder : ∀ {k h′} (xs : Vec (Vec Carrier (suc h′)) k) (z : Vec Carrier (suc h′)) →
-    M._≋_ (M.remainder (cycle-lower h′) (concat xs ++ z)) (sum-blocks xs z)
-  cycle-remainder {k} {h′} xs z = remainder-of (cycle-lower h′) (concat xs ++ z)
-    (concat (suffix-blocks xs z) ++ M.zeros (suc h′)) (sum-blocks xs z) λ x →
-    let t = x ^ suc h′; vs = map (ev x) xs; Z = ev x z in begin
-    eval (concat (suffix-blocks xs z) ++ M.zeros (suc h′)) x * ev x (cycle-lower h′ ++ (1# ∷ [])) + ev x (sum-blocks xs z)
-      ≈⟨ +-cong (*-cong (trans (eval-zeros-tail x (concat (suffix-blocks xs z)) (suc h′)) (trans (eval-concat x (suffix-blocks xs z)) (eval-suffixes x xs z))) (eval-cycle x h′))
+  cycle-remainder : ∀ {k h} .{{_ : NonZero h}} (xs : Vec (Vec Carrier h) k) (z : Vec Carrier h) →
+    M._≋_ (M.remainder (cycle-lower h) (concat xs ++ z)) (sum-blocks xs z)
+  cycle-remainder {k} {h} xs z = remainder-of (cycle-lower h) (concat xs ++ z)
+    (concat (suffix-blocks xs z) ++ M.zeros h) (sum-blocks xs z) λ x →
+    let t = x ^ h; vs = map (ev x) xs; Z = ev x z in begin
+    eval (concat (suffix-blocks xs z) ++ M.zeros h) x * ev x (cycle-lower h ++ (1# ∷ [])) + ev x (sum-blocks xs z)
+      ≈⟨ +-cong (*-cong (trans (eval-zeros-tail x (concat (suffix-blocks xs z)) h) (trans (eval-concat x (suffix-blocks xs z)) (eval-suffixes x xs z))) (eval-cycle x h))
                 (eval-sum-blocks x xs z) ⟩
     suffixes t vs Z * (t - 1#) + total vs Z  ≈⟨ sym (cycle-identity t vs Z) ⟩
     horner t vs Z                            ≈⟨ sym (eval-blocks x xs z) ⟩
