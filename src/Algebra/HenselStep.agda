@@ -12,6 +12,7 @@
 -- So a + h is a root modulo π·q = π^(k+1), and a + h ≡ a modulo q.
 -- Proof: Taylor's formula f(a + h) = f(a) + h·(f′(a) + h·E)
 -- (`Polynomial.Hasse.taylor`) and ring arithmetic.
+-- With π = q, q′ = 1 the root modulo q becomes a root modulo q² (`newton`).
 -- Instances: ℤ with π = p (Hensel's lemma for simple roots), Galois rings
 -- GR(pᵉ, r) with π = p. Iterating the step lifts a simple root modulo p to
 -- any power of p; v may be kept fixed, because f′(a + h) ≡ f′(a) mod π.
@@ -68,3 +69,9 @@ module _ {n} (f : Vec Carrier (suc (suc n))) (a : Carrier) where
                      := (π :* q) :* ((:- (t :* w)) :+ q′ :* (t :* t :* (v :* v :* e)))) refl q t w π q′ v E ⟩
       (π * q) * witness ∎
       where E = tail step
+
+  -- Newton's quadratic step: if v inverts f′(a) modulo q, the root modulo
+  -- q becomes a root modulo q² (the case π = q, q′ = 1 of `lift`).
+  newton : ∀ q t v w → eval f a ≈ q * t → derivative * v ≈ 1# + q * w →
+    eval f (step q q 1# t v w + a) ≈ (q * q) * witness q q 1# t v w
+  newton q t v w = lift q q 1# t v w (sym (*-identityʳ q))
