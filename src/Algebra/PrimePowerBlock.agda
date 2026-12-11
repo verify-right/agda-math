@@ -89,25 +89,6 @@ module Blocks (A : X → Y) (A-cong : ∀ {x y} → x G.≈ y → A x H.≈ A y)
       b + 0g        GR.≈⟨ G.identityʳ b ⟩
       b             GR.∎
 
-    -- Σ(b_i + z) + z ≈ Σ b_i + (k+1)·z
-    sum-shift : ∀ {k} (bs : Vec X k) z →
-      sum (map (_+ z) bs) + z G.≈ sum bs + times (suc k) z
-    sum-shift [] z = GR.begin
-      0g + z          GR.≈⟨ G.identityˡ z ⟩
-      z               GR.≈⟨ G.sym (G.identityʳ z) ⟩
-      z + 0g          GR.≈⟨ G.sym (G.identityˡ _) ⟩
-      0g + (z + 0g)   GR.∎
-    sum-shift {suc k} (b ∷ bs) z = GR.begin
-      ((b + z) + S) + z               GR.≈⟨ G.assoc (b + z) S z ⟩
-      (b + z) + (S + z)               GR.≈⟨ G.∙-congˡ (sum-shift bs z) ⟩
-      (b + z) + (sum bs + T)          GR.≈⟨ G.assoc b z _ ⟩
-      b + (z + (sum bs + T))          GR.≈⟨ G.∙-congˡ (G.sym (G.assoc z (sum bs) T)) ⟩
-      b + ((z + sum bs) + T)          GR.≈⟨ G.∙-congˡ (G.∙-congʳ (G.comm z (sum bs))) ⟩
-      b + ((sum bs + z) + T)          GR.≈⟨ G.∙-congˡ (G.assoc (sum bs) z T) ⟩
-      b + (sum bs + (z + T))          GR.≈⟨ G.sym (G.assoc b (sum bs) _) ⟩
-      (b + sum bs) + times (suc (suc k)) z GR.∎
-      where S = sum (map (_+ z) bs); T = times (suc k) z
-
     -- (u ⊕ v) ⊕ ⊖ u ≈ v
     cancel-left : ∀ u v → (u ⊕ v) ⊕ ⊖ u H.≈ v
     cancel-left u v = HR.begin
@@ -116,6 +97,25 @@ module Blocks (A : X → Y) (A-cong : ∀ {x y} → x G.≈ y → A x H.≈ A y)
       v ⊕ (u ⊕ ⊖ u)   HR.≈⟨ H.∙-congˡ (H.inverseʳ u) ⟩
       v ⊕ 0h          HR.≈⟨ H.identityʳ v ⟩
       v               HR.∎
+
+  -- Σ(b_i + z) + z ≈ Σ b_i + (k+1)·z
+  sum-shift : ∀ {k} (bs : Vec X k) z →
+    sum (map (_+ z) bs) + z G.≈ sum bs + times (suc k) z
+  sum-shift [] z = GR.begin
+    0g + z          GR.≈⟨ G.identityˡ z ⟩
+    z               GR.≈⟨ G.sym (G.identityʳ z) ⟩
+    z + 0g          GR.≈⟨ G.sym (G.identityˡ _) ⟩
+    0g + (z + 0g)   GR.∎
+  sum-shift {suc k} (b ∷ bs) z = GR.begin
+    ((b + z) + S) + z               GR.≈⟨ G.assoc (b + z) S z ⟩
+    (b + z) + (S + z)               GR.≈⟨ G.∙-congˡ (sum-shift bs z) ⟩
+    (b + z) + (sum bs + T)          GR.≈⟨ G.assoc b z _ ⟩
+    b + (z + (sum bs + T))          GR.≈⟨ G.∙-congˡ (G.sym (G.assoc z (sum bs) T)) ⟩
+    b + ((z + sum bs) + T)          GR.≈⟨ G.∙-congˡ (G.∙-congʳ (G.comm z (sum bs))) ⟩
+    b + ((sum bs + z) + T)          GR.≈⟨ G.∙-congˡ (G.assoc (sum bs) z T) ⟩
+    b + (sum bs + (z + T))          GR.≈⟨ G.sym (G.assoc b (sum bs) _) ⟩
+    (b + sum bs) + times (suc (suc k)) z GR.∎
+    where S = sum (map (_+ z) bs); T = times (suc k) z
 
   -- Componentwise equality of block pairs.
   _≈B_ : ∀ {k} → Vec X k × Y → Vec X k × Y → Set _
