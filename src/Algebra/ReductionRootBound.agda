@@ -5,7 +5,8 @@
 -- polynomial f over S of degree ≤ d whose image φ(f) is not the zero
 -- polynomial, and points x₁, …, x_m ∈ S whose images φ(xᵢ) are pairwise
 -- distinct,
---   all f(xᵢ) = 0  ⇒  m ≤ d                              (`roots-bound`).
+--   all f(xᵢ) = 0  ⇒  m ≤ d                              (`roots-bound`),
+-- and likewise when only φ(f(xᵢ)) = 0             (`residual-roots-bound`).
 -- Proof: φ(f(x)) = φ(f)(φ(x)) (`eval-map`), so the φ(xᵢ) are distinct roots
 -- of φ(f); apply `Polynomial.Roots.IntegralDomain.roots-bound` in D.
 -- Main instance: S = Galois ring GR(p^k, r) (e.g. ℤ/p^k), φ = reduction to
@@ -46,11 +47,17 @@ module _ (φ : S.Carrier → D.Carrier)
   module _ (no-zero-divisors : ∀ a b → a D.* b D.≈ D.0# → a D.≈ D.0# ⊎ b D.≈ D.0#) where
     open RD.IntegralDomain no-zero-divisors using () renaming (roots-bound to domain-bound)
 
-    roots-bound : ∀ {d} (f : PS.Poly d) → (RD.Zero (mapP f) → ⊥) → (xs : List S.Carrier) →
-      RD.Distinct (map φ xs) → All (λ x → PS.eval f x S.≈ S.0#) xs → length xs ≤ d
-    roots-bound f nonzero xs distinct roots = P.subst (_≤ _) (length-map φ xs)
+    -- Points where f vanishes modulo the kernel of φ.
+    residual-roots-bound : ∀ {d} (f : PS.Poly d) → (RD.Zero (mapP f) → ⊥) → (xs : List S.Carrier) →
+      RD.Distinct (map φ xs) → All (λ x → φ (PS.eval f x) D.≈ D.0#) xs → length xs ≤ d
+    residual-roots-bound f nonzero xs distinct roots = P.subst (_≤ _) (length-map φ xs)
       (domain-bound (mapP f) nonzero (map φ xs) distinct (images xs roots))
       where
-      images : ∀ ys → All (λ x → PS.eval f x S.≈ S.0#) ys → All (λ y → PD.eval (mapP f) y D.≈ D.0#) (map φ ys)
+      images : ∀ ys → All (λ x → φ (PS.eval f x) D.≈ D.0#) ys → All (λ y → PD.eval (mapP f) y D.≈ D.0#) (map φ ys)
       images [] [] = []
-      images (y ∷ ys) (r ∷ rs) = D.trans (D.sym (eval-map f y)) (D.trans (φ-cong r) φ-0) ∷ images ys rs
+      images (y ∷ ys) (r ∷ rs) = D.trans (D.sym (eval-map f y)) r ∷ images ys rs
+
+    roots-bound : ∀ {d} (f : PS.Poly d) → (RD.Zero (mapP f) → ⊥) → (xs : List S.Carrier) →
+      RD.Distinct (map φ xs) → All (λ x → PS.eval f x S.≈ S.0#) xs → length xs ≤ d
+    roots-bound f nonzero xs distinct roots =
+      residual-roots-bound f nonzero xs distinct (All.map (λ r → D.trans (φ-cong r) φ-0) roots)
