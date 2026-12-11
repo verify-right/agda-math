@@ -141,6 +141,49 @@ module Blocks (A : X → Y) (A-cong : ∀ {x y} → x G.≈ y → A x H.≈ A y)
     sum-tops []       = G.refl
     sum-tops (b ∷ bs) = G.∙-cong (plus-minus b z) (sum-tops bs)
 
+  -- Inverses of the two changes of variables.
+  unshift⁻¹ : ∀ {k} → Vec X k × Y → Vec X k × Y
+  unshift⁻¹ (bs , y) = bs , y ⊕ A (sum bs)
+
+  shift⁻¹ : ∀ {k} → Vec X k × X → Vec X k × X
+  shift⁻¹ (xs , z) = map (_- z) xs , z
+
+  _≈I_ : ∀ {k} → Vec X k × X → Vec X k × X → Set _
+  (bs , y) ≈I (cs , w) = Pointwise G._≈_ bs cs × y G.≈ w
+
+  private
+    minus-plus : ∀ x z → (x - z) + z G.≈ x
+    minus-plus x z = G.trans (G.assoc x (- z) z) (G.trans (G.∙-congˡ (G.inverseˡ z)) (G.identityʳ x))
+
+    plus-minusH : ∀ y u → (y ⊕ u) ⊕ ⊖ u H.≈ y
+    plus-minusH y u = H.trans (H.assoc y u (⊖ u)) (H.trans (H.∙-congˡ (H.inverseʳ u)) (H.identityʳ y))
+
+    minus-plusH : ∀ y u → (y ⊕ ⊖ u) ⊕ u H.≈ y
+    minus-plusH y u = H.trans (H.assoc y (⊖ u) u) (H.trans (H.∙-congˡ (H.inverseˡ u)) (H.identityʳ y))
+
+  shift⁻¹-shift : ∀ {k} (u : Vec X k × X) → shift⁻¹ (shift u) ≈I u
+  shift⁻¹-shift (bs , z) = go bs , G.refl
+    where go : ∀ {k} (bs : Vec X k) → Pointwise G._≈_ (map (_- z) (map (_+ z) bs)) bs
+          go [] = []
+          go (b ∷ bs) = plus-minus b z ∷ go bs
+
+  shift-shift⁻¹ : ∀ {k} (u : Vec X k × X) → shift (shift⁻¹ u) ≈I u
+  shift-shift⁻¹ (xs , z) = go xs , G.refl
+    where go : ∀ {k} (xs : Vec X k) → Pointwise G._≈_ (map (_+ z) (map (_- z) xs)) xs
+          go [] = []
+          go (x ∷ xs) = minus-plus x z ∷ go xs
+
+  private
+    pw-refl : ∀ {k} (bs : Vec X k) → Pointwise G._≈_ bs bs
+    pw-refl [] = []
+    pw-refl (b ∷ bs) = G.refl ∷ pw-refl bs
+
+  unshift-unshift⁻¹ : ∀ {k} (v : Vec X k × Y) → unshift (unshift⁻¹ v) ≈B v
+  unshift-unshift⁻¹ (bs , y) = pw-refl bs , plus-minusH y (A (sum bs))
+
+  unshift⁻¹-unshift : ∀ {k} (v : Vec X k × Y) → unshift⁻¹ (unshift v) ≈B v
+  unshift⁻¹-unshift (bs , y) = pw-refl bs , minus-plusH y (A (sum bs))
+
   -- A additive gives A(n·x) ≈ n·A(x): the diagonal block is p·A_h.
   A-times : A 0g H.≈ 0h → ∀ n x → A (times n x) H.≈ timesH n (A x)
   A-times A-0 zero    x = A-0
