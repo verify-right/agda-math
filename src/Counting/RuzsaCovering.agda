@@ -53,11 +53,10 @@ Sum A B z = ∃ λ a → ∃ λ b → A a ≡ true × B b ≡ true × a ∙ b �
 sumset : Subset n → Subset n → Subset n
 sumset A B z = does (any? λ a → any? λ b → (A a BoolP.≟ true) ×? ((B b BoolP.≟ true) ×? (a ∙ b FinP.≟ z)))
 
-private
-  sum-member : ∀ {A B z} → Sum A B z → sumset A B z ≡ true
-  sum-member {A} {B} {z} w with (any? λ a → any? λ b → (A a BoolP.≟ true) ×? ((B b BoolP.≟ true) ×? (a ∙ b FinP.≟ z)))
-  ... | yes _ = refl
-  ... | no ¬w = ⊥-elim (¬w (proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ w)))
+sum-member : ∀ {A B z} → Sum A B z → sumset A B z ≡ true
+sum-member {A} {B} {z} w with (any? λ a → any? λ b → (A a BoolP.≟ true) ×? ((B b BoolP.≟ true) ×? (a ∙ b FinP.≟ z)))
+... | yes _ = refl
+... | no ¬w = ⊥-elim (¬w (proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ w)))
 
 module _ (A B : Subset n) (b₀ : Fin n) (b₀∈B : B b₀ ≡ true) where
 

@@ -29,11 +29,12 @@ size P = sum (λ x → [ P x ])
 ∧-split : ∀ {x y} → x ∧ y ≡ true → x ≡ true × y ≡ true
 ∧-split {true} {true} _ = refl , refl
 
-private
-  [∧] : ∀ x y → [ x ∧ y ] ≡ [ x ] * [ y ]
-  [∧] false y = refl
-  [∧] true y = sym (ℕP.+-identityʳ [ y ])
+[∧] : ∀ x y → [ x ∧ y ] ≡ [ x ] * [ y ]
+[∧] false y = refl
+[∧] true y = sym (ℕP.+-identityʳ [ y ])
 
+-- Constants factor out of finite sums.
+module _ where
   sum-scaleˡ : ∀ {m} c (f : Fin m → ℕ) → sum (λ j → c * f j) ≡ c * sum f
   sum-scaleˡ {zero} c f = sym (ℕP.*-zeroʳ c)
   sum-scaleˡ {suc m} c f = trans (cong (c * f F.zero +_) (sum-scaleˡ c (λ j → f (F.suc j))))
