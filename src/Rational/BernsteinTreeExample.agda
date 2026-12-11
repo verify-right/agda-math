@@ -40,3 +40,15 @@ leaves = refl
 
 bound : ∀ r → 0ℚ ≤ r → r ≤ 1ℚ → V.eval P r ≤ quarter
 bound = sound two-leaves (toWitness {a? = valid? two-leaves} _)
+
+-- Interval coefficients: every c ≤ (0, 1, −1) coefficientwise, here
+-- c = (−1/2, 1, −1), satisfies P_c ≤ 1/4 on [0, 1].
+open import Rational.IntervalCoefficients using (bounded-above)
+open import Data.Vec.Relation.Binary.Pointwise.Inductive using ([]; _∷_)
+
+c : Vec ℚ 3
+c = -[1+ 0 ] / 2 ∷ 1ℚ ∷ -[1+ 0 ] / 1 ∷ []
+
+box-bound : ∀ r → 0ℚ ≤ r → r ≤ 1ℚ → V.eval c r ≤ quarter
+box-bound = bounded-above {c = c} {high = P} {lo = 0ℚ} {hi = 1ℚ} ℚP.≤-refl
+  (toWitness {a? = -[1+ 0 ] / 2 ℚP.≤? 0ℚ} _ ∷ ℚP.≤-refl ∷ ℚP.≤-refl ∷ []) bound
