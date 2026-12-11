@@ -9,9 +9,9 @@
 -- nonnegative terms q(y)q(y′)·Σ_z (p(z ⊖ y) − p(z ⊖ y′))² is 0; each term
 -- is 0 (`sum-zero`), q(y)q(y′) ≠ 0 cancels, and a sum of squares is 0
 -- only if every square is 0.
--- The converse also holds (every term of the gap vanishes). The further
--- classification for q = p (p uniform on a coset of its stabilizer) is not
--- derived here.
+-- The converse also holds (every term of the gap vanishes). For q = p,
+-- p is uniform on its support (`self-uniform`); that the support is a
+-- coset of a subgroup is not derived here.
 -- Source: pfr 33488bf, PFR/HundredPercent.lean (zero Ruzsa distance and
 -- coset-uniform laws); collision counterpart of the first step.
 open import Data.Nat.Base using (ℕ)
@@ -103,3 +103,14 @@ equality p q q-total q≥0 same y y′ qy qy′ z =
     (trans (cong (λ c → (collision p + collision p) - (c + c)) same) (ℚP.+-inverseʳ (collision p + collision p)))
   term : q y * q y′ * sum sq ≡ 0ℚ
   term = sum-zero (T y) (T≥0 y) (sum-zero (λ a → sum (T a)) (λ a → sum-nonneg (T≥0 a)) total y) y′
+
+-- Self-convolution: if C(p * p) = C(p), p is constant on its support,
+-- i.e. uniform on supp p. (That supp p is a coset of a subgroup is not
+-- derived here.) Needs an addition with (a ⊕ b) ⊖ b = a and (a ⊕ b) ⊖ a = b.
+self-uniform : (_⊕_ : Fin N → Fin N → Fin N) →
+  (∀ a b → (a ⊕ b) ⊖ b ≡ a) → (∀ a b → (a ⊕ b) ⊖ a ≡ b) →
+  ∀ (p : Fin N → ℚ) → sum p ≡ 1ℚ → (∀ x → 0ℚ ≤ p x) → collision (conv p p) ≡ collision p →
+  ∀ x x′ → 0ℚ < p x → 0ℚ < p x′ → p x ≡ p x′
+self-uniform _⊕_ cancelʳ cancelˡ p total p≥0 same x x′ px px′ =
+  trans (cong p (sym (cancelʳ x x′)))
+    (trans (equality p p total p≥0 same x′ x px′ px (x ⊕ x′)) (cong p (cancelˡ x x′)))
