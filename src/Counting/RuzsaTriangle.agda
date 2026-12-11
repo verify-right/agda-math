@@ -6,8 +6,7 @@
 -- (`representative`). The map (s, b) ↦ (a_s − b, b − c_s) sends
 -- (A − C) × B into (A − B) × (B − C) and is injective: the sum of the two
 -- components is s, which determines a_s, and then b = a_s − (a_s − b).
--- Pairs are encoded in Fin (n·n) by `combine`; `Counting.SubsetInjection`
--- turns the injection into the inequality.
+-- `Counting.ProductInjection` turns the injection into the inequality.
 -- Related formalization: Mathlib `Finset.ruzsa_triangle_inequality_sub_sub_sub`
 -- (Mathlib/Combinatorics/Additive/PluenneckeRuzsa.lean), stated with C − B,
 -- which has the size of B − C. This file gives a direct proof with explicit
@@ -17,6 +16,7 @@ open import Fourier.Enumeration using (Group)
 module Counting.RuzsaTriangle {n : ℕ} (G : Group n) where
 
 open import Data.Nat.Base as ℕ using (zero; suc; _*_; _+_; _≤_)
+open import Data.Nat.Properties using (≤-trans)
 import Data.Nat.Properties as ℕP
 open import Data.Fin.Base using (Fin; combine; remQuot)
 open import Data.Fin.Properties as FinP using (any?; combine-injective; remQuot-combine; combine-remQuot)
@@ -28,8 +28,7 @@ open import Relation.Nullary.Decidable using (_×?_)
 open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid using (sum; sum-cong-≋)
 open import Counting.FreeOrbits using ([_])
-open import Counting.SubsetInjection using (subset-injection)
-open import Counting.Finite using (sum-combine)
+open import Counting.ProductInjection as PI using (size; pairs; size-pairs; product-injection)
 open import Algebra.Bundles using () renaming (Group to GroupBundle)
 import Algebra.Properties.Group as GP
 
@@ -42,10 +41,7 @@ private
   open GP bundle using (⁻¹-anti-homo-∙)
 
 Subset : Set
-Subset = Fin n → Bool
-
-size : Subset → ℕ
-size P = sum (λ x → [ P x ])
+Subset = PI.Subset n
 
 infixl 6 _-_
 _-_ : Fin n → Fin n → Fin n
@@ -96,73 +92,36 @@ private
     (trans (assoc (neg (neg b)) (neg a) a) (trans (cong (neg (neg b) ∙_) (inverseˡ a))
     (trans (identityʳ (neg (neg b))) (GP.⁻¹-involutive bundle b)))))
 
-  [∧] : ∀ x y → [ x ∧ y ] ≡ [ x ] * [ y ]
-  [∧] false y = refl
-  [∧] true y = sym (ℕP.+-identityʳ [ y ])
-
-  sum-scaleˡ : ∀ {m} c (f : Fin m → ℕ) → sum (λ j → c * f j) ≡ c * sum f
-  sum-scaleˡ {zero} c f = sym (ℕP.*-zeroʳ c)
-  sum-scaleˡ {suc m} c f = trans (cong (c * f Fin.zero +_) (sum-scaleˡ c (λ j → f (Fin.suc j))))
-    (sym (ℕP.*-distribˡ-+ c (f Fin.zero) (sum (λ j → f (Fin.suc j)))))
-    where import Data.Fin.Base as Fin
-
-  sum-scaleʳ : ∀ {m} (f : Fin m → ℕ) c → sum (λ j → f j * c) ≡ sum f * c
-  sum-scaleʳ {zero} f c = refl
-  sum-scaleʳ {suc m} f c = trans (cong (f Fin.zero * c +_) (sum-scaleʳ (λ j → f (Fin.suc j)) c))
-    (sym (ℕP.*-distribʳ-+ c (f Fin.zero) (sum (λ j → f (Fin.suc j)))))
-    where import Data.Fin.Base as Fin
-
-  -- Pairs as a subset of Fin (n·n).
-  pairs : Subset → Subset → Fin (n * n) → Bool
-  pairs P Q k = P (proj₁ (remQuot {n} n k)) ∧ Q (proj₂ (remQuot {n} n k))
-
-  size-pairs : ∀ P Q → sum (λ k → [ pairs P Q k ]) ≡ size P * size Q
-  size-pairs P Q = trans (sum-combine n n _) (trans
-    (sum-cong-≋ {n} (λ i → trans (sum-cong-≋ {n} (λ j → trans (cong (λ r → [ P (proj₁ r) ∧ Q (proj₂ r) ]) (remQuot-combine i j)) ([∧] (P i) (Q j))))
-      (sum-scaleˡ [ P i ] (λ j → [ Q j ]))))
-    (sum-scaleʳ (λ i → [ P i ]) (size Q)))
-
 ruzsa-triangle : ∀ A B C → size (difference A C) * size B ≤ size (difference A B) * size (difference B C)
-ruzsa-triangle A B C = subst₂ _≤_ (size-pairs (difference A C) B) (size-pairs (difference A B) (difference B C))
-  (subset-injection (pairs (difference A C) B) (pairs (difference A B) (difference B C)) h into injective)
+ruzsa-triangle A B C = ≤-trans
+  (product-injection (difference A C) B (pairs (difference A B) (difference B C)) h into injective)
+  (ℕP.≤-reflexive (size-pairs (difference A B) (difference B C)))
   where
   a_ c_ : Fin n → Fin n
   a_ s = proj₁ (representative A C s)
   c_ s = proj₂ (representative A C s)
 
-  image : Fin n → Fin n → Fin (n * n)
-  image s b = combine (a_ s - b) (b - c_ s)
-
-  h : Fin (n * n) → Fin (n * n)
-  h k = image (proj₁ (remQuot {n} n k)) (proj₂ (remQuot {n} n k))
+  h : Fin n → Fin n → Fin (n * n)
+  h s b = combine (a_ s - b) (b - c_ s)
 
   spec : ∀ s → difference A C s ≡ true → Represents A C s (representative A C s)
   spec s = pick-spec (rep? A C s)
 
-  ∧-split : ∀ {x y} → x ∧ y ≡ true → x ≡ true × y ≡ true
-  ∧-split {true} {true} _ = refl , refl
-
-  into : ∀ k → pairs (difference A C) B k ≡ true → pairs (difference A B) (difference B C) (h k) ≡ true
-  into k p with ∧-split {difference A C _} p
-  ... | inAC , inB = let s = proj₁ (remQuot {n} n k); b = proj₂ (remQuot {n} n k)
-                         aA , cC , _ = spec s inAC in
+  into : ∀ s b → difference A C s ≡ true → B b ≡ true → pairs (difference A B) (difference B C) (h s b) ≡ true
+  into s b inAC inB = let aA , cC , _ = spec s inAC in
     subst (λ r → difference A B (proj₁ r) ∧ difference B C (proj₂ r) ≡ true)
       (sym (remQuot-combine (a_ s - b) (b - c_ s)))
       (cong₂ _∧_ (member (rep? A B (a_ s - b)) (a_ s , b , aA , inB , refl))
                  (member (rep? B C (b - c_ s)) (b , c_ s , inB , cC , refl)))
 
-  injective : ∀ k k′ → pairs (difference A C) B k ≡ true → pairs (difference A C) B k′ ≡ true → h k ≡ h k′ → k ≡ k′
-  injective k k′ p p′ eq = trans (sym (combine-remQuot {n} n k)) (trans (cong (uncurry combine) same) (combine-remQuot {n} n k′))
+  injective : ∀ s b s′ b′ → difference A C s ≡ true → B b ≡ true → difference A C s′ ≡ true → B b′ ≡ true →
+    h s b ≡ h s′ b′ → s ≡ s′ × b ≡ b′
+  injective s b s′ b′ p _ p′ _ eq = s≡ , b≡
     where
-    s = proj₁ (remQuot {n} n k); b = proj₂ (remQuot {n} n k)
-    s′ = proj₁ (remQuot {n} n k′); b′ = proj₂ (remQuot {n} n k′)
     parts = combine-injective (a_ s - b) (b - c_ s) (a_ s′ - b′) (b′ - c_ s′) eq
-    sum-eq : a_ s - c_ s ≡ a_ s′ - c_ s′
-    sum-eq = trans (sym (telescope (a_ s) b (c_ s))) (trans (cong₂ _∙_ (proj₁ parts) (proj₂ parts)) (telescope (a_ s′) b′ (c_ s′)))
     s≡ : s ≡ s′
-    s≡ = trans (sym (proj₂ (proj₂ (spec s (proj₁ (∧-split {difference A C s} p))))))
-           (trans sum-eq (proj₂ (proj₂ (spec s′ (proj₁ (∧-split {difference A C s′} p′))))))
+    s≡ = trans (sym (proj₂ (proj₂ (spec s p))))
+           (trans (trans (sym (telescope (a_ s) b (c_ s))) (trans (cong₂ _∙_ (proj₁ parts) (proj₂ parts)) (telescope (a_ s′) b′ (c_ s′))))
+           (proj₂ (proj₂ (spec s′ p′))))
     b≡ : b ≡ b′
     b≡ = trans (recover (a_ s) b) (trans (cong₂ (λ u a → neg u ∙ a) (proj₁ parts) (cong a_ s≡)) (sym (recover (a_ s′) b′)))
-    same : remQuot n k ≡ remQuot n k′
-    same = cong₂ _,_ s≡ b≡

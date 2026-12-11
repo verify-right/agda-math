@@ -12,6 +12,7 @@ open import Data.Nat.Base using (_≤_; _*_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Fourier.CyclicGroup 4 using (cyclic)
 open import Counting.RuzsaTriangle cyclic
+open import Counting.ProductInjection using (size)
 
 A B C : Subset
 A 0F = true
