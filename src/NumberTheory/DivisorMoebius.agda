@@ -81,3 +81,34 @@ zeta-moebius {suc k} f (suc i ∷ S) = begin
     ≈⟨ solve 2 (λ a b → a :+ (b :- a) := b) refl _ _ ⟩
   f (suc i ∷ S) ∎
   where open import Relation.Binary.Reasoning.Setoid setoid
+
+-- Ramanujan sums. Fix primes p₁, …, p_k (as ring elements). A divisor
+-- with exponents D has value Π pᵢ^{Dᵢ} (`value`); D ∣ M is coordinatewise ≤.
+-- c_N(M) = Σ_{D ∣ N} μ(N/D)·D·[D ∣ M] (`ramanujan`), and
+--   Σ_{D ∣ N} c_D(M) = N·[N ∣ M]                         (`ramanujan-sum`),
+-- an instance of `zeta-moebius`.
+module Ramanujan {k} (p : Vec Carrier k) where
+  open import Data.Bool.Base using (Bool; true; false; _∧_)
+  open import Data.Nat.Base using (_≤ᵇ_)
+  open import Data.Vec.Base using (zipWith; foldr′)
+
+  value : Exponents k → Carrier
+  value D = foldr′ _*_ 1# (zipWith pow p D)
+    where
+    pow : Carrier → ℕ → Carrier
+    pow x zero = 1#
+    pow x (suc n) = x * pow x n
+
+  divides : ∀ {m} → Exponents m → Exponents m → Bool
+  divides [] [] = true
+  divides (d ∷ D) (e ∷ E) = (d ≤ᵇ e) ∧ divides D E
+
+  indicator : Bool → Carrier
+  indicator true = 1#
+  indicator false = 0#
+
+  ramanujan : Exponents k → Exponents k → Carrier
+  ramanujan N M = moebius (λ D → indicator (divides D M) * value D) N
+
+  ramanujan-sum : ∀ N M → zeta (λ D → ramanujan D M) N ≈ indicator (divides N M) * value N
+  ramanujan-sum N M = zeta-moebius (λ D → indicator (divides D M) * value D) N
