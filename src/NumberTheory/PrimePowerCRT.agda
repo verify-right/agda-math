@@ -71,11 +71,10 @@ flatten-unflatten {h} w with splitAt (k * h) w
 ... | c , z , eq with group k h c
 ...   | xs , eq′ = ≡.sym (≡.trans eq (≡.cong (_++ z) eq′))
 
-private
-  concat-injective : ∀ {n h} (xs ys : Vec (Vec C h) n) → concat xs ≡ concat ys → xs ≡ ys
-  concat-injective [] [] _ = ≡.refl
-  concat-injective (x ∷ xs) (y ∷ ys) eq =
-    let e₁ , e₂ = VP.++-injective x y eq in ≡.cong₂ _∷_ e₁ (concat-injective xs ys e₂)
+concat-injective : ∀ {n h} (xs ys : Vec (Vec C h) n) → concat xs ≡ concat ys → xs ≡ ys
+concat-injective [] [] _ = ≡.refl
+concat-injective (x ∷ xs) (y ∷ ys) eq =
+  let e₁ , e₂ = VP.++-injective x y eq in ≡.cong₂ _∷_ e₁ (concat-injective xs ys e₂)
 
 flatten-injective : ∀ {h} (u v : Vec (Vec C h) k × Vec C h) → flatten u ≡ flatten v → u ≡ v
 flatten-injective (xs , z) (ys , w) eq =
