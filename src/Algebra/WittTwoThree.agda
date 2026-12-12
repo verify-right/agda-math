@@ -10,9 +10,8 @@
 -- As for p = 2 (Algebra.WittTwoTwo) every ring law is an integer
 -- polynomial identity, so W₂ is a commutative ring over every R
 -- (`witt-ring`), and the ghost map (a₀, a₀³ + 3a₁) is a ring
--- homomorphism; the Teichmüller lift [a] = (a, 0) is multiplicative
--- (`teich-⊗`) and Verschiebung V(a₀, a₁) = (0, a₀) is additive (`V-⊕`).
--- The ghost map is a ring.  Over 𝔽₃ this is ℤ/9.
+-- homomorphism; Teichmüller lifts multiply (`teich-⊗`) and V is
+-- additive (`V-⊕`).  Over 𝔽₃ this is ℤ/9.
 --
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445.
 ------------------------------------------------------------------------

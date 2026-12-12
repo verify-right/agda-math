@@ -12,9 +12,9 @@
 -- it holds in every commutative ring (`witt-ring`); no 2-torsion-freeness
 -- is needed, unlike the general-p argument of Algebra.WittTwo
 -- (`TorsionFree`).  The ghost map w(a₀, a₁) = (a₀, a₀² + 2a₁) is a ring
--- homomorphism; the Teichmüller lift [a] = (a, 0) is multiplicative
--- (`teich-⊗`) and Verschiebung V(a₀, a₁) = (0, a₀) is additive (`V-⊕`).
--- The ghost map is a ring to R × R (`ghost-⊕`, `ghost-⊗`).  Over R = 𝔽₂ this is
+-- homomorphism to R × R (`ghost-⊕`, `ghost-⊗`).  The Teichmüller lift
+-- [a] = (a, 0) is multiplicative (`teich-⊗`) and Verschiebung
+-- V(a₀, a₁) = (0, a₀) is additive (`V-⊕`).  Over R = 𝔽₂ this is
 -- ℤ/4: (a₀, a₁) ↦ a₀ + 2a₁ (Teichmüller digits).
 --
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445,
