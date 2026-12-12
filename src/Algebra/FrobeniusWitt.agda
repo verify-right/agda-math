@@ -16,8 +16,9 @@
 -- (`Torsion.w-multiple`) and by the product rule gives
 --   n·w(a) = nᵖ·w(a)                                    (`Torsion.torsion`),
 -- Saito's (n − nᵖ)·w(a) = 0; for n = p, p·w(a) = pᵖ·w(a).
--- Not formalized: p·w(a) = 0 itself (needs 1 − p^(p−1) invertible, true
--- in ℤ_(p)) and the factorization through A/p².
+-- If 1 − p^(p−1) is a unit (true in every ℤ_(p)-algebra), then
+-- p·w(a) = 0                                           (`Torsion.p-torsion`).
+-- Not formalized: the factorization through A/p².
 -- Reference: K. Saito, "Frobenius–Witt differentials" (arXiv:2203.04787),
 -- Definition 1.1 and Lemma 1.2; Dupuy–Katz–Rabinoff–Zureick-Brown,
 -- "Total p-differentials on schemes over Z/p²" (use C_p = −P_p).
@@ -196,3 +197,40 @@ module SumRule (P : Carrier → Carrier → Carrier) (w : Carrier → Carrierᴹ
         (a ^ p) *ₗ w ⟦ n ⟧ +ᴹ Y ≈⟨ +ᴹ-congʳ (*ₗ-congˡ (w-integer n)) ⟩
         (a ^ p) *ₗ (-ᴹ (carries n *ₗ wp)) +ᴹ Y ≈⟨ +ᴹ-congʳ (≈ᴹ-trans (neg-scale _ _) (-ᴹ‿cong (≈ᴹ-sym (*ₗ-assoc _ _ wp)))) ⟩
         -ᴹ X +ᴹ Y ∎
+
+    private
+      ×-scale : ∀ n m → n × m ≈ᴹ ⟦ n ⟧ *ₗ m
+      ×-scale zero m = ≈ᴹ-sym (*ₗ-zeroˡ m)
+      ×-scale (suc n) m = ≈ᴹ-trans (+ᴹ-cong (≈ᴹ-sym (*ₗ-identityˡ m)) (×-scale n m)) (≈ᴹ-sym (*ₗ-distribʳ m 1# ⟦ n ⟧))
+
+    -- p·w(a) = 0 when 1 − p^(p−1) is a unit (e.g. in any ℤ_(p)-algebra).
+    p-torsion : ∀ u → u * (1# - ⟦ p ⟧ ^ p₋₁) ≈ 1# → ∀ a → ⟦ p ⟧ *ₗ w a ≈ᴹ 0ᴹ
+    p-torsion u unit a = begin
+      x ≈⟨ ≈ᴹ-sym (*ₗ-identityˡ x) ⟩
+      1# *ₗ x ≈⟨ *ₗ-congʳ (sym unit) ⟩
+      (u * (1# - q)) *ₗ x ≈⟨ *ₗ-assoc u _ x ⟩
+      u *ₗ ((1# - q) *ₗ x) ≈⟨ *ₗ-congˡ (*ₗ-distribʳ x 1# (- q)) ⟩
+      u *ₗ (1# *ₗ x +ᴹ (- q) *ₗ x) ≈⟨ *ₗ-congˡ (+ᴹ-congˡ q-x) ⟩
+      u *ₗ (1# *ₗ x +ᴹ -ᴹ x) ≈⟨ *ₗ-congˡ (≈ᴹ-trans (+ᴹ-congʳ (*ₗ-identityˡ x)) (-ᴹ‿inverseʳ x)) ⟩
+      u *ₗ 0ᴹ ≈⟨ *ₗ-zeroʳ u ⟩
+      0ᴹ ∎
+      where
+      q = ⟦ p ⟧ ^ p₋₁
+      x = ⟦ p ⟧ *ₗ w a
+      -- q·x = p^p·w(a) = p·w(a) = x, so (−q)·x = −x.
+      qx : q *ₗ x ≈ᴹ x
+      qx = begin
+        q *ₗ x ≈⟨ ≈ᴹ-sym (*ₗ-assoc q ⟦ p ⟧ (w a)) ⟩
+        (q * ⟦ p ⟧) *ₗ w a ≈⟨ *ₗ-congʳ (*-comm q ⟦ p ⟧) ⟩
+        (⟦ p ⟧ ^ p) *ₗ w a ≈⟨ ≈ᴹ-sym (torsion p a) ⟩
+        p × w a ≈⟨ ×-scale p (w a) ⟩
+        x ∎
+      q-x : (- q) *ₗ x ≈ᴹ -ᴹ x
+      q-x = begin
+        (- q) *ₗ x ≈⟨ ≈ᴹ-sym (+ᴹ-identityʳ _) ⟩
+        (- q) *ₗ x +ᴹ 0ᴹ ≈⟨ +ᴹ-congˡ (≈ᴹ-sym (-ᴹ‿inverseʳ x)) ⟩
+        (- q) *ₗ x +ᴹ (x +ᴹ -ᴹ x) ≈⟨ ≈ᴹ-sym (+ᴹ-assoc _ _ _) ⟩
+        ((- q) *ₗ x +ᴹ x) +ᴹ -ᴹ x ≈⟨ +ᴹ-congʳ (≈ᴹ-trans (+ᴹ-congˡ (≈ᴹ-sym qx)) (≈ᴹ-trans (≈ᴹ-sym (*ₗ-distribʳ x (- q) q))
+             (≈ᴹ-trans (*ₗ-congʳ (-‿inverseˡ q)) (*ₗ-zeroˡ x)))) ⟩
+        0ᴹ +ᴹ -ᴹ x ≈⟨ +ᴹ-identityˡ _ ⟩
+        -ᴹ x ∎

@@ -51,3 +51,7 @@ homogeneous = from-yes (all? λ h → all? λ x → all? λ y → (h * x) * (h *
 
 three-torsion = SumRule.Torsion.torsion (λ a b → a * b) w sum-rule refl refl
   product-rule homogeneous (λ { refl refl → refl }) (cong w) 3 2F
+
+-- 1 − 2 = 3 is a unit (3·3 = 1), so 2·w(a) = 0.
+two-torsion = SumRule.Torsion.p-torsion (λ a b → a * b) w sum-rule refl refl
+  product-rule homogeneous (λ { refl refl → refl }) (cong w) 3F refl
