@@ -1,5 +1,6 @@
 {-# OPTIONS --safe --without-K #-}
--- Row sums of Stirling numbers of the first kind: Σ_k c(n, k) = n!.
+-- Row sums of Stirling numbers of the first kind: Σ_k c(n, k) = n!, and the
+-- signed sums Σ_k (−1)^{n+k}·c(n, k) vanish for n ≥ 2 (`signed-row-sum`).
 --
 -- Evaluate `Combinatorics.Stirling.rising-power` over ℤ at x = 1:
 -- 1·2⋯n = Σ_k c(n, k)·1ᵏ. Combinatorially, both sides count permutations
@@ -64,4 +65,19 @@ row-sum n = ZP.+-injective (begin
 
 private
   _ : ℕup 4 (c₁ 4) ≡ 24
+  _ = refl
+
+-- Signed row sums: Σ_k (−1)^{n+k}·c(n, k) = (1)_n, which is 0 for n ≥ 2:
+-- evaluate `Combinatorics.Stirling.falling-power` at x = 1.
+open import Combinatorics.Stirling ZP.+-*-commutativeRing using (falling; falling-power; sgn)
+
+signed-row-sum : ∀ n → up (suc (suc n)) (λ k → (sgn (suc (suc n)) ℤ.* sgn k) ℤ.* (c₁ (suc (suc n)) k · (+ 1) ^ k)) ≡ + 0
+signed-row-sum n = trans (sym (falling-power (suc (suc n)) (+ 1))) (falling-one n)
+  where
+  falling-one : ∀ n → falling (suc (suc n)) (+ 1) ≡ + 0
+  falling-one zero = refl
+  falling-one (suc n) = trans (cong (λ t → t ℤ.* (+ 1 ℤ.- (suc (suc n) · (+ 1)))) (falling-one n)) (ZP.*-zeroˡ (+ 1 ℤ.- (suc (suc n) · (+ 1))))
+
+private
+  _ : up 3 (λ k → ℤ.+ c₁ 3 k) ≡ + 6
   _ = refl
