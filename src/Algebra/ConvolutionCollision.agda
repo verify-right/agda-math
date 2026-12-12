@@ -9,9 +9,12 @@
 -- cancellable, C(p * q) ≤ C(p); here this is stated as
 -- 2·C(p * q) ≤ 2·C(p) (`collision-decreases`). If p * q ≤ m pointwise
 -- follows from p ≤ m: (p * q)(z) ≤ m·Σ q = m (`max-decreases`).
--- Equality holds exactly when p is invariant under all differences of
--- the support of q; the classification of zero gap is not formalized
--- here.
+-- Equality case: if p(z ⊖ y) = p(z ⊖ y′) for all y, y′ in the support of
+-- q, then C(p * q) = C(p) (`invariant⇒equal`); conversely, over an
+-- antisymmetric order with q ≥ 0, C(p * q) = C(p) forces
+-- q(y)q(y′)·Σ_z (p(z ⊖ y) − p(z ⊖ y′))² = 0 for all y, y′
+-- (`equal⇒invariant`), which in an ordered field means invariance on the
+-- support. The stabilizer subgroup is not constructed here.
 -- Source: pfr 33488bf, PFR/ForMathlib/Entropy/Group.lean,
 --   `max_entropy_le_entropy_add` (entropy analogue); PFR/HundredPercent.lean
 --   (zero-gap classification). The collision identity is an elementary
@@ -33,6 +36,7 @@ open Ordered O
 open import Probability.Order (CommutativeRing.commutativeSemiring R) using (module Properties)
 open Properties O using (≤-refl; sum-mono)
 open import Data.Nat.Base using (zero; suc)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 import Data.Fin.Base as Fin
 open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum)
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum-cong-≋; ∑-comm; ∑-distrib-+)
@@ -138,3 +142,52 @@ module _ (p q : Fin N → Carrier) (q-total : sum q ≈ 1#) where
   max-decreases : (∀ y → 0# ≤ q y) → (m : Carrier) → (∀ z → p z ≤ m) → ∀ z → conv p q z ≤ m
   max-decreases q-nonneg m bound z = ≤-trans (sum-mono {N} (λ y → *-mono-nonneg (q-nonneg y) (bound (z ⊖ y))))
     (≤-reflexive (trans (Σ-scaleʳ {N} m q) (trans (*-congʳ q-total) (*-identityˡ m))))
+
+  ------------------------------------------------------------------------
+  -- The equality case.
+
+  private
+    A B : Carrier
+    A = collision p + collision p
+    B = collision (conv p q) + collision (conv p q)
+
+    -- a − b ≈ 0 ⇒ a ≈ b.
+    cancel : ∀ {a b} → a - b ≈ 0# → a ≈ b
+    cancel {a} {b} e = trans (solve 2 (λ a b → a := (a :- b) :+ b) refl a b) (trans (+-congʳ e) (+-identityˡ b))
+
+    sum-zero : ∀ {n} {f : Fin n → Carrier} → (∀ i → f i ≈ 0#) → sum f ≈ 0#
+    sum-zero {zero} h = refl
+    sum-zero {suc n} h = trans (+-cong (h Fin.zero) (sum-zero (λ i → h (Fin.suc i)))) (+-identityˡ 0#)
+
+  -- If p is invariant under every difference of two points of the support
+  -- of q, convolution keeps the collision probability.
+  invariant⇒equal : (∀ y y′ → q y * q y′ ≈ 0# ⊎ (∀ z → p (z ⊖ y) ≈ p (z ⊖ y′))) → B ≈ A
+  invariant⇒equal inv = sym (cancel (trans collision-gap (sum-zero (λ y → sum-zero (λ y′ → term y y′ (inv y y′))))))
+    where
+    term : ∀ y y′ → q y * q y′ ≈ 0# ⊎ (∀ z → p (z ⊖ y) ≈ p (z ⊖ y′)) →
+           q y * q y′ * sum (λ z → (p (z ⊖ y) - p (z ⊖ y′)) * (p (z ⊖ y) - p (z ⊖ y′))) ≈ 0#
+    term y y′ (inj₁ w) = trans (*-congʳ w) (zeroˡ _)
+    term y y′ (inj₂ e) = trans (*-congˡ (sum-zero (λ z → trans (*-cong (diff z) (diff z)) (zeroˡ 0#)))) (zeroʳ _)
+      where
+      diff : ∀ z → p (z ⊖ y) - p (z ⊖ y′) ≈ 0#
+      diff z = trans (+-congʳ (e z)) (-‿inverseʳ (p (z ⊖ y′)))
+
+  -- Conversely, over an antisymmetric order, equal collision probabilities
+  -- force every weighted squared difference of translates to vanish.
+  equal⇒invariant : (∀ {x y} → x ≤ y → y ≤ x → x ≈ y) → (∀ y → 0# ≤ q y) → B ≈ A →
+    ∀ y y′ → q y * q y′ * sum (λ z → (p (z ⊖ y) - p (z ⊖ y′)) * (p (z ⊖ y) - p (z ⊖ y′))) ≈ 0#
+  equal⇒invariant antisym q-nonneg same y y′ =
+    antisym (≤-trans (term-≤ (λ y′′ → inner-nonneg y y′′) y′ |> λ h → ≤-trans h (term-≤ (λ y′′ → sum-nonneg (λ y‴ → inner-nonneg y′′ y‴)) y))
+               (≤-reflexive (trans (sym collision-gap) (trans (+-congʳ (sym same)) (-‿inverseʳ B)))))
+            (inner-nonneg y y′)
+    where
+    open import Function.Base using (_|>_)
+    G : Fin N → Fin N → Carrier
+    G y y′ = q y * q y′ * sum (λ z → (p (z ⊖ y) - p (z ⊖ y′)) * (p (z ⊖ y) - p (z ⊖ y′)))
+    inner-nonneg : ∀ y y′ → 0# ≤ G y y′
+    inner-nonneg y y′ = mul-nonneg (mul-nonneg (q-nonneg y) (q-nonneg y′)) (sum-nonneg {N} (λ z → square-nonneg (p (z ⊖ y) - p (z ⊖ y′))))
+    -- A nonnegative summand is at most the sum.
+    term-≤ : ∀ {n} {f : Fin n → Carrier} → (∀ i → 0# ≤ f i) → ∀ i → f i ≤ sum f
+    term-≤ {suc n} {f} h Fin.zero = ≤-trans (≤-reflexive (sym (+-identityʳ (f Fin.zero)))) (+-mono ≤-refl (sum-nonneg (λ i → h (Fin.suc i))))
+    term-≤ {suc n} {f} h (Fin.suc i) = ≤-trans (term-≤ (λ j → h (Fin.suc j)) i)
+      (≤-trans (≤-reflexive (sym (+-identityˡ _))) (+-mono (h Fin.zero) ≤-refl))
