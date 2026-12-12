@@ -8,7 +8,7 @@
 -- product rule (`ProductRule`):
 --   w(1) = 0 (`w-one`), w(0) = 0 (`w-zero`),
 --   w(aⁿ⁺¹) = (n + 1)·a^(p·n)·w(a)                          (`w-power`).
--- With the sum rule for a carry polynomial P (a parameter; Saito's P_p
+-- With the sum rule for a carry polynomial P (a parameter; Saito's P_p, built in `Algebra.SaitoCarry`,
 -- satisfies p·P_p(a,b) = (a+b)ᵖ − aᵖ − bᵖ), the values on integers are
 --   w(n) = −(Σ_{i<n} P(1, i))·w(p)                     (`SumRule.w-integer`),
 -- which is w(n) = ((n − nᵖ)/p)·w(p) for P = P_p, without dividing by p.
