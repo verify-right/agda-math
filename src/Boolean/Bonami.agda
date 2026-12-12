@@ -285,3 +285,56 @@ eval-scale k (split g h) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-scale k g 
   dist : ∀ k a b → k ℤ.* a ℤ.- k ℤ.* b ≡ k ℤ.* (a ℤ.- b)
   dist = solve
     where open import Data.Integer.Tactic.RingSolver using () renaming (solve-∀ to solve)
+
+------------------------------------------------------------------------
+-- Low-degree polynomials have large support:
+--   f of degree ≤ d, f ≢ 0  ⟹  2ⁿ ≤ 9ᵈ·#{x : f(x) ≠ 0}            (`support`).
+-- Cauchy–Schwarz with the support indicator gives (Σf²)² ≤ Σf⁴·|supp f|,
+-- and Bonami gives 2ⁿ·Σf⁴ ≤ 9ᵈ·(Σf²)²; cancel (Σf²)² > 0.
+-- Reference: O'Donnell, Analysis of Boolean Functions, §9.1 (Theorem 9.24's
+-- small-support consequence of Bonami).
+
+-- 1 if z ≠ 0, else 0.
+nz : ℤ → ℕ
+nz (ℤ.+ zero) = 0
+nz (ℤ.+ suc _) = 1
+nz ℤ.-[1+ _ ] = 1
+
+supp : ∀ {n d} → Poly n d → ℕ
+supp f = Σ (λ x → nz (eval f x))
+
+private
+  sq-nz : ∀ z → sq z * nz z ≡ sq z
+  sq-nz (ℤ.+ zero) = refl
+  sq-nz (ℤ.+ suc n) = *-identityʳ _
+  sq-nz ℤ.-[1+ n ] = *-identityʳ _
+
+  nz² : ∀ z → nz z * nz z ≡ nz z
+  nz² (ℤ.+ zero) = refl
+  nz² (ℤ.+ suc n) = refl
+  nz² ℤ.-[1+ n ] = refl
+
+support : ∀ {n d} (f : Poly n d) → 0 ℕ.< S2 f → 2 ^ n ≤ 9 ^ d * supp f
+support {n} {d} f pos = *-cancelʳ-≤ (2 ^ n) (9 ^ d * supp f) (S2 f * S2 f) {{nonzero}} (begin
+  2 ^ n * (S2 f * S2 f)
+    ≡⟨ cong (2 ^ n *_) (cong₂ _*_ (sym cs-eq) (sym cs-eq)) ⟩
+  2 ^ n * (Σ (λ x → sq (eval f x) * nz (eval f x)) * Σ (λ x → sq (eval f x) * nz (eval f x)))
+    ≤⟨ *-monoʳ-≤ (2 ^ n) cs ⟩
+  2 ^ n * (S4 f * Σ (λ x → nz (eval f x) * nz (eval f x)))
+    ≡⟨ cong (λ t → 2 ^ n * (S4 f * t)) (Σ-cong (λ x → nz² (eval f x))) ⟩
+  2 ^ n * (S4 f * supp f)
+    ≡⟨ sym (*-assoc (2 ^ n) (S4 f) (supp f)) ⟩
+  2 ^ n * S4 f * supp f
+    ≤⟨ *-monoˡ-≤ (supp f) (bonami f) ⟩
+  9 ^ d * (S2 f * S2 f) * supp f
+    ≡⟨ arrange (9 ^ d) (S2 f * S2 f) (supp f) ⟩
+  9 ^ d * supp f * (S2 f * S2 f) ∎)
+  where
+  open ≤-Reasoning
+  nonzero : ℕ.NonZero (S2 f * S2 f)
+  nonzero = ℕ.>-nonZero (*-mono-< pos pos)
+  cs-eq : Σ (λ x → sq (eval f x) * nz (eval f x)) ≡ S2 f
+  cs-eq = Σ-cong (λ x → sq-nz (eval f x))
+  cs = cauchy-schwarz (λ x → sq (eval f x)) (λ x → nz (eval f x))
+  arrange : ∀ a b c → a * b * c ≡ a * c * b
+  arrange = solve-∀
