@@ -10,7 +10,9 @@
 -- As for p = 2 (Algebra.WittTwoTwo) every ring law is an integer
 -- polynomial identity, so W₂ is a commutative ring over every R
 -- (`witt-ring`), and the ghost map (a₀, a₀³ + 3a₁) is a ring
--- homomorphism.  Over 𝔽₃ this is ℤ/9.
+-- homomorphism; the Teichmüller lift [a] = (a, 0) is multiplicative
+-- (`teich-⊗`) and Verschiebung V(a₀, a₁) = (0, a₀) is additive (`V-⊕`).
+-- The ghost map is a ring.  Over 𝔽₃ this is ℤ/9.
 --
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445.
 ------------------------------------------------------------------------
@@ -67,6 +69,9 @@ private
   add₁ {n} a₀ a₁ b₀ b₁ = a₁ :+ b₁ :- P {n} a₀ b₀
   mul₁ : ∀ {n} → Polynomial n → Polynomial n → Polynomial n → Polynomial n → Polynomial n
   mul₁ {n} a₀ a₁ b₀ b₁ = a₀ :* a₀ :* a₀ :* b₁ :+ b₀ :* b₀ :* b₀ :* a₁ :+ T {n} :* (a₁ :* b₁)
+  ADD MUL : ∀ {n} → Polynomial n → Polynomial n → Polynomial n → Polynomial n → Polynomial n
+  ADD = add₁
+  MUL = mul₁
 
 ghost-⊕ : ∀ x y → proj₂ (ghost (x ⊕ y)) ≈ proj₂ (ghost x) + proj₂ (ghost y)
 ghost-⊕ ⟨ a₀ , a₁ ⟩ ⟨ b₀ , b₁ ⟩ = solve 4 (λ a₀ a₁ b₀ b₁ →
@@ -144,3 +149,25 @@ witt-isCommutativeRing = record
 
 witt-ring : CommutativeRing c ℓ
 witt-ring = record { isCommutativeRing = witt-isCommutativeRing }
+
+------------------------------------------------------------------------
+-- Teichmüller lift and Verschiebung
+
+teich : Carrier → W
+teich a = ⟨ a , 0# ⟩
+
+V : W → W
+V ⟨ a₀ , _ ⟩ = ⟨ 0# , a₀ ⟩
+
+-- [a][b] = [ab].
+teich-⊗ : ∀ a b → (teich a ⊗ teich b) ≋ teich (a * b)
+teich-⊗ a b = refl , solve 2 (λ a b → mul₁′ a b := con (+ 0)) refl a b
+  where
+  mul₁′ : ∀ {n} → Polynomial n → Polynomial n → Polynomial n
+  mul₁′ a b = MUL a (con (+ 0)) b (con (+ 0))
+
+-- V is additive.
+V-⊕ : ∀ x y → V (x ⊕ y) ≋ (V x ⊕ V y)
+V-⊕ ⟨ a₀ , a₁ ⟩ ⟨ b₀ , b₁ ⟩ =
+  sym (+-identityˡ 0#) ,
+  solve 2 (λ a₀ b₀ → a₀ :+ b₀ := ADD (con (+ 0)) a₀ (con (+ 0)) b₀) refl a₀ b₀
