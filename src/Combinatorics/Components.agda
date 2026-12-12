@@ -152,6 +152,27 @@ separated E e f g hf hg with meets f g in mfg
 conn : Vec Bool m → Bool
 conn C = all (λ f → all (λ g → not (lookup C f ∧ lookup C g) ∨ reach C f g))
 
+all-elim : ∀ {k} (p : Fin k → Bool) → all p ≡ true → ∀ i → p i ≡ true
+all-elim {suc k} p h F.zero = proj₁ (∧-true {p F.zero} h)
+all-elim {suc k} p h (F.suc i) = all-elim (λ j → p (F.suc j)) (proj₂ (∧-true {p F.zero} h)) i
+
+-- Extract a path before specializing the adjacency relation.
+abstract
+  conn-path : ∀ (C : Vec Bool m) → conn C ≡ true →
+    ∀ x y → lookup C x ≡ true → lookup C y ≡ true →
+    Star (Within.Adj C) x y
+  conn-path C connC x y hx hy = Within.reach-path C {f = x} {g = y} reach-xy
+    where
+    P : Fin m → Bool
+    P f = all (λ g → not (lookup C f ∧ lookup C g) ∨ reach C f g)
+    row : (not (lookup C x ∧ lookup C y) ∨ reach C x y) ≡ true
+    row = all-elim (λ g → not (lookup C x ∧ lookup C g) ∨ reach C x g)
+      (all-elim P connC x) y
+    pick : ∀ p q r → p ≡ true → q ≡ true → (not (p ∧ q) ∨ r) ≡ true → r ≡ true
+    pick true true r _ _ h = h
+    reach-xy : reach C x y ≡ true
+    reach-xy = pick (lookup C x) (lookup C y) (reach C x y) hx hy row
+
 private
   module Lift (E : Vec Bool m) (e : Fin m) where
     C = comp E e

@@ -211,10 +211,6 @@ open import Data.Vec.Base using (Vec; lookup; tabulate)
 open import Data.Vec.Properties using (lookup∘tabulate; tabulate∘lookup; tabulate-cong)
 open Comp V using (all; conn; size; ιℕ; any; any-intro; usize; cover)
 
-all-elim : ∀ {k} (p : Fin k → Bool) → all p ≡ true → ∀ i → p i ≡ true
-all-elim {suc k} p h F.zero = proj₁ (∧-true {p F.zero} h)
-all-elim {suc k} p h (F.suc i) = all-elim (λ j → p (F.suc j)) (proj₂ (∧-true {p F.zero} h)) i
-
 -- Among the indices with P, one minimizes f, and one maximizes f.
 argmin : ∀ {k} (P : Fin k → Bool) (f : Fin k → ℕ) → ∀ i₀ → P i₀ ≡ true →
   ∃ λ a → P a ≡ true × (∀ i → P i ≡ true → f a ≤ f i)
@@ -466,26 +462,10 @@ connected-arc-core C s g a b g∉C ha hb min-bound max-bound pathAB sizeC =
   t≡s : t ≡ s
   t≡s = trans (sym (arc-size a t t≤n)) (trans (cong size (sym same)) sizeC)
 
--- Keep the decision-to-witness bridge separate from the geometric proof.
-abstract
-  path-from-conn : ∀ (C : Vec Bool n) → conn C ≡ true →
-    ∀ x y → lookup C x ≡ true → lookup C y ≡ true →
-    Star (Comp.Within.Adj V C) x y
-  path-from-conn C connC x y hx hy = Comp.Within.reach-path V C reach-xy
-    where
-    P : Fin n → Bool
-    P f = all (λ g′ → Data.Bool.Base.not (lookup C f ∧ lookup C g′) ∨ Comp.Within.reach V C f g′)
-    row : (Data.Bool.Base.not (lookup C x ∧ lookup C y) ∨ Comp.Within.reach V C x y) ≡ true
-    row = all-elim (λ g′ → Data.Bool.Base.not (lookup C x ∧ lookup C g′) ∨ Comp.Within.reach V C x g′) (all-elim P connC x) y
-    pick : ∀ p q r → p ≡ true → q ≡ true → (Data.Bool.Base.not (p ∧ q) ∨ r) ≡ true → r ≡ true
-    pick true true r _ _ h = h
-    reach-xy : Comp.Within.reach V C x y ≡ true
-    reach-xy = pick (lookup C x) (lookup C y) (Comp.Within.reach V C x y) hx hy row
-
 connected-arc : ∀ (C : Vec Bool n) s → conn C ≡ true → size C ≡ s → 1 ≤ s → s < n → ∃ λ a → C ≡ arc a s
 connected-arc C s connC sizeC 1≤s s<n =
   connected-arc-core C s g a b (proj₂ gm) ha hb
-    (proj₂ (proj₂ mn)) (proj₂ (proj₂ mx)) (path-from-conn C connC a b ha hb) sizeC
+    (proj₂ (proj₂ mn)) (proj₂ (proj₂ mx)) (Comp.conn-path V C connC a b ha hb) sizeC
   where
   gm : ∃ λ g′ → lookup C g′ ≡ false
   gm = missing C (NP.≤-<-trans (NP.≤-reflexive sizeC) s<n)
