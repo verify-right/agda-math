@@ -10,7 +10,9 @@
 --   xⁿ = Σ_{k ≤ n} S(n, k)·(x)_k                                 (`power`).
 -- Proof: x·(x)_k = (x)_{k+1} + k·(x)_k, and the coefficients follow the
 -- recurrence of S. This is the q = 1 case of `Combinatorics.QNewton.power`
--- with nodes 0, 1, 2, … instead of 1, q, q², ….
+-- with nodes 0, 1, 2, … instead of 1, q, q², …. Dually, the unsigned
+-- Stirling numbers of the first kind c(n, k) (`c₁`) expand rising
+-- factorials: x(x + 1)⋯(x + n − 1) = Σ_k c(n, k)·xᵏ (`rising-power`).
 -- Reference: R. P. Stanley, Enumerative Combinatorics, Vol. 1, 2nd ed.
 -- (2012), §1.9; OEIS A008277.
 open import Algebra.Bundles using (CommutativeRing)
@@ -124,3 +126,79 @@ private
   _ : S 4 2 ≡ 7
   _ = Relation.Binary.PropositionalEquality.refl
     where import Relation.Binary.PropositionalEquality
+
+------------------------------------------------------------------------
+-- First kind: rising factorials in the power basis.
+
+-- Unsigned Stirling numbers of the first kind (permutations of n letters
+-- with k cycles): c(n+1, k+1) = c(n, k) + n·c(n, k+1).
+c₁ : ℕ → ℕ → ℕ
+c₁ zero zero = 1
+c₁ zero (suc k) = 0
+c₁ (suc n) zero = 0
+c₁ (suc n) (suc k) = c₁ n k ℕ.+ n ℕ.* c₁ n (suc k)
+
+-- x^(n) = x(x + 1)⋯(x + n − 1).
+rising : ℕ → Carrier → Carrier
+rising zero x = 1#
+rising (suc n) x = rising n x * (x + n · 1#)
+
+private
+  c₁-vanish : ∀ n k → n ℕ.< k → c₁ n k ≡ 0
+  c₁-vanish zero (suc k) _ = Relation.Binary.PropositionalEquality.refl
+    where import Relation.Binary.PropositionalEquality
+  c₁-vanish (suc n) (suc k) (s≤s n<k) = Relation.Binary.PropositionalEquality.cong₂ ℕ._+_ (c₁-vanish n k n<k)
+    (Relation.Binary.PropositionalEquality.trans (Relation.Binary.PropositionalEquality.cong (n ℕ.*_) (c₁-vanish n (suc k) (ℕP.m<n⇒m<1+n n<k))) (ℕP.*-zeroʳ n))
+    where import Relation.Binary.PropositionalEquality
+
+rising-power : ∀ n x → rising n x ≈ up n (λ k → c₁ n k · x ^ k)
+rising-power zero x = sym (+-identityʳ 1#)
+rising-power (suc n) x = begin
+  rising n x * (x + N)
+    ≈⟨ *-congʳ (rising-power n x) ⟩
+  up n (λ k → c₁ n k · x ^ k) * (x + N)
+    ≈⟨ trans (*-comm _ _) (trans (sym (up-*ˡ n (x + N) _)) (up-cong n (λ k → split k))) ⟩
+  up n (λ k → (c₁ n k · 1#) * x ^ suc k + N * ((c₁ n k · 1#) * x ^ k))
+    ≈⟨ up-+ n _ _ ⟩
+  A + B
+    ≈⟨ +-congˡ up-shift′ ⟩
+  A + (N * ((c₁ n 0 · 1#) * x ^ 0) + up n (λ k → N * ((c₁ n (suc k) · 1#) * x ^ suc k)))
+    ≈⟨ solve 3 (λ a h t → a :+ (h :+ t) := h :+ (a :+ t)) refl A _ _ ⟩
+  N * ((c₁ n 0 · 1#) * x ^ 0) + (A + up n (λ k → N * ((c₁ n (suc k) · 1#) * x ^ suc k)))
+    ≈⟨ +-cong head (trans (sym (up-+ n _ _)) (up-cong n coeff)) ⟩
+  c₁ (suc n) 0 · x ^ 0 + up n (λ k → c₁ (suc n) (suc k) · x ^ suc k)
+    ≈⟨ sym (up-shift n (λ k → c₁ (suc n) k · x ^ k)) ⟩
+  up (suc n) (λ k → c₁ (suc n) k · x ^ k) ∎
+  where
+  N = n · 1#
+  A = up n (λ k → (c₁ n k · 1#) * x ^ suc k)
+  B = up n (λ k → N * ((c₁ n k · 1#) * x ^ k))
+  split : ∀ k → (x + N) * (c₁ n k · x ^ k) ≈ (c₁ n k · 1#) * x ^ suc k + N * ((c₁ n k · 1#) * x ^ k)
+  split k = trans (*-congˡ (sym (scale (c₁ n k) (x ^ k))))
+    (solve 4 (λ x n c p → (x :+ n) :* (c :* p) := c :* (x :* p) :+ n :* (c :* p)) refl x N (c₁ n k · 1#) (x ^ k))
+  -- B over 0..n equals its shift: the top term vanishes.
+  up-shift′ : B ≈ N * ((c₁ n 0 · 1#) * x ^ 0) + up n (λ k → N * ((c₁ n (suc k) · 1#) * x ^ suc k))
+  up-shift′ = trans (sym (+-identityʳ B)) (trans (+-congˡ (sym top)) (up-shift n (λ k → N * ((c₁ n k · 1#) * x ^ k))))
+    where
+    top : N * ((c₁ n (suc n) · 1#) * x ^ suc n) ≈ 0#
+    top = trans (*-congˡ (trans (*-congʳ (reflexive (Relation.Binary.PropositionalEquality.cong (_· 1#) (c₁-vanish n (suc n) (ℕP.n<1+n n))))) (zeroˡ _))) (zeroʳ N)
+      where import Relation.Binary.PropositionalEquality
+  head : N * ((c₁ n 0 · 1#) * x ^ 0) ≈ c₁ (suc n) 0 · x ^ 0
+  head = zero-term n
+    where
+    zero-term : ∀ m → (m · 1#) * ((c₁ m 0 · 1#) * x ^ 0) ≈ 0#
+    zero-term zero = zeroˡ _
+    zero-term (suc m) = trans (*-congˡ (zeroˡ _)) (zeroʳ _)
+  coeff : ∀ k → (c₁ n k · 1#) * x ^ suc k + N * ((c₁ n (suc k) · 1#) * x ^ suc k) ≈ c₁ (suc n) (suc k) · x ^ suc k
+  coeff k = begin
+    (c₁ n k · 1#) * p + N * ((c₁ n (suc k) · 1#) * p)
+      ≈⟨ solve 4 (λ a n b p → a :* p :+ n :* (b :* p) := (a :+ n :* b) :* p) refl (c₁ n k · 1#) N (c₁ n (suc k) · 1#) p ⟩
+    ((c₁ n k · 1#) + N * (c₁ n (suc k) · 1#)) * p
+      ≈⟨ *-congʳ (trans (+-congˡ (scale n _)) (trans (+-congˡ (Algebra.Properties.Semiring.Mult.×-assocˡ semiring 1# n (c₁ n (suc k))))
+           (sym (×-homo-+ 1# (c₁ n k) (n ℕ.* c₁ n (suc k)))))) ⟩
+    (c₁ (suc n) (suc k) · 1#) * p
+      ≈⟨ scale (c₁ (suc n) (suc k)) p ⟩
+    c₁ (suc n) (suc k) · p ∎
+    where
+    p = x ^ suc k
+    import Algebra.Properties.Semiring.Mult
