@@ -35,6 +35,7 @@ import Data.Nat.Properties as ℕP
 import Data.Nat.Tactic.RingSolver as ℕSolver
 open import Relation.Nullary.Decidable.Core using (Dec; yes; no)
 open import Relation.Nullary.Negation.Core using (¬_)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality
   using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂; module ≡-Reasoning)
 
@@ -52,6 +53,7 @@ record Round (u : ℤ) (n : ℕ) : Set where
     m      : ℕ
     square : (u - q * + n) * (u - q * + n) ≡ + (m ℕ.* m)
     bound  : 2 ℕ.* m ℕ.≤ n
+    signed : (u - q * + n ≡ + m) ⊎ (u - q * + n ≡ - + m)
 
 private
   shift₀ : ∀ r q n → r + q * n - q * n ≡ r
@@ -83,13 +85,13 @@ private
   round′ : ∀ u n r₀ q₀ → u ≡ + r₀ + q₀ * + n → r₀ ℕ.≤ n →
            Dec (2 ℕ.* r₀ ℕ.≤ n) → Round u n
   round′ u n r₀ q₀ eq _ (yes p) = record
-    { q = q₀ ; m = r₀ ; bound = p
+    { q = q₀ ; m = r₀ ; bound = p ; signed = inj₁ e
     ; square = trans (cong (λ x → x * x) e) (sym (pos-* r₀ r₀)) }
     where
     e : u - q₀ * + n ≡ + r₀
     e = trans (cong (λ x → x - q₀ * + n) eq) (shift₀ (+ r₀) q₀ (+ n))
   round′ u n r₀ q₀ eq r₀≤n (no ¬p) = record
-    { q = q₀ + + 1 ; m = n ℕ.∸ r₀ ; bound = upper-half r₀ n r₀≤n ¬p
+    { q = q₀ + + 1 ; m = n ℕ.∸ r₀ ; bound = upper-half r₀ n r₀≤n ¬p ; signed = inj₂ e
     ; square = trans (cong (λ x → x * x) e)
                  (trans (neg-square (+ (n ℕ.∸ r₀))) (sym (pos-* (n ℕ.∸ r₀) (n ℕ.∸ r₀)))) }
     where
