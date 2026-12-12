@@ -15,7 +15,7 @@
 -- TauCeti/Combinatorics/Enumerative/Eulerian.lean.
 module Combinatorics.Eulerian where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _<_; _≤_; s≤s; z≤n; _!)
+open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _∸_; _<_; _≤_; s≤s; z≤n; _!; _^_)
 import Data.Nat.Properties as NP
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
 open import Relation.Binary.PropositionalEquality
@@ -129,6 +129,22 @@ symmetric (suc k) (suc j) = begin
   gap′ : ∀ k j → suc k + suc j ∸ k ≡ suc (suc j)
   gap′ zero j = refl
   gap′ (suc k) j = gap′ k j
+
+-- One descent: A(n, 1) = 2ⁿ − n − 1, stated as A(n, 1) + n + 1 = 2ⁿ (`one-descent`).
+-- From the recurrence A(n+1, 1) = 2·A(n, 1) + n.
+one-descent : ∀ n → A n 1 + n + 1 ≡ 2 ^ n
+one-descent zero = refl
+one-descent (suc n) = begin
+  2 * A n 1 + n * A n 0 + suc n + 1
+    ≡⟨ cong (λ a → 2 * A n 1 + n * a + suc n + 1) (A-zero n) ⟩
+  2 * A n 1 + n * 1 + suc n + 1
+    ≡⟨ arrange (A n 1) n ⟩
+  2 * (A n 1 + n + 1)
+    ≡⟨ cong (2 *_) (one-descent n) ⟩
+  2 * 2 ^ n ∎
+  where
+  arrange : ∀ a n → 2 * a + n * 1 + suc n + 1 ≡ 2 * (a + n + 1)
+  arrange = solve-∀
 
 private
   -- A(4, ·) = 1, 11, 11, 1.
