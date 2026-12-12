@@ -9,10 +9,11 @@
 -- ≗ and are mutually inverse up to ≗ (`countF-bijection`): conjugating by
 -- tabulate/lookup gives honest inverse bijections of tables, since tables
 -- of pointwise-equal functions are equal (`tabulate-cong`), and then
--- `Counting.Finite.count-bijection` applies.
+-- `Counting.Finite.count-bijection` applies. There are Nⁿ functions (`countF-all`).
 module Counting.FunctionCount where
 
 open import Data.Nat.Base using (ℕ; _^_)
+import Data.Nat.Properties as NP
 open import Data.Fin.Base using (Fin)
 open import Data.Vec.Base using (Vec; lookup; tabulate)
 open import Data.Vec.Properties using (lookup∘tabulate; tabulate∘lookup; tabulate-cong)
@@ -57,3 +58,21 @@ module _ {n N : ℕ} where
     same v = does-⇔ (λ p → Q-resp (λ i → sym (table (φ (lookup v)) i)) (to (lookup v) p))
                     (λ q → fro (lookup v) (Q-resp (table (φ (lookup v))) q))
                     (P? (lookup v)) (Q? (lookup (Φ v)))
+
+-- There are Nⁿ functions Fin n → Fin N (`countF-all`).
+private
+  open import Data.Nat.Base using (zero; suc; _*_)
+  open import Data.Unit.Base using (⊤; tt)
+  open import Counting.Finite using (Finite; size)
+  open import Algebra.Properties.CommutativeMonoid.Sum NP.+-0-commutativeMonoid using (sum)
+
+  vectors-size : ∀ N n → size (vectors N n) ≡ N ^ n
+  vectors-size N zero = refl
+  vectors-size N (suc n) = cong (N *_) (vectors-size N n)
+
+  ones : ∀ m → sum {m} (λ _ → 1) ≡ m
+  ones zero = refl
+  ones (suc m) = cong suc (ones m)
+
+countF-all : ∀ n N → countF {n} {N} {P = λ _ → ⊤} (λ _ → yes tt) ≡ N ^ n
+countF-all n N = trans (ones (size (vectors N n))) (vectors-size N n)
