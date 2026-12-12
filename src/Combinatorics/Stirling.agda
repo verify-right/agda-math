@@ -12,7 +12,8 @@
 -- recurrence of S. This is the q = 1 case of `Combinatorics.QNewton.power`
 -- with nodes 0, 1, 2, … instead of 1, q, q², …. Dually, the unsigned
 -- Stirling numbers of the first kind c(n, k) (`c₁`) expand rising
--- factorials: x(x + 1)⋯(x + n − 1) = Σ_k c(n, k)·xᵏ (`rising-power`).
+-- factorials: x(x + 1)⋯(x + n − 1) = Σ_k c(n, k)·xᵏ (`rising-power`), and
+-- at −x the falling factorials: (x)_n = Σ_k (−1)ⁿ⁺ᵏ c(n, k)·xᵏ (`falling-power`).
 -- Reference: R. P. Stanley, Enumerative Combinatorics, Vol. 1, 2nd ed.
 -- (2012), §1.9; OEIS A008277.
 open import Algebra.Bundles using (CommutativeRing)
@@ -24,7 +25,7 @@ import Data.Nat.Properties as ℕP
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
 open import Algebra.Properties.Semiring.Mult semiring renaming (_×_ to _·_) using (×-homo-+; ×-congʳ)
-open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_)
+open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; :-_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 S : ℕ → ℕ → ℕ
@@ -202,3 +203,51 @@ rising-power (suc n) x = begin
     where
     p = x ^ suc k
     import Algebra.Properties.Semiring.Mult
+
+-- (−x)^(n) = (−1)ⁿ·(x)_n: rising factorials at −x are signed falling ones.
+-- (−1)ⁿ.
+sgn : ℕ → Carrier
+sgn zero = 1#
+sgn (suc n) = - sgn n
+
+rising-neg : ∀ n x → rising n (- x) ≈ sgn n * falling n x
+rising-neg zero x = sym (*-identityˡ 1#)
+rising-neg (suc n) x = begin
+  rising n (- x) * (- x + n · 1#)
+    ≈⟨ *-congʳ (rising-neg n x) ⟩
+  sgn n * falling n x * (- x + n · 1#)
+    ≈⟨ solve 4 (λ s f x c → s :* f :* (:- x :+ c) := (:- s) :* (f :* (x :- c))) refl (sgn n) (falling n x) x (n · 1#) ⟩
+  - sgn n * (falling n x * (x - n · 1#)) ∎
+
+private
+  sgn² : ∀ n → sgn n * sgn n ≈ 1#
+  sgn² zero = *-identityˡ 1#
+  sgn² (suc n) = trans (solve 1 (λ s → (:- s) :* (:- s) := s :* s) refl (sgn n)) (sgn² n)
+
+  neg-pow : ∀ k x → (- x) ^ k ≈ sgn k * x ^ k
+  neg-pow zero x = sym (*-identityˡ 1#)
+  neg-pow (suc k) x = trans (*-congˡ (neg-pow k x))
+    (solve 3 (λ x s p → (:- x) :* (s :* p) := (:- s) :* (x :* p)) refl x (sgn k) (x ^ k))
+
+-- (x)_n = Σ_k (−1)ⁿ⁺ᵏ·c(n, k)·xᵏ: falling factorials in the power basis.
+falling-power : ∀ n x → falling n x ≈ up n (λ k → (sgn n * sgn k) * (c₁ n k · x ^ k))
+falling-power n x = begin
+  falling n x
+    ≈⟨ sym (trans (sym (*-assoc (sgn n) (sgn n) _)) (trans (*-congʳ (sgn² n)) (*-identityˡ _))) ⟩
+  sgn n * (sgn n * falling n x)
+    ≈⟨ *-congˡ (sym (rising-neg n x)) ⟩
+  sgn n * rising n (- x)
+    ≈⟨ *-congˡ (rising-power n (- x)) ⟩
+  sgn n * up n (λ k → c₁ n k · (- x) ^ k)
+    ≈⟨ trans (sym (up-*ˡ n (sgn n) _)) (up-cong n (λ k → term k)) ⟩
+  up n (λ k → (sgn n * sgn k) * (c₁ n k · x ^ k)) ∎
+  where
+  term : ∀ k → sgn n * (c₁ n k · (- x) ^ k) ≈ (sgn n * sgn k) * (c₁ n k · x ^ k)
+  term k = begin
+    sgn n * (c₁ n k · (- x) ^ k)
+      ≈⟨ *-congˡ (trans (sym (scale (c₁ n k) _)) (*-congˡ (neg-pow k x))) ⟩
+    sgn n * ((c₁ n k · 1#) * (sgn k * x ^ k))
+      ≈⟨ solve 4 (λ a c b p → a :* (c :* (b :* p)) := (a :* b) :* (c :* p)) refl (sgn n) (c₁ n k · 1#) (sgn k) (x ^ k) ⟩
+    (sgn n * sgn k) * ((c₁ n k · 1#) * x ^ k)
+      ≈⟨ *-congˡ (scale (c₁ n k) _) ⟩
+    (sgn n * sgn k) * (c₁ n k · x ^ k) ∎
