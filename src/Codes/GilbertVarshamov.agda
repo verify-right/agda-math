@@ -2,9 +2,9 @@
 -- The Gilbert–Varshamov bound for binary codes, with the greedy code.
 --
 -- Scan all words of length n and keep a word when it is at distance at
--- least e + 1 from every word kept so far (`greedy`). The result
---   * has pairwise distance at least e + 1 (`greedy-far`);
---   * covers 𝔽₂ⁿ by balls of radius e (`greedy-covers`),
+-- least e + 1 from every word kept so far (`code`). The result
+--   * has pairwise distance at least e + 1;
+--   * covers 𝔽₂ⁿ by balls of radius e,
 -- so 2ⁿ ≤ M · vol n e (`gilbert-varshamov`). The scan and the counting are
 -- the instance Close = (distance ≤ e) of `Codes.GreedyPacking`; vol is from
 -- `Codes.HammingBound`.
@@ -40,17 +40,10 @@ open import Data.Empty using (⊥-elim)
 open import Codes.Plotkin using (Word; dist; dist-comm; dist-self; Far; Σ; Σ-cong)
 open import Codes.HammingBound
 
--- Some word of C is within distance e of y.
-Covered : ∀ {n} → ℕ → List (Word n) → Word n → Set
-Covered e C y = ∃ λ c → c ∈ C × dist c y ≤ e
 
 within-complete : ∀ {d t} → d ≤ t → within d t ≡ 1
 within-complete {zero} _ = refl
 within-complete {suc d} {suc t} (s≤s le) = within-complete le
-
-Σ-member : ∀ {a} {A : Set a} {C : List A} {c} (f : A → ℕ) → c ∈ C → f c ≤ Σ C f
-Σ-member {C = x ∷ C} f (here refl) = m≤m+n (f x) _
-Σ-member {C = x ∷ C} f (there m) = ≤-trans (Σ-member f m) (m≤n+m _ (f x))
 
 -- [d ≤? t] agrees with `within d t`.
 within-dec : ∀ d t → (if does (d ≤? t) then 1 else 0) ≡ within d t
