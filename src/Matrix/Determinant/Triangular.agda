@@ -27,14 +27,13 @@ prod : ∀ {n} → (Fin n → Carrier) → Carrier
 prod {zero} f = 1#
 prod {suc n} f = f Fin.zero * prod (λ i → f (Fin.suc i))
 
-private
-  prod-cong : ∀ {n} {f g : Fin n → Carrier} → (∀ i → f i ≈ g i) → prod f ≈ prod g
-  prod-cong {zero} e = refl
-  prod-cong {suc n} e = *-cong (e Fin.zero) (prod-cong (λ i → e (Fin.suc i)))
+prod-cong : ∀ {n} {f g : Fin n → Carrier} → (∀ i → f i ≈ g i) → prod f ≈ prod g
+prod-cong {zero} e = refl
+prod-cong {suc n} e = *-cong (e Fin.zero) (prod-cong (λ i → e (Fin.suc i)))
 
-  prod-one : ∀ {n} {f : Fin n → Carrier} → (∀ i → f i ≈ 1#) → prod f ≈ 1#
-  prod-one {zero} e = refl
-  prod-one {suc n} e = trans (*-cong (e Fin.zero) (prod-one (λ i → e (Fin.suc i)))) (*-identityˡ 1#)
+prod-one : ∀ {n} {f : Fin n → Carrier} → (∀ i → f i ≈ 1#) → prod f ≈ 1#
+prod-one {zero} e = refl
+prod-one {suc n} e = trans (*-cong (e Fin.zero) (prod-one (λ i → e (Fin.suc i)))) (*-identityˡ 1#)
 
 upper : ∀ {n} (M : Matrix n n) → (∀ i j → j < i → M i j ≈ 0#) → det M ≈ prod (λ i → M i i)
 upper {zero} M _ = det-identity 0
