@@ -14,3 +14,8 @@ one-plus-one = refl , refl
 
 two-plus-two : (⟨ 0 , 1 ⟩ ⊕ ⟨ 0 , 1 ⟩) ≋ ⟨ 0 , 0 ⟩
 two-plus-two = refl , refl
+
+-- In W₂(𝔽₂) = ℤ/4, doubling 1 = (1, 0) gives V(F(1)) = (0, 1) = 2.
+open CharTwo refl using (double)
+
+double-one = double ⟨ 1 , 0 ⟩

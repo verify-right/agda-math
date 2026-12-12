@@ -11,7 +11,8 @@
 -- Every ring law is a polynomial identity with integer coefficients, so
 -- it holds in every commutative ring (`witt-ring`); no 2-torsion-freeness
 -- is needed, unlike the general-p argument of Algebra.WittTwo
--- (`TorsionFree`).  The ghost map w(a₀, a₁) = (a₀, a₀² + 2a₁) is a ring
+-- (`TorsionFree`).  In characteristic 2, Frobenius (a₀², a₁²) is additive and
+-- x ⊕ x = V(F x) (`CharTwo.F-⊕`, `CharTwo.double`).  The ghost map w(a₀, a₁) = (a₀, a₀² + 2a₁) is a ring
 -- homomorphism to R × R (`ghost-⊕`, `ghost-⊗`).  The Teichmüller lift
 -- [a] = (a, 0) is multiplicative (`teich-⊗`) and Verschiebung
 -- V(a₀, a₁) = (0, a₀) is additive (`V-⊕`).  Over R = 𝔽₂ this is
@@ -178,3 +179,41 @@ V-⊕ : ∀ x y → V (x ⊕ y) ≋ (V x ⊕ V y)
 V-⊕ ⟨ a₀ , a₁ ⟩ ⟨ b₀ , b₁ ⟩ =
   sym (+-identityˡ 0#) ,
   solve 2 (λ a₀ b₀ → a₀ :+ b₀ := ADD (con (+ 0)) a₀ (con (+ 0)) b₀) refl a₀ b₀
+
+------------------------------------------------------------------------
+-- Characteristic 2: Frobenius, and V F = 2
+
+module CharTwo (two≈0 : two ≈ 0#) where
+
+  F : W → W
+  F ⟨ a₀ , a₁ ⟩ = ⟨ a₀ * a₀ , a₁ * a₁ ⟩
+
+  private
+    -- x + two·y ≈ x
+    drop : ∀ x y → x + two * y ≈ x
+    drop x y = trans (+-cong refl (trans (*-cong two≈0 refl) (zeroˡ y))) (+-identityʳ x)
+
+    -- - x ≈ x (from 2x = 0)
+    neg-self : ∀ x → - x ≈ x
+    neg-self x = trans (sym (drop (- x) x))
+      (solve 1 (λ x → :- x :+ T :* x := x) refl x)
+
+  -- Frobenius is additive on W₂ over a ring of characteristic 2.
+  F-⊕ : ∀ x y → F (x ⊕ y) ≋ (F x ⊕ F y)
+  F-⊕ ⟨ a₀ , a₁ ⟩ ⟨ b₀ , b₁ ⟩ =
+    trans (solve 2 (λ a b → (a :+ b) :* (a :+ b) := a :* a :+ b :* b :+ T :* (a :* b)) refl a₀ b₀)
+          (drop _ (a₀ * b₀)) ,
+    trans (solve 4 (λ a₀ a₁ b₀ b₁ →
+              ADD a₀ a₁ b₀ b₁ :* ADD a₀ a₁ b₀ b₁
+              := ADD (a₀ :* a₀) (a₁ :* a₁) (b₀ :* b₀) (b₁ :* b₁)
+                 :+ T :* (a₁ :* b₁ :- a₁ :* (a₀ :* b₀) :- b₁ :* (a₀ :* b₀) :+ (a₀ :* a₀) :* (b₀ :* b₀)))
+              refl a₀ a₁ b₀ b₁)
+          (drop _ _)
+
+  -- x ⊕ x = V (F x): doubling is Frobenius followed by Verschiebung.
+  double : ∀ x → (x ⊕ x) ≋ V (F x)
+  double ⟨ a₀ , a₁ ⟩ =
+    trans (solve 1 (λ a → a :+ a := con (+ 0) :+ T :* a) refl a₀)
+          (trans (drop 0# a₀) refl) ,
+    trans (solve 2 (λ a₀ a₁ → ADD a₀ a₁ a₀ a₁ := :- (a₀ :* a₀) :+ T :* a₁) refl a₀ a₁)
+          (trans (drop (- (a₀ * a₀)) a₁) (neg-self (a₀ * a₀)))
