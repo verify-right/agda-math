@@ -63,7 +63,7 @@ module _ {m n : ℕ} (M : Matrix m n) (b : Row m) where
 
   private
     open import Data.Fin.Properties using (splitAt-↑ˡ; splitAt-↑ʳ)
-    open import Algebra.GramProduct (CommutativeRing.commutativeSemiring Field) using (sum-↑)
+    open import Counting.WeightedFinite (CommutativeRing.+-commutativeMonoid Field) using (sum-↑)
     open import Ring.IntegerSolver Field using (solve; _:=_; _:+_; _:*_; :-_; con)
 
     front : ∀ {k} (u : Row n) (v : Row k) j → (u ++ v) (j ↑ˡ k) ≡ u j
