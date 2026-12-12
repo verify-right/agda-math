@@ -73,3 +73,34 @@ module _ {m} (x : Fin (ℕ.suc m) → Carrier) ι (inv : Inverses x ι) where
     syndrome x ι j (λ i → eval cs d (x i)) + syndrome x ι j e
       ≈⟨ trans (+-congʳ (syndrome-zero cs d j lt)) (+-identityˡ _) ⟩
     syndrome x ι j e ∎
+
+------------------------------------------------------------------------
+-- The key equation. Let Λ(y) = Σ_{l ≤ t} λ_l·yˡ be an error locator:
+-- eᵢ·Λ(xᵢ) = 0 for every i (Λ vanishes wherever the error is nonzero).
+-- Then the syndromes Sⱼ = Σᵢ wᵢxᵢʲeᵢ satisfy the linear recurrence
+--   Σ_{l ≤ t} λ_l·S_{j+l} = 0   for every j                       (`key-equation`),
+-- which Peterson's and the Berlekamp–Massey decoders solve for λ.
+-- Proof: exchange the sums; the inner sum is eᵢ·Λ(xᵢ). The weights wᵢ
+-- play no role here, so any weights work.
+-- Reference: Roth, Introduction to Coding Theory (2006), §6.3 (key
+-- equation); E. R. Berlekamp, Algebraic Coding Theory (1968), Ch. 7.
+
+key-equation : ∀ {n} (x : Fin n → Carrier) ι (e : Fin n → Carrier) (λs : ℕ → Carrier) t →
+  (∀ i → e i * eval λs t (x i) ≈ 0#) →
+  ∀ j → sum {ℕ.suc t} (λ l → λs (toℕ l) * syndrome x ι (j ℕ.+ toℕ l) e) ≈ 0#
+key-equation {n} x ι e λs t locates j = begin
+  sum {ℕ.suc t} (λ l → λs (toℕ l) * sum (λ i → weight ι i * (x i ^ (j ℕ.+ toℕ l) * e i)))
+    ≈⟨ sum-cong-≋ {ℕ.suc t} (λ l → *-distribˡ-sum {n} (λs (toℕ l)) (λ i → weight ι i * (x i ^ (j ℕ.+ toℕ l) * e i))) ⟩
+  sum {ℕ.suc t} (λ l → sum (λ i → λs (toℕ l) * (weight ι i * (x i ^ (j ℕ.+ toℕ l) * e i))))
+    ≈⟨ ∑-comm {ℕ.suc t} {n} (λ l i → λs (toℕ l) * (weight ι i * (x i ^ (j ℕ.+ toℕ l) * e i))) ⟩
+  sum (λ i → sum {ℕ.suc t} (λ l → λs (toℕ l) * (weight ι i * (x i ^ (j ℕ.+ toℕ l) * e i))))
+    ≈⟨ sum-cong-≋ {n} (λ i → trans (sum-cong-≋ {ℕ.suc t} (λ l → term i l)) (sym (*-distribˡ-sum {ℕ.suc t} (weight ι i * x i ^ j) (λ l → e i * (λs (toℕ l) * x i ^ toℕ l))))) ⟩
+  sum (λ i → (weight ι i * x i ^ j) * sum {ℕ.suc t} (λ l → e i * (λs (toℕ l) * x i ^ toℕ l)))
+    ≈⟨ sum-cong-≋ {n} (λ i → *-congˡ (trans (sym (*-distribˡ-sum {ℕ.suc t} (e i) (λ l → λs (toℕ l) * x i ^ toℕ l))) (locates i))) ⟩
+  sum (λ i → (weight ι i * x i ^ j) * 0#)
+    ≈⟨ sum-zero {n} (λ i → (weight ι i * x i ^ j) * 0#) (λ i → zeroʳ _) ⟩
+  0# ∎
+  where
+  term : ∀ i l → λs (toℕ l) * (weight ι i * (x i ^ (j ℕ.+ toℕ l) * e i)) ≈ (weight ι i * x i ^ j) * (e i * (λs (toℕ l) * x i ^ toℕ l))
+  term i l = trans (*-congˡ (*-congˡ (*-congʳ (^-homo-* (x i) j (toℕ l)))))
+    (solve 5 (λ c w a b f → c :* (w :* ((a :* b) :* f)) := (w :* a) :* (f :* (c :* b))) refl (λs (toℕ l)) (weight ι i) (x i ^ j) (x i ^ toℕ l) (e i))
