@@ -82,6 +82,54 @@ row-sum (suc n) = begin
   weight k k≤n = trans (sym (NP.*-distribʳ-+ (A n k) (suc k) (n ∸ k)))
     (cong (_* A n k) (cong suc (NP.m+[n∸m]≡n k≤n)))
 
+------------------------------------------------------------------------
+-- Symmetry: A(n+1, k) = A(n+1, n − k), stated as
+--   A(k + j + 1, k) = A(k + j + 1, j)                             (`symmetric`),
+-- (reversing a permutation exchanges descents and ascents).
+-- Proof by lexicographic induction on (k, j): in the recurrence the
+-- coefficients k + 2 and (k + j + 2) − k = j + 2 trade places.
+
+private
+  -- A(m+1, m+1) = 0 and A(n+1, n) = 1.
+  diagonal : ∀ m → A (suc m) (suc m) ≡ 0
+  diagonal m = cong₂ _+_ (trans (cong (suc (suc m) *_) (A-vanish m (suc m) (NP.n<1+n m))) (NP.*-zeroʳ (suc (suc m))))
+    (cong (_* A m m) (NP.n∸n≡0 m))
+
+  top : ∀ n → A (suc n) n ≡ 1
+  top zero = refl
+  top (suc n) = trans (cong₂ _+_ (trans (cong (suc (suc n) *_) (diagonal n)) (NP.*-zeroʳ (suc (suc n))))
+    (trans (cong (_* A (suc n) n) (suc-∸ n)) (trans (NP.*-identityˡ _) (top n)))) refl
+    where
+    suc-∸ : ∀ n → suc n ∸ n ≡ 1
+    suc-∸ zero = refl
+    suc-∸ (suc n) = suc-∸ n
+
+symmetric : ∀ k j → A (suc (k + j)) k ≡ A (suc (k + j)) j
+symmetric zero j = sym (top j)
+symmetric (suc k) zero = trans (cong (λ m → A (suc m) (suc k)) (NP.+-identityʳ (suc k))) (trans (top (suc k)) (cong (λ m → A (suc m) 0) (sym (NP.+-identityʳ (suc k)))))
+symmetric (suc k) (suc j) = begin
+  suc (suc k) * A N (suc k) + (N ∸ k) * A N k
+    ≡⟨ cong₂ (λ u v → suc (suc k) * u + (N ∸ k) * v) ih₂ (symmetric k (suc j)) ⟩
+  suc (suc k) * A N j + (N ∸ k) * A N (suc j)
+    ≡⟨ cong₂ (λ u v → u * A N j + v * A N (suc j)) (sym (gap j k)) (gap′ k j) ⟩
+  (N ∸ j) * A N j + suc (suc j) * A N (suc j)
+    ≡⟨ NP.+-comm ((N ∸ j) * A N j) (suc (suc j) * A N (suc j)) ⟩
+  suc (suc j) * A N (suc j) + (N ∸ j) * A N j ∎
+  where
+  N = suc k + suc j
+  ih₂ : A N (suc k) ≡ A N j
+  ih₂ = subst (λ m → A m (suc k) ≡ A m j) (sym (cong suc (NP.+-suc k j))) (symmetric (suc k) j)
+  -- (k + 1 + j + 1) − j = k + 2 and − k = j + 2.
+  gap : ∀ j k → suc k + suc j ∸ j ≡ suc (suc k)
+  gap j k = trans (cong (_∸ j) (NP.+-comm (suc k) (suc j))) (helper j k)
+    where
+    helper : ∀ j k → suc j + suc k ∸ j ≡ suc (suc k)
+    helper zero k = refl
+    helper (suc j) k = helper j k
+  gap′ : ∀ k j → suc k + suc j ∸ k ≡ suc (suc j)
+  gap′ zero j = refl
+  gap′ (suc k) j = gap′ k j
+
 private
   -- A(4, ·) = 1, 11, 11, 1.
   _ : A 4 1 ≡ 11
