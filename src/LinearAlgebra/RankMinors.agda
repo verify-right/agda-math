@@ -9,18 +9,21 @@
 -- (`Matrix.CauchyBinet.cauchy-binet`) it is a sum over increasing words of
 -- length r in Fin k. If r > k there are none (`increasing-length`), so
 -- every r × r minor vanishes (`minor-vanishes`).
--- For r = k, Cauchy–Binet applied to E·P = I_k and D·C = I_k gives
--- det I = 1 as a sum, so some summand is nonzero (`nonzero-summand`):
--- this yields increasing column indices S with det E[−, S] ≠ 0 and row
--- indices T with det C[T, −] ≠ 0. By multiplicativity
+-- For r = k: if X·Y = I_r, Cauchy–Binet writes det(X·Y) = 1 as a sum over
+-- increasing W, so some W has det X[−, W] ≠ 0 and det Y[W, −] ≠ 0
+-- (`inverse-minor`). Applied to E·P = I_k and D·C = I_k it gives column
+-- indices S and row indices T; by multiplicativity
 -- (`Matrix.Determinant.det-mul`) det A[T, S] = det C[T, −]·det E[−, S] ≠ 0
 -- (`nonzero-minor`, explicit witnesses T, S).
--- Together: rank A is the largest r with a nonzero r × r minor. The
--- statement "every r < rank A has a nonzero r × r minor" is not proved
--- here.
+-- For r < k: an invertible k × k matrix M has M·(det M⁻¹·adj M) = I_k
+-- (`Matrix.Adjugate`); its first r rows and the first r columns of the
+-- inverse multiply to I_r, and `inverse-minor` again picks r columns
+-- (`square-minor`). Applied to M = A[T, S] this gives `nonzero-minor≤`.
+-- Together: rank A is the largest r with a nonzero r × r minor, and every
+-- r ≤ rank A has one.
 -- Constructive finite-field counterpart of OpenAI math (pinned 2c4c41b),
 --   lean/OAI/NumberTheory/Transcendence/Shared/Rank.lean,
---   `le_rank_iff_minor` (the cases r > rank and r = rank).
+--   `le_rank_iff_minor` (both directions, with explicit index witnesses).
 -- Reference: F. R. Gantmacher, The Theory of Matrices, Vol. 1, Chelsea,
 --   1959, Chapter I, §3 (rank as the order of a nonvanishing minor).
 open import Algebra.Structures using (IsCommutativeRing)
@@ -39,11 +42,11 @@ import Data.Nat.Properties as ℕP
 import Data.Fin.Base as F
 open import Data.Fin.Properties using (_≟_; toℕ<n)
 open import Data.Vec.Base using (Vec; []; _∷_; map; tabulate; lookup)
-open import Data.Vec.Properties using (tabulate-∘)
+open import Data.Vec.Properties using (tabulate-∘; lookup∘tabulate; lookup-map)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥-elim)
 open import Data.Bool.Base using (if_then_else_)
-open import Relation.Nullary using (yes; no; does; ¬_)
+open import Relation.Nullary using (Dec; yes; no; does; ¬_)
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst)
 import Relation.Binary.PropositionalEquality as P
 open import LinearAlgebra.Elimination isField _≟_ inverse using (Matrix; Field; module Solve)
@@ -57,6 +60,8 @@ import Matrix.Determinant
 open import Matrix.Determinant Field using (det; box; det-mul; det-identity; det-cong; rows-times)
 open import Matrix.Determinant.Sign Field using (Increasing; increasing?)
 open import Matrix.CauchyBinet Field using (cauchy-binet; restrict; increasing-weight)
+open import Matrix.Adjugate Field using (adj; adjugate-diagonal; adjugate-off)
+open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring Field) using (*-distribʳ-sum)
 
 ------------------------------------------------------------------------
 -- Field and counting facts
@@ -128,6 +133,68 @@ private
 minor : ∀ {m n r} → Matrix m n → Vec (Fin m) r → Vec (Fin n) r → Fin q
 minor A T S = det (λ a b → A (lookup T a) (lookup S b))
 
+private
+  DD = Matrix.Determinant.D Field
+
+  one : ∀ {k} {B : Matrix k k} → (∀ i l → B i l ≡ Id k i l) → det B ≢ 0#
+  one {k} {B} e z = nontrivial (trans (sym (det-identity k)) (trans (sym (det-cong (λ i l → trans (e i l) (Id≋I k i l)))) z))
+
+  I-inject : ∀ {r k} (p : r ≤ k) (i j : Fin r) → MB.I {k} (F.inject≤ i p) (F.inject≤ j p) ≡ MB.I {r} i j
+  I-inject (s≤s p) F.zero F.zero = refl
+  I-inject (s≤s p) F.zero (F.suc j) = refl
+  I-inject (s≤s p) (F.suc i) F.zero = refl
+  I-inject (s≤s p) (F.suc i) (F.suc j) = I-inject p i j
+
+  Id-inject : ∀ {r k} (p : r ≤ k) (i j : Fin r) → Id k (F.inject≤ i p) (F.inject≤ j p) ≡ Id r i j
+  Id-inject {r} {k} p i j = trans (Id≋I k (F.inject≤ i p) (F.inject≤ j p)) (trans (I-inject p i j) (sym (Id≋I r i j)))
+
+-- If X·Y = I_r (X is r × k, Y is k × r), Cauchy–Binet expands
+-- 1 = det(X·Y) = Σ_W det Y[W, −]·det X[−, W] over increasing W, so some
+-- W gives two nonzero r × r minors.
+inverse-minor : ∀ {r k} (X : Matrix r k) (Y : Matrix k r) → (∀ i l → (X ∙ Y) i l ≡ Id r i l) →
+  Σ (Vec (Fin k) r) λ W → det (λ i b → X i (lookup W b)) ≢ 0# × det (λ a l → Y (lookup W a) l) ≢ 0#
+inverse-minor {r} {k} X Y XY≡I = W , (λ z → factorʳ (factorʳ nz) (trans (cong DD (map-restrict W X)) z))
+                                   , (λ z → factorˡ (factorʳ nz) (trans (cong DD (map-lookup Y W)) z))
+  where
+  G : Vec (Fin k) r → Fin q
+  G W = increasing-weight W * (DD (map Y W) * DD (map (restrict W) (tabulate X)))
+  G≢0 : box G ≢ 0#
+  G≢0 z = one XY≡I (trans (sym (cong DD (rows-tabulate X Y))) (trans (cauchy-binet (tabulate X) Y) z))
+  W = proj₁ (nonzero-box G G≢0)
+  nz = proj₂ (nonzero-box G G≢0)
+
+private
+  -- M·(d⁻¹·adj M) = I when det M·d⁻¹ = 1 (`Matrix.Adjugate`).
+  adj-inverse : ∀ {k} (M : Matrix k k) (d⁻¹ : Fin q) → det M * d⁻¹ ≡ 1# →
+    ∀ i l → (M ∙ (λ j l′ → adj M j l′ * d⁻¹)) i l ≡ Id k i l
+  adj-inverse {k} M d⁻¹ inv i l = trans step (at (i ≟ l))
+    where
+    step : (M ∙ (λ j l′ → adj M j l′ * d⁻¹)) i l ≡ (M MB.· adj M) i l * d⁻¹
+    step = trans (sum-cong-≋ {k} (λ j → sym (*-assoc (M i j) (adj M j l) d⁻¹)))
+                 (sym (*-distribʳ-sum d⁻¹ (λ j → M i j * adj M j l)))
+    at : (e : Dec (i ≡ l)) → (M MB.· adj M) i l * d⁻¹ ≡ (if does e then 1# else 0#)
+    at (yes refl) = trans (cong (_* d⁻¹) (adjugate-diagonal M i)) inv
+    at (no i≢l) = trans (cong (_* d⁻¹) (adjugate-off M i l i≢l)) (zeroˡ d⁻¹)
+
+-- An invertible k × k matrix has a nonzero r × r minor for every r ≤ k,
+-- with rows 0, …, r − 1: if M·N = I_k, the first r rows of M times the
+-- first r columns of N give I_r, and `inverse-minor` picks the columns.
+square-minor : ∀ {k r} (M : Matrix k k) → det M ≢ 0# → r ≤ k →
+  Σ (Vec (Fin k) r) λ V → Σ (Vec (Fin k) r) λ W → minor M V W ≢ 0#
+square-minor {k} {r} M nz r≤k = tabulate inj , W , λ z → proj₁ (proj₂ found) (trans (det-cong (λ i b → cong (λ x → M x (lookup W b)) (sym (lookup∘tabulate inj i)))) z)
+  where
+  inv = inverse (det M) nz
+  inj : Fin r → Fin k
+  inj i = F.inject≤ i r≤k
+  X : Matrix r k
+  X i j = M (inj i) j
+  Y : Matrix k r
+  Y j l = adj M j (inj l) * proj₁ inv
+  XY≡I : ∀ i l → (X ∙ Y) i l ≡ Id r i l
+  XY≡I i l = trans (adj-inverse M (proj₁ inv) (proj₂ inv) (inj i) (inj l)) (Id-inject r≤k i l)
+  found = inverse-minor X Y XY≡I
+  W = proj₁ found
+
 module Minors {m n} (A : Matrix m n) where
   open Split A public using (k; C; E; D; P; A≡CE; E≡DA; EP≡I; I≡DAP; rank-pivots)
   private
@@ -173,37 +240,12 @@ module Minors {m n} (A : Matrix m n) where
     ... | yes inc = ⊥-elim (ℕP.<⇒≱ big (increasing-length 0 a v inc))
     ... | no _ = refl
 
-  private
-    DD = Matrix.Determinant.D Field
-
-    one : ∀ {B : Matrix k k} → (∀ i l → B i l ≡ Id k i l) → det B ≢ 0#
-    one {B} e z = nontrivial (trans (sym (det-identity k)) (trans (sym (det-cong (λ i l → trans (e i l) (Id≋I k i l)))) z))
-
-    -- Cauchy–Binet summands of det(E·P) and det(D·C).
-    GE : Vec (Fin n) k → Fin q
-    GE W = increasing-weight W * (DD (map P W) * DD (map (restrict W) (tabulate E)))
-    GC : Vec (Fin m) k → Fin q
-    GC W = increasing-weight W * (DD (map C W) * DD (map (restrict W) (tabulate D)))
-
-    GE≢0 : box GE ≢ 0#
-    GE≢0 z = one EP≡I (trans (sym (cong DD (rows-tabulate E P))) (trans (cauchy-binet (tabulate E) P) z))
-    GC≢0 : box GC ≢ 0#
-    GC≢0 z = one DC≡I (trans (sym (cong DD (rows-tabulate D C))) (trans (cauchy-binet (tabulate D) C) z))
-
-    colsW : Vec (Fin n) k
-    colsW = proj₁ (nonzero-box GE GE≢0)
-    rowsV : Vec (Fin m) k
-    rowsV = proj₁ (nonzero-box GC GC≢0)
-
-  -- Columns S with det E[−, S] ≠ 0.
+  -- Columns S with det E[−, S] ≠ 0, and rows T with det C[T, −] ≠ 0.
   columns : Σ (Vec (Fin n) k) λ W → det (λ i b → E i (lookup W b)) ≢ 0#
-  columns = W , λ z → factorʳ (factorʳ (proj₂ (nonzero-box GE GE≢0))) (trans (cong DD (map-restrict W E)) z)
-    where W = colsW
+  columns = let (W , nz , _) = inverse-minor E P EP≡I in W , nz
 
-  -- Rows T with det C[T, −] ≠ 0.
   rows : Σ (Vec (Fin m) k) λ V → det (λ a i → C (lookup V a) i) ≢ 0#
-  rows = V , λ z → factorˡ (factorʳ (proj₂ (nonzero-box GC GC≢0))) (trans (cong DD (map-lookup C V)) z)
-    where V = rowsV
+  rows = let (V , _ , nz) = inverse-minor D C DC≡I in V , nz
 
   -- A nonzero k × k minor with explicit rows T and columns S.
   nonzero-minor : Σ (Vec (Fin m) k) λ T → Σ (Vec (Fin n) k) λ S′ → minor A T S′ ≢ 0#
@@ -224,3 +266,18 @@ module Minors {m n} (A : Matrix m n) where
   -- The largest nonzero minor has size rank A.
   rank-minor : Σ (Vec (Fin m) (Solve.rank A)) λ T → Σ (Vec (Fin n) (Solve.rank A)) λ S′ → minor A T S′ ≢ 0#
   rank-minor = subst (λ r → Σ (Vec (Fin m) r) λ T → Σ (Vec (Fin n) r) λ S′ → minor A T S′ ≢ 0#) (sym rank-pivots) nonzero-minor
+
+  -- Every r ≤ rank A has a nonzero r × r minor (`square-minor` applied to
+  -- the invertible k × k minor).
+  nonzero-minor≤ : ∀ {r} → r ≤ k → Σ (Vec (Fin m) r) λ T′ → Σ (Vec (Fin n) r) λ S″ → minor A T′ S″ ≢ 0#
+  nonzero-minor≤ {r} r≤k = map (lookup T) V , map (lookup S) W , λ z → nz (trans (det-cong (λ i b → sym (entry i b))) z)
+    where
+    T = proj₁ nonzero-minor
+    S = proj₁ (proj₂ nonzero-minor)
+    M : Matrix k k
+    M a b = A (lookup T a) (lookup S b)
+    V = proj₁ (square-minor M (proj₂ (proj₂ nonzero-minor)) r≤k)
+    W = proj₁ (proj₂ (square-minor M (proj₂ (proj₂ nonzero-minor)) r≤k))
+    nz = proj₂ (proj₂ (square-minor M (proj₂ (proj₂ nonzero-minor)) r≤k))
+    entry : ∀ i b → A (lookup (map (lookup T) V) i) (lookup (map (lookup S) W) b) ≡ M (lookup V i) (lookup W b)
+    entry i b = cong₂ A (lookup-map i (lookup T) V) (lookup-map b (lookup S) W)
