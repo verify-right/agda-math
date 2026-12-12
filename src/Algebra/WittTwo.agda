@@ -12,6 +12,8 @@
 -- Over a ring without p-torsion the ghost map is injective, and the ring
 -- laws of W₂ follow from those of the ghost ring; the identities above
 -- hold in every commutative ring, because P_p has integer coefficients.
+-- Both operations are commutative (`⊕-comm`, from the symmetry of P_p;
+-- `⊗-comm`).
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445
 -- (ghost components, length-two formulas).
 open import Algebra.Bundles using (CommutativeRing)
@@ -70,3 +72,14 @@ ghost-mul (a₀ , a₁) (b₀ , b₁) = begin
   (a₀ ^ p + P̂ * a₁) * (b₀ ^ p + P̂ * b₁)
     ≈⟨ sym (*-cong (+-congˡ (scale a₁)) (+-congˡ (scale b₁))) ⟩
   ghost (a₀ , a₁) * ghost (b₀ , b₁) ∎
+
+------------------------------------------------------------------------
+-- Commutativity, and (0, 0) as the zero.
+
+open import Algebra.SaitoCarry R prime using (symmetric)
+
+⊕-comm : ∀ a b → proj₁ (a ⊕ b) ≈ proj₁ (b ⊕ a) × proj₂ (a ⊕ b) ≈ proj₂ (b ⊕ a)
+⊕-comm (a₀ , a₁) (b₀ , b₁) = +-comm a₀ b₀ , +-cong (+-comm a₁ b₁) (-‿cong (symmetric a₀ b₀))
+
+⊗-comm : ∀ a b → proj₁ (a ⊗ b) ≈ proj₁ (b ⊗ a) × proj₂ (a ⊗ b) ≈ proj₂ (b ⊗ a)
+⊗-comm (a₀ , a₁) (b₀ , b₁) = *-comm a₀ b₀ , +-cong (+-comm _ _) (×-congʳ p (*-comm a₁ b₁))
