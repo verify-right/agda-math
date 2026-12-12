@@ -16,6 +16,8 @@ open import Algebra.Module.Construct.TensorUnit using () renaming (⟨module⟩ 
 open import Algebra.ReductionRootBoundExample using (Z4)
 open import Algebra.Bundles using (CommutativeRing)
 import Algebra.Bundles
+import Algebra.SaitoCarry
+open import Data.Nat.Primality using (prime?)
 open CommutativeRing Z4 using (_*_; _+_)
 
 w : Fin 4 → Fin 4
@@ -45,13 +47,23 @@ sum-rule = from-yes (all? λ a → all? λ b → w (a + b) ≟ (w a + w b) + - (
 -- w(3) = −(P(1,0) + P(1,1) + P(1,2))·w(2) = −3·2 = 2 in ℤ/4.
 integer-three = SumRule.w-integer (λ a b → a * b) w sum-rule refl refl 3
 
--- P₂(hx, hy) = h²·P₂(x, y), so `torsion` applies: 3·w(a) = 3²·w(a).
-homogeneous : ∀ h x y → (h * x) * (h * y) ≡ (h ^ p) * (x * y)
-homogeneous = from-yes (all? λ h → all? λ x → all? λ y → (h * x) * (h * y) ≟ (h ^ p) * (x * y))
+-- Saito's P₂ (`Algebra.SaitoCarry.carry`) computes to ab on ℤ/4; its
+-- homogeneity P₂(hx, hy) = h²·P₂(x, y) is `SaitoCarry.homogeneous`, so
+-- `torsion` applies: 3·w(a) = 3²·w(a).
+module P₂ = Algebra.SaitoCarry Z4 {1} (from-yes (prime? 2))
 
-three-torsion = SumRule.Torsion.torsion (λ a b → a * b) w sum-rule refl refl
-  product-rule homogeneous (λ { refl refl → refl }) (cong w) 3 2F
+carry-is-product : ∀ a b → P₂.carry a b ≡ a * b
+carry-is-product = from-yes (all? λ a → all? λ b → P₂.carry a b ≟ a * b)
+
+sum-rule-carry : ∀ a b → w (a + b) ≡ (w a + w b) + - (P₂.carry a b * w 2F)
+sum-rule-carry = from-yes (all? λ a → all? λ b → w (a + b) ≟ (w a + w b) + - (P₂.carry a b * w 2F))
+
+homogeneous : ∀ h x y → P₂.carry (h * x) (h * y) ≡ (h ^ p) * P₂.carry x y
+homogeneous = P₂.homogeneous
+
+three-torsion = SumRule.Torsion.torsion P₂.carry w sum-rule-carry refl refl
+  product-rule homogeneous P₂.carry-cong (cong w) 3 2F
 
 -- 1 − 2 = 3 is a unit (3·3 = 1), so 2·w(a) = 0.
-two-torsion = SumRule.Torsion.p-torsion (λ a b → a * b) w sum-rule refl refl
-  product-rule homogeneous (λ { refl refl → refl }) (cong w) 3F refl
+two-torsion = SumRule.Torsion.p-torsion P₂.carry w sum-rule-carry refl refl
+  product-rule homogeneous P₂.carry-cong (cong w) 3F refl
