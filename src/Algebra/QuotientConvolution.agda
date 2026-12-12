@@ -88,3 +88,11 @@ push-conv p q c = begin
   sum (λ b → sum (λ y → [ does (π y ≟ b) ] * (q y * push p (c ⊖′ b))))
     ≈⟨ sum-cong-≋ {M} (λ b → trans (sum-cong-≋ {N} (λ y → sym (*-assoc _ _ _))) (trans (sum-cong-≋ {N} (λ y → *-comm _ _)) (trans (Σ-scaleˡ {N} _ _) (*-comm _ _)))) ⟩
   sum (λ b → push q b * push p (c ⊖′ b)) ∎
+
+-- Pushforward preserves total mass: Σ_a (π f)(a) = Σ_z f(z). With
+-- f = p²/q this is the fibre regrouping of D₂(p‖q).
+push-total : ∀ f → sum (push f) ≈ sum f
+push-total f = begin
+  sum (λ a → sum (λ z → [ does (π z ≟ a) ] * f z)) ≈⟨ ∑-comm {M} {N} (λ a z → [ does (π z ≟ a) ] * f z) ⟩
+  sum (λ z → sum (λ a → [ does (π z ≟ a) ] * f z)) ≈⟨ sum-cong-≋ {N} (λ z → point (π z) (λ _ → f z)) ⟩
+  sum f ∎
