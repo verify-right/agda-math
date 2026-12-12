@@ -22,7 +22,7 @@ open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid 
 open import Counting.FreeOrbits using ([_])
 open import Counting.ProductInjection using (Subset; size; sum-scaleˡ; sum-scaleʳ)
 
-open Group G using (_∙_; translate; comm)
+open Group G using (_∙_; translate; comm; identityˡ; e)
 
 private
   indicator-∧ : ∀ x y → [ x ] * [ y ] ≡ [ x ∧ y ]
@@ -54,3 +54,7 @@ module _ (A B : Subset n) where
       ≡⟨ ℕP.*-comm (size B) (size A) ⟩
     size A * size B ∎
     where open ≡-Reasoning
+
+  -- z = 0: P(U_A = U_B) = |A ∩ B|/(|A||B|).
+  differences-zero : differences e ≡ size (λ b → B b ∧ A b)
+  differences-zero = trans (differences-size e) (sum-cong-≋ {n} (λ b → cong (λ u → [ B b ∧ A u ]) (identityˡ b)))
