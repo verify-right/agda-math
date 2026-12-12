@@ -69,4 +69,4 @@ module _ (e : ℕ) {n : ℕ} where
   gilbert-varshamov : AllPairs (Far (suc e)) code × 2 ^ n ≤ length code * vol n e
   gilbert-varshamov = AllPairs.map (λ apart → ≰⇒> apart) (G.code-separated (words n)) ,
     subst (_≤ length code * vol n e) (length-words n)
-      (G.packing-bound (words n) (vol n e) (λ c → ≤-reflexive (trans (Σ-cong (words n) (λ y → within-dec (dist c y) e)) (ball-volume c e))))
+      (G.packing-bound (words n) (vol n e) (λ {c} _ → ≤-reflexive (trans (Σ-cong (words n) (λ y → within-dec (dist c y) e)) (ball-volume c e))))

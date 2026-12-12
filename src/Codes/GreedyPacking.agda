@@ -8,6 +8,8 @@
 --   * is close to every word of U (`code-covers`);
 -- so if every ball {y ∈ U : Close c y} has at most V words,
 --   |U| ≤ |code| · V                                        (`packing-bound`).
+-- Only balls around codewords need the bound V, and codewords lie in U
+-- (`code-⊆`), so V may use properties of the words of U.
 -- `Codes.GilbertVarshamov` is the instance U = 𝔽₂ⁿ, Close = distance ≤ e.
 -- Reference: E. N. Gilbert, "A comparison of signalling alphabets", Bell
 -- System Tech. J. 31 (1952), 504–522.
@@ -28,6 +30,9 @@ open import Data.Nat.Properties using (≤-trans; m≤m+n; m≤n+m; +-mono-≤; 
 import Data.Nat.Properties as ℕP
 open import Data.Product.Base using (_×_; _,_; ∃)
 open import Data.Empty using (⊥-elim)
+open import Data.Sum.Base using (_⊎_; inj₁; inj₂; [_,_]′)
+import Data.Sum.Base as Sum
+open import Function.Base using (_∘_; id)
 open import Relation.Nullary using (yes; no; ¬_; does)
 open import Relation.Nullary.Decidable using (¬?)
 open import Relation.Binary.PropositionalEquality
@@ -77,6 +82,17 @@ greedy-covers (z ∷ zs) acc (there m) with all? (λ c → ¬? (close? c z)) acc
 ... | yes _ = greedy-covers zs (z ∷ acc) m
 ... | no _ = greedy-covers zs acc m
 
+-- Every kept word was in the accumulator or in the scanned list.
+greedy-⊆ : ∀ ys acc {c} → c ∈ greedy ys acc → c ∈ acc ⊎ c ∈ ys
+greedy-⊆ [] acc m = inj₁ m
+greedy-⊆ (y ∷ ys) acc m with all? (λ c → ¬? (close? c y)) acc
+... | yes _ = [ [ (λ eq → inj₂ (here eq)) , inj₁ ]′ ∘ split , inj₂ ∘ there ]′ (greedy-⊆ ys (y ∷ acc) m)
+  where
+  split : ∀ {c} → c ∈ y ∷ acc → c ≡ y ⊎ c ∈ acc
+  split (here p) = inj₁ p
+  split (there p) = inj₂ p
+... | no _ = Sum.map₂ there (greedy-⊆ ys acc m)
+
 module _ (U : List A) where
 
   code : List A
@@ -87,6 +103,9 @@ module _ (U : List A) where
 
   code-covers : ∀ {y} → y ∈ U → Covered code y
   code-covers = greedy-covers U []
+
+  code-⊆ : ∀ {c} → c ∈ code → c ∈ U
+  code-⊆ m = [ (λ ()) , id ]′ (greedy-⊆ U [] m)
 
   -- [Close c y] ∈ {0, 1}.
   indicator : A → A → ℕ
@@ -107,13 +126,13 @@ module _ (U : List A) where
     Σ-mono-∈ [] le = z≤n
     Σ-mono-∈ (x ∷ D) le = +-mono-≤ (le (here refl)) (Σ-mono-∈ D (λ m → le (there m)))
 
-  packing-bound : ∀ V → (∀ c → ball c ≤ V) → length U ≤ length code * V
+  packing-bound : ∀ V → (∀ {c} → c ∈ code → ball c ≤ V) → length U ≤ length code * V
   packing-bound V small = begin
     length U                                        ≡⟨ sym (*-identityʳ _) ⟩
     length U * 1                                    ≡⟨ sym (Σ-const U 1) ⟩
     Σ U (λ _ → 1)                                   ≤⟨ Σ-mono-∈ U (λ m → let (c , c∈ , p) = code-covers m in member c∈ p) ⟩
     Σ U (λ y → Σ code (λ c → indicator c y))        ≡⟨ sym (Σ-swap code U (λ c y → indicator c y)) ⟩
-    Σ code ball                                     ≤⟨ Σ-mono code small ⟩
+    Σ code ball                                     ≤⟨ Σ-mono-∈ code small ⟩
     Σ code (λ _ → V)                                ≡⟨ Σ-const code V ⟩
     length code * V ∎
     where open ℕP.≤-Reasoning
