@@ -3,6 +3,7 @@
 -- w(a) = 2·δ(a) with δ(a) = (a − a²)/2 mod 2, so w = (0, 0, 2, 2) on
 -- (0, 1, 2, 3). The product rule w(ab) = b²w(a) + a²w(b) is decided over
 -- all 16 pairs, and the power rule then gives w(3³) = 3·3⁴·w(3) = 2.
+-- The sum rule holds with P₂(a, b) = ab, and `w-integer` recovers w(3).
 module Algebra.FrobeniusWittExample where
 
 open import Data.Fin.Base using (Fin)
@@ -33,3 +34,13 @@ power : w (3F ^ 3) ≡ 2F
 power = refl
 
 power-rule = w-power w (cong w) product-rule 3F 2
+
+-- The sum rule with P₂(a, b) = ab ((a + b)² − a² − b² = 2ab):
+-- w(a + b) = w(a) + w(b) − ab·w(2).
+open CommutativeRing Z4 using (-_)
+
+sum-rule : ∀ a b → w (a + b) ≡ (w a + w b) + - ((a * b) * w 2F)
+sum-rule = from-yes (all? λ a → all? λ b → w (a + b) ≟ (w a + w b) + - ((a * b) * w 2F))
+
+-- w(3) = −(P(1,0) + P(1,1) + P(1,2))·w(2) = −3·2 = 2 in ℤ/4.
+integer-three = SumRule.w-integer (λ a b → a * b) w sum-rule refl refl 3

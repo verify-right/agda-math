@@ -8,8 +8,11 @@
 -- product rule (`ProductRule`):
 --   w(1) = 0 (`w-one`), w(0) = 0 (`w-zero`),
 --   w(aⁿ⁺¹) = (n + 1)·a^(p·n)·w(a)                          (`w-power`).
--- The sum rule enters w(n) = ((n − nᵖ)/p)·w(p) and p·w(a) = 0, which are
--- not formalized here.
+-- With the sum rule for a carry polynomial P (a parameter; Saito's P_p
+-- satisfies p·P_p(a,b) = (a+b)ᵖ − aᵖ − bᵖ), the values on integers are
+--   w(n) = −(Σ_{i<n} P(1, i))·w(p)                     (`SumRule.w-integer`),
+-- which is w(n) = ((n − nᵖ)/p)·w(p) for P = P_p, without dividing by p.
+-- Not formalized: p·w(a) = 0 and the factorization through A/p².
 -- Reference: K. Saito, "Frobenius–Witt differentials" (arXiv:2203.04787),
 -- Definition 1.1 and Lemma 1.2; Dupuy–Katz–Rabinoff–Zureick-Brown,
 -- "Total p-differentials on schemes over Z/p²" (use C_p = −P_p).
@@ -96,3 +99,35 @@ module _ (w : Carrier → Carrierᴹ) (w-cong : ∀ {a b} → a ≈ b → w a �
     ×-congʳ′ : ∀ k {x y} → x ≈ᴹ y → k × x ≈ᴹ k × y
     ×-congʳ′ zero e = ≈ᴹ-refl
     ×-congʳ′ (suc k) e = +ᴹ-cong e (×-congʳ′ k e)
+
+------------------------------------------------------------------------
+-- The sum rule and the values on integers.
+
+open import Algebra.Properties.Monoid.Mult +-monoid using () renaming (_×_ to _·1×_)
+
+-- The integer n as an element of A.
+⟦_⟧ : ℕ → Carrier
+⟦ n ⟧ = n ·1× 1#
+
+module SumRule (P : Carrier → Carrier → Carrier) (w : Carrier → Carrierᴹ)
+  (w-+ : ∀ a b → w (a + b) ≈ᴹ (w a +ᴹ w b) +ᴹ -ᴹ (P a b *ₗ w ⟦ p ⟧))
+  (w-zero : w 0# ≈ᴹ 0ᴹ) (w-one : w 1# ≈ᴹ 0ᴹ) where
+
+  open import Algebra.Properties.AbelianGroup +ᴹ-abelianGroup using (⁻¹-∙-comm; ε⁻¹≈ε)
+
+  -- Σ_{i<n} P(1, i).
+  carries : ℕ → Carrier
+  carries zero = 0#
+  carries (suc n) = P 1# ⟦ n ⟧ + carries n
+
+  -- w(n) = −(Σ_{i<n} P(1, i))·w(p); for P = P_p the sum is (nᵖ − n)/p.
+  w-integer : ∀ n → w ⟦ n ⟧ ≈ᴹ -ᴹ (carries n *ₗ w ⟦ p ⟧)
+  w-integer zero = ≈ᴹ-trans w-zero (≈ᴹ-sym (≈ᴹ-trans (-ᴹ‿cong (*ₗ-zeroˡ _)) ε⁻¹≈ε))
+  w-integer (suc n) = begin
+    w (1# + ⟦ n ⟧) ≈⟨ w-+ 1# ⟦ n ⟧ ⟩
+    (w 1# +ᴹ w ⟦ n ⟧) +ᴹ -ᴹ (P 1# ⟦ n ⟧ *ₗ wp) ≈⟨ +ᴹ-congʳ (+ᴹ-cong w-one (w-integer n)) ⟩
+    (0ᴹ +ᴹ -ᴹ (carries n *ₗ wp)) +ᴹ -ᴹ (P 1# ⟦ n ⟧ *ₗ wp) ≈⟨ +ᴹ-congʳ (+ᴹ-identityˡ _) ⟩
+    -ᴹ (carries n *ₗ wp) +ᴹ -ᴹ (P 1# ⟦ n ⟧ *ₗ wp) ≈⟨ ⁻¹-∙-comm _ _ ⟩
+    -ᴹ (carries n *ₗ wp +ᴹ P 1# ⟦ n ⟧ *ₗ wp) ≈⟨ -ᴹ‿cong (≈ᴹ-trans (+ᴹ-comm _ _) (≈ᴹ-sym (*ₗ-distribʳ wp _ _))) ⟩
+    -ᴹ ((P 1# ⟦ n ⟧ + carries n) *ₗ wp) ∎
+    where wp = w ⟦ p ⟧
