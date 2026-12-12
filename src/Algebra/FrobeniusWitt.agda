@@ -1,0 +1,98 @@
+{-# OPTIONS --safe --without-K #-}
+-- Frobenius–Witt (p-)derivations: consequences of the product rule.
+--
+-- For a commutative ring A, an A-module M and p = p₋₁ + 1, a
+-- Frobenius–Witt derivation w : A → M satisfies (Saito's convention)
+--   w(a + b) = w(a) + w(b) − P_p(a, b)·w(p),   w(ab) = bᵖ·w(a) + aᵖ·w(b),
+-- with P_p(X, Y) = ((X + Y)ᵖ − Xᵖ − Yᵖ)/p. The results below use only the
+-- product rule (`ProductRule`):
+--   w(1) = 0 (`w-one`), w(0) = 0 (`w-zero`),
+--   w(aⁿ⁺¹) = (n + 1)·a^(p·n)·w(a)                          (`w-power`).
+-- The sum rule enters w(n) = ((n − nᵖ)/p)·w(p) and p·w(a) = 0, which are
+-- not formalized here.
+-- Reference: K. Saito, "Frobenius–Witt differentials" (arXiv:2203.04787),
+-- Definition 1.1 and Lemma 1.2; Dupuy–Katz–Rabinoff–Zureick-Brown,
+-- "Total p-differentials on schemes over Z/p²" (use C_p = −P_p).
+open import Algebra.Bundles using (CommutativeRing)
+open import Algebra.Module.Bundles using (Module)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc)
+module Algebra.FrobeniusWitt {r ℓr m ℓm} (A : CommutativeRing r ℓr) (M : Module A m ℓm) (p₋₁ : ℕ) where
+
+open CommutativeRing A
+open Module M
+import Data.Nat.Properties as NP
+open import Relation.Binary.PropositionalEquality as P using (_≡_)
+open import Algebra.Definitions.RawSemiring (Algebra.Bundles.Semiring.rawSemiring semiring) using (_^_)
+import Algebra.Bundles
+open import Algebra.Properties.Semiring.Exp semiring using (^-congʳ; ^-assocʳ; ^-homo-*)
+open import Algebra.Properties.Monoid.Mult *-monoid using () renaming (×-idem to ^-idem)
+open import Algebra.Properties.Monoid.Mult +ᴹ-monoid using (_×_)
+open import Relation.Binary.Reasoning.Setoid ≈ᴹ-setoid
+
+p : ℕ
+p = suc p₋₁
+
+module _ (w : Carrier → Carrierᴹ) (w-cong : ∀ {a b} → a ≈ b → w a ≈ᴹ w b)
+  (w-* : ∀ a b → w (a * b) ≈ᴹ (b ^ p) *ₗ w a +ᴹ (a ^ p) *ₗ w b) where
+
+  private
+    -- x = x + x forces x = 0 in an abelian group.
+    cancel : ∀ x → x ≈ᴹ x +ᴹ x → x ≈ᴹ 0ᴹ
+    cancel x e = begin
+      x ≈⟨ ≈ᴹ-sym (+ᴹ-identityʳ x) ⟩
+      x +ᴹ 0ᴹ ≈⟨ +ᴹ-congˡ (≈ᴹ-sym (-ᴹ‿inverseʳ x)) ⟩
+      x +ᴹ (x +ᴹ -ᴹ x) ≈⟨ ≈ᴹ-sym (+ᴹ-assoc x x (-ᴹ x)) ⟩
+      (x +ᴹ x) +ᴹ -ᴹ x ≈⟨ +ᴹ-congʳ (≈ᴹ-sym e) ⟩
+      x +ᴹ -ᴹ x ≈⟨ -ᴹ‿inverseʳ x ⟩
+      0ᴹ ∎
+
+    one^p : 1# ^ p ≈ 1#
+    one^p = ^-idem (*-identityˡ 1#) p
+
+    zero^p : 0# ^ p ≈ 0#
+    zero^p = zeroˡ (0# ^ p₋₁)
+
+  w-one : w 1# ≈ᴹ 0ᴹ
+  w-one = cancel (w 1#) (begin
+    w 1# ≈⟨ w-cong (sym (*-identityˡ 1#)) ⟩
+    w (1# * 1#) ≈⟨ w-* 1# 1# ⟩
+    (1# ^ p) *ₗ w 1# +ᴹ (1# ^ p) *ₗ w 1# ≈⟨ +ᴹ-cong (*ₗ-congʳ one^p) (*ₗ-congʳ one^p) ⟩
+    1# *ₗ w 1# +ᴹ 1# *ₗ w 1# ≈⟨ +ᴹ-cong (*ₗ-identityˡ _) (*ₗ-identityˡ _) ⟩
+    w 1# +ᴹ w 1# ∎)
+
+  w-zero : w 0# ≈ᴹ 0ᴹ
+  w-zero = begin
+    w 0# ≈⟨ w-cong (sym (zeroˡ 0#)) ⟩
+    w (0# * 0#) ≈⟨ w-* 0# 0# ⟩
+    (0# ^ p) *ₗ w 0# +ᴹ (0# ^ p) *ₗ w 0# ≈⟨ +ᴹ-cong (*ₗ-congʳ zero^p) (*ₗ-congʳ zero^p) ⟩
+    0# *ₗ w 0# +ᴹ 0# *ₗ w 0# ≈⟨ +ᴹ-cong (*ₗ-zeroˡ _) (*ₗ-zeroˡ _) ⟩
+    0ᴹ +ᴹ 0ᴹ ≈⟨ +ᴹ-identityˡ 0ᴹ ⟩
+    0ᴹ ∎
+
+  private
+    scale-× : ∀ s n x → s *ₗ (n × x) ≈ᴹ n × (s *ₗ x)
+    scale-× s zero x = *ₗ-zeroʳ s
+    scale-× s (suc n) x = ≈ᴹ-trans (*ₗ-distribˡ s x (n × x)) (+ᴹ-congˡ (scale-× s n x))
+
+  w-power : ∀ a n → w (a ^ suc n) ≈ᴹ suc n × ((a ^ (p ℕ.* n)) *ₗ w a)
+  w-power a zero = begin
+    w (a * 1#) ≈⟨ w-cong (*-identityʳ a) ⟩
+    w a ≈⟨ ≈ᴹ-sym (*ₗ-identityˡ (w a)) ⟩
+    1# *ₗ w a ≈⟨ *ₗ-congʳ (^-congʳ a (P.sym (NP.*-zeroʳ p))) ⟩
+    (a ^ (p ℕ.* 0)) *ₗ w a ≈⟨ ≈ᴹ-sym (+ᴹ-identityʳ _) ⟩
+    1 × ((a ^ (p ℕ.* 0)) *ₗ w a) ∎
+  w-power a (suc n) = begin
+    w (a * a ^ suc n) ≈⟨ w-* a (a ^ suc n) ⟩
+    ((a ^ suc n) ^ p) *ₗ w a +ᴹ (a ^ p) *ₗ w (a ^ suc n)
+      ≈⟨ +ᴹ-cong (*ₗ-congʳ (trans (^-assocʳ a (suc n) p) (^-congʳ a (NP.*-comm (suc n) p))))
+                 (*ₗ-congˡ (w-power a n)) ⟩
+    X +ᴹ (a ^ p) *ₗ (suc n × ((a ^ (p ℕ.* n)) *ₗ w a))
+      ≈⟨ +ᴹ-congˡ (≈ᴹ-trans (scale-× (a ^ p) (suc n) _) (×-congʳ′ (suc n) (≈ᴹ-sym (*ₗ-assoc (a ^ p) (a ^ (p ℕ.* n)) (w a))))) ⟩
+    X +ᴹ suc n × ((a ^ p * a ^ (p ℕ.* n)) *ₗ w a)
+      ≈⟨ +ᴹ-congˡ (×-congʳ′ (suc n) (*ₗ-congʳ (trans (sym (^-homo-* a p (p ℕ.* n))) (^-congʳ a (P.sym (NP.*-suc p n)))))) ⟩
+    X +ᴹ suc n × X ∎
+    where
+    X = (a ^ (p ℕ.* suc n)) *ₗ w a
+    ×-congʳ′ : ∀ k {x y} → x ≈ᴹ y → k × x ≈ᴹ k × y
+    ×-congʳ′ zero e = ≈ᴹ-refl
+    ×-congʳ′ (suc k) e = +ᴹ-cong e (×-congʳ′ k e)
