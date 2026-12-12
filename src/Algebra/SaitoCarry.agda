@@ -8,7 +8,9 @@
 --   (x + y)ᵖ = yᵖ + (p·P_p(x, y) + xᵖ)                         (`expansion`),
 -- so P_p(x, y) = ((x + y)ᵖ − xᵖ − yᵖ)/p, and P_p is homogeneous of degree p:
 --   P_p(h·x, h·y) = hᵖ·P_p(x, y)                               (`homogeneous`),
--- the hypothesis of `Algebra.FrobeniusWitt.SumRule.Torsion`.
+-- the hypothesis of `Algebra.FrobeniusWitt.SumRule.Torsion`, and symmetric,
+--   P_p(x, y) = P_p(y, x)                                      (`symmetric`),
+-- by reindexing k ↦ p − k with C(p, k) = C(p, p − k).
 -- Reference: K. Saito, "Frobenius–Witt differentials and regularity",
 -- Algebra Number Theory 16 (2022), §1 (the polynomial P_p); the
 -- expansion is the binomial theorem with p ∣ C(p, k).
@@ -19,7 +21,7 @@ module Algebra.SaitoCarry {c ℓ} (R : CommutativeRing c ℓ) {n : ℕ} (prime :
 
 open CommutativeRing R
 import Data.Nat.Properties as ℕP
-open import Data.Nat.Combinatorics using (_C_; nCn≡1)
+open import Data.Nat.Combinatorics using (_C_; nCn≡1; nCk≡nC[n∸k])
 open import Data.Nat.DivMod using (_/_; m*[n/m]≡n)
 open import Data.Fin.Base as Fin using (Fin; toℕ; inject₁; fromℕ)
 open import Data.Fin.Properties using (toℕ-inject₁; toℕ-fromℕ; toℕ<n)
@@ -137,3 +139,36 @@ carry-cong : ∀ {x x′ y y′} → x ≈ x′ → y ≈ y′ → carry x y ≈
 carry-cong {x} {x′} {y} {y′} x≈ y≈ = sum-cong-≋ {x = λ i → coefficient (index i) × monomial x y (index i)} {y = λ i → coefficient (index i) × monomial x′ y′ (index i)}
   (λ i → ×-congʳ (coefficient (index i)) (*-cong (^-congˡ (index i) x≈) (^-congˡ (p ℕ.∸ index i) y≈)))
   where open import Algebra.Properties.Semiring.Exp semiring using (^-congˡ)
+
+------------------------------------------------------------------------
+-- Symmetry: P_p(x, y) = P_p(y, x).
+
+private
+  open import Data.Fin.Permutation using (permutation)
+  import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid as CM
+
+  -- The index of the opposite position is p − index i.
+  index-opposite : ∀ i → index (Fin.opposite i) ≡ p ℕ.∸ index i
+  index-opposite i = P.trans (P.cong suc (P.trans (toℕ-inject₁ (Fin.opposite i)) (Data.Fin.Properties.opposite-prop i)))
+    (P.trans (P.sym (ℕP.∸-suc (toℕ<n i))) (P.cong (λ t → p ℕ.∸ suc t) (P.sym (toℕ-inject₁ i))))
+    where import Data.Fin.Properties
+
+  coefficient-symmetric : ∀ k → k ℕ.≤ p → coefficient (p ℕ.∸ k) ≡ coefficient k
+  coefficient-symmetric k k≤p = P.cong (ℕ._/ p) (P.sym (nCk≡nC[n∸k] k≤p))
+
+symmetric : ∀ x y → carry x y ≈ carry y x
+symmetric x y = begin
+  sum {n} (λ i → coefficient (index i) × monomial x y (index i))
+    ≈⟨ sum-cong-≋ {n} (λ i → ×-congʳ (coefficient (index i)) (swap i)) ⟩
+  sum {n} (λ i → coefficient (index i) × monomial y x (p ℕ.∸ index i))
+    ≈⟨ sum-cong-≋ {n} (λ i → reflexive (P.cong₂ (λ c k → c × monomial y x k)
+         (P.trans (P.sym (coefficient-symmetric (index i) (ℕP.<⇒≤ (index-< i)))) (P.cong coefficient (P.sym (index-opposite i))))
+         (P.sym (index-opposite i)))) ⟩
+  sum {n} (λ i → coefficient (index (Fin.opposite i)) × monomial y x (index (Fin.opposite i)))
+    ≈⟨ sym (CM.sum-permute (λ i → coefficient (index i) × monomial y x (index i))
+         (permutation Fin.opposite Fin.opposite FPo.opposite-involutive FPo.opposite-involutive)) ⟩
+  carry y x ∎
+  where
+  import Data.Fin.Properties as FPo
+  swap : ∀ i → monomial x y (index i) ≈ monomial y x (p ℕ.∸ index i)
+  swap i = trans (*-comm _ _) (reflexive (P.cong (λ e → y ^ (p ℕ.∸ index i) * x ^ e) (P.sym (ℕP.m∸[m∸n]≡n (ℕP.<⇒≤ (index-< i))))))
