@@ -8,6 +8,9 @@
 --     no common zero (`Macaulay.refutes`);
 --   * a functional y on the box with M·y = 0 and y_{j₁} ≠ 0: no
 --     certificate with these rows exists.
+-- More generally `decide-consequence` decides g·M = b for any target b,
+-- the coefficient vector of a consequence G = Σ aᵢFᵢ (`Macaulay.consequence`);
+-- the two outcomes exclude each other (`exclusive`).
 -- The second outcome says nothing about common zeros: a larger box or
 -- more shifts may still produce a certificate. This is
 -- `LinearAlgebra.Inconsistency.certify` applied to Mᵀ.
@@ -32,7 +35,8 @@ open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality using (trans; sym)
 open import LinearAlgebra.Elimination isField _≟_ inverse using (Matrix; Row; dot; Kernel; Field)
-open import LinearAlgebra.Inconsistency isField _≟_ inverse using (certify; transpose)
+open import LinearAlgebra.Inconsistency isField _≟_ inverse using (certify; transpose; refutes)
+open import Data.Empty using (⊥)
 open import Algebra.Bundles using (CommutativeRing)
 open CommutativeRing Field using (_*_; 0#; 1#; *-comm)
 open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Field) using (sum; sum-cong-≋)
@@ -41,9 +45,22 @@ open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutat
 e : ∀ {N} → Fin N → Row N
 e j₁ j = if does (j₁ ≟ j) then 1# else 0#
 
+-- Bounded consequence certificates: for a target row b (the coefficient
+-- vector of G on the box), either g·M = b or a functional y with M·y = 0
+-- and b·y ≠ 0 shows that no g with g·M = b exists (`exclusive`).
+decide-consequence : ∀ {r N} (M : Matrix r N) (b : Row N) →
+  (Σ (Row r) λ g → ∀ j → sum (λ ρ → g ρ * M ρ j) ≡ b j) ⊎
+  (Σ (Row N) λ y → (∀ ρ → dot (M ρ) y ≡ 0#) × dot b y ≢ 0#)
+decide-consequence M b with certify (transpose M) b
+... | inj₁ (g , sol) = inj₁ (g , λ j → trans (sum-cong-≋ (λ ρ → *-comm (g ρ) (M ρ j))) (sol j))
+... | inj₂ (y , kernel , sep) = inj₂ (y , kernel , sep)
+
+exclusive : ∀ {r N} (M : Matrix r N) (b : Row N) g y →
+  (∀ j → sum (λ ρ → g ρ * M ρ j) ≡ b j) → (∀ ρ → dot (M ρ) y ≡ 0#) → dot b y ≢ 0# → ⊥
+exclusive M b g y sol kernel sep = refutes (transpose M) b y (kernel , sep) g
+  (λ j → trans (sum-cong-≋ (λ ρ → *-comm (M ρ j) (g ρ))) (sol j))
+
 decide-certificate : ∀ {r N} (M : Matrix r N) (j₁ : Fin N) →
   (Σ (Row r) λ g → ∀ j → sum (λ ρ → g ρ * M ρ j) ≡ e j₁ j) ⊎
   (Σ (Row N) λ y → (∀ ρ → dot (M ρ) y ≡ 0#) × dot (e j₁) y ≢ 0#)
-decide-certificate M j₁ with certify (transpose M) (e j₁)
-... | inj₁ (g , sol) = inj₁ (g , λ j → trans (sum-cong-≋ (λ ρ → *-comm (g ρ) (M ρ j))) (sol j))
-... | inj₂ (y , kernel , sep) = inj₂ (y , kernel , sep)
+decide-certificate M j₁ = decide-consequence M (e j₁)

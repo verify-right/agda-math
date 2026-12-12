@@ -17,7 +17,9 @@
 -- coefficient vector of the combination (`row-combination`), so it
 -- evaluates to 0 at every common zero (`row-mem-zero`). In particular, if
 -- g·M is the coefficient vector of the constant 1, the Fᵢ have no common
--- zero in any nontrivial ring (`refutes`).
+-- zero in any nontrivial ring (`refutes`). If g·M is the coefficient
+-- vector of a polynomial G in the box, then G = Σ_ρ g_ρ·x^(α_ρ)·F_(i_ρ)
+-- and G vanishes at every common zero (`consequence`).
 -- This is soundness of a degree-bounded certificate only: it does not
 -- assert that a certificate exists (the effective Nullstellensatz).
 -- Constructive counterpart of OpenAI math (pinned 2c4c41b),
@@ -268,6 +270,16 @@ module Box (k D : ℕ) where
       evalBox (coeffs (combine shifted g)) x ≡⟨ eval-coeffs _ (supported-combine shifted g sp) x ⟩
       evalS (combine shifted g) x          ≡⟨ vanish g x z ⟩
       0#                                   ∎
+
+    -- Consequence certificates: if g·M is the coefficient vector of a
+    -- polynomial G supported in the box, then G = Σ_ρ g_ρ·x^(α_ρ)·F_(i_ρ)
+    -- coefficientwise, and G vanishes at every common zero of the Fᵢ.
+    consequence-identity : ∀ g G → (∀ j → rowComb g j ≡ coeffs G j) → ∀ j → coeffs (combine shifted g) j ≡ coeffs G j
+    consequence-identity g G e j = trans (row-combination shifted g j) (e j)
+
+    consequence : (∀ ρ → Supported (shifted ρ)) → ∀ g G → Supported G → (∀ j → rowComb g j ≡ coeffs G j) →
+      ∀ x → CommonZero x → evalS G x ≡ 0#
+    consequence sp g G spG e x z = trans (sym (eval-coeffs G spG x)) (row-mem-zero sp g (coeffs G) (λ j → sym (e j)) x z)
 
     -- A row combination equal to the constant 1 refutes every common zero.
     refutes : 1# ≢ 0# → (∀ ρ → Supported (shifted ρ)) → ∀ g → (j₁ : Fin N) → col j₁ ≡ Vec.replicate k 0 →
