@@ -30,6 +30,8 @@ open import Data.Vec.Base using (Vec; lookup; tabulate)
 open import Data.Vec.Properties using (lookup∘tabulate; tabulate∘lookup; tabulate-cong)
 open import Function.Definitions using (Injective)
 open import Relation.Nullary using (Dec; yes; no; does; ¬_)
+open import Relation.Nullary.Decidable using (¬?)
+import Data.Fin.Base as Fin
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂)
 open import LinearAlgebra.Elimination isField _≟_ inverse using (Field; Row; _≐_)
 open import LinearAlgebra.BasisExtension isField _≟_ inverse nontrivial using (combo; InSpan; Independent; in-span?)
@@ -43,7 +45,15 @@ open import Counting.InjectiveImage using (image; image-count)
 open import Counting.FreeOrbits using ([_])
 import Algebra.Properties.Ring as RingP
 import Data.Nat.Properties as NP
-open import Algebra.Properties.CommutativeMonoid.Sum NP.+-0-commutativeMonoid using () renaming (sum-cong-≋ to ℕsum-cong)
+open import Algebra.Properties.CommutativeMonoid.Sum NP.+-0-commutativeMonoid using () renaming (sum-cong-≋ to ℕsum-cong; sum to ℕsum)
+
+-- #{¬P} + #{P} = m over Fin m.
+complement : ∀ {m} {p} {P : Fin m → Set p} (P? : ∀ i → Dec (P i)) →
+  ℕsum (λ i → indicator (does (¬? (P? i)))) ℕ.+ ℕsum (λ i → indicator (does (P? i))) ≡ m
+complement {ℕ.zero} P? = refl
+complement {ℕ.suc m} P? with P? Fin.zero
+... | yes _ = trans (NP.+-suc _ _) (cong ℕ.suc (complement (λ i → P? (Fin.suc i))))
+... | no _ = cong ℕ.suc (complement (λ i → P? (Fin.suc i)))
 
 in-span-dec : ∀ {r d} (v : Fin r → Row d) x → Dec (InSpan v x)
 in-span-dec v x with in-span? v x
@@ -111,3 +121,10 @@ module _ {r d : ℕ} (v : Fin r → Row d) (indep : Independent v) where
   span-count : countF (in-span-dec v) ≡ q ^ r
   span-count = trans (ℕsum-cong {size Vd} (λ y → trans (cong indicator (sym (image⇔span y))) (sym (bool _))))
     (trans (image-count h h-injective) (vectors-size q r))
+
+  -- Outside the span: #{x : x ∉ span(v)} + q^r = q^d (`outside-count`):
+  -- the number of vectors that extend v to an independent family of r + 1
+  -- (`LinearAlgebra.BasisExtension.extend`) is q^d − q^r.
+  outside-count : countF (λ x → ¬? (in-span-dec v x)) ℕ.+ q ^ r ≡ q ^ d
+  outside-count = trans (cong (countF (λ x → ¬? (in-span-dec v x)) ℕ.+_) (sym span-count))
+    (trans (complement {size (vectors q d)} (λ i → in-span-dec v (lookup (to (vectors q d) i)))) (vectors-size q d))
