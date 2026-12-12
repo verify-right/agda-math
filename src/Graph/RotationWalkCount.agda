@@ -5,7 +5,8 @@
 -- is A(u, v) = #{k : R(u, k) lands at v} (`adjacency`). Its t-th power
 -- (`adjacency-power`) satisfies
 --   Aᵗ(u, w) = #{ks ∈ Pᵗ : the walk from u along ks ends at w}
--- (`power-counts-walks`), Aˢ⁺ᵗ = Aˢ·Aᵗ (`power-+`), and `endpoint` agrees with the walk of
+-- (`power-counts-walks`), Aˢ⁺ᵗ = Aˢ·Aᵗ (`power-+`), rows of Aᵗ sum to dᵗ
+-- (`power-row`), and `endpoint` agrees with the walk of
 -- `Graph.RotationPower` (`endpoint-walk`). Proof: induction on t, swapping
 -- the sums over v and k and collapsing the indicator.
 -- Provenance: TauCeti 9843f4fa61c9aac863f258e8f4542716b8e7bc39,
@@ -17,8 +18,8 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 module Graph.RotationWalkCount {n d : ℕ} (R : Fin n × Fin d → Fin n × Fin d) where
 
 open import Data.Nat.Base using (zero; suc; _*_)
-open import Data.Nat.Properties using (+-0-commutativeMonoid; +-*-commutativeSemiring; *-comm; *-assoc)
-open import Data.Nat.Base using (_+_)
+open import Data.Nat.Properties using (+-0-commutativeMonoid; +-*-commutativeSemiring; *-comm; *-assoc; *-identityʳ)
+open import Data.Nat.Base using (_+_; _^_)
 open import Data.Fin.Properties using (_≟_)
 open import Data.Vec.Base using (Vec; []; _∷_; toList)
 open import Relation.Nullary using (does)
@@ -86,4 +87,30 @@ power-+ (suc s) t u w = begin
     ≡⟨ sum-cong-≋ {n} (λ v → trans (sum-cong-≋ {n} (λ x → sym (*-assoc (adjacency u x) _ _)))
          (sym (*-distribʳ-sum (adjacency-power t v w) (λ x → adjacency u x * adjacency-power s x v)))) ⟩
   sum (λ v → adjacency-power (suc s) u v * adjacency-power t v w) ∎
+  where open ≡-Reasoning
+
+private
+  ones : ∀ m → sum {m} (λ _ → 1) ≡ m
+  ones zero = refl
+  ones (suc m) = cong suc (ones m)
+
+  -- Σ_v [x = v] = 1.
+  indicator-total : ∀ x → sum (λ v → [ does (x ≟ v) ]) ≡ 1
+  indicator-total x = trans (sum-cong-≋ {n} (λ v → trans (cong [_] (does-⇔ sym sym (x ≟ v) (v ≟ x))) (sym (*-identityʳ _)))) (delta x (λ _ → 1))
+
+-- Each row of A sums to d, and each row of Aᵗ to dᵗ.
+adjacency-row : ∀ u → sum (adjacency u) ≡ d
+adjacency-row u = trans (∑-comm {n} {d} (λ v k → [ does (step u k ≟ v) ]))
+  (trans (sum-cong-≋ {d} (λ k → indicator-total (step u k))) (ones d))
+
+power-row : ∀ t u → sum (adjacency-power t u) ≡ d ^ t
+power-row zero u = indicator-total u
+power-row (suc t) u = begin
+  sum (λ w → sum (λ v → adjacency u v * adjacency-power t v w))
+    ≡⟨ ∑-comm {n} {n} (λ w v → adjacency u v * adjacency-power t v w) ⟩
+  sum (λ v → sum (λ w → adjacency u v * adjacency-power t v w))
+    ≡⟨ sum-cong-≋ {n} (λ v → trans (sym (*-distribˡ-sum (adjacency u v) (adjacency-power t v))) (cong (adjacency u v *_) (power-row t v))) ⟩
+  sum (λ v → adjacency u v * d ^ t)
+    ≡⟨ trans (sym (*-distribʳ-sum (d ^ t) (adjacency u))) (cong (_* d ^ t) (adjacency-row u)) ⟩
+  d * d ^ t ∎
   where open ≡-Reasoning
