@@ -24,40 +24,9 @@ import Data.Integer.Properties as ZP
 open import Combinatorics.Stirling ZP.+-*-commutativeRing using (S)
 open ≡-Reasoning
 
--- Σ_{j ≤ m} f j.
-Σ≤ : ℕ → (ℕ → ℕ) → ℕ
-Σ≤ zero f = f 0
-Σ≤ (suc m) f = Σ≤ m f + f (suc m)
+open import Combinatorics.SumUpTo
 
 private
-  Σ-cong : ∀ m {f g : ℕ → ℕ} → (∀ j → f j ≡ g j) → Σ≤ m f ≡ Σ≤ m g
-  Σ-cong zero e = e 0
-  Σ-cong (suc m) e = cong₂ _+_ (Σ-cong m e) (e (suc m))
-
-  Σ-+ : ∀ m (f g : ℕ → ℕ) → Σ≤ m (λ j → f j + g j) ≡ Σ≤ m f + Σ≤ m g
-  Σ-+ zero f g = refl
-  Σ-+ (suc m) f g = trans (cong (_+ (f (suc m) + g (suc m))) (Σ-+ m f g)) (shuffle (Σ≤ m f) (Σ≤ m g) _ _)
-    where
-    shuffle : ∀ a b c d → a + b + (c + d) ≡ a + c + (b + d)
-    shuffle = solve-∀
-
-  Σ-* : ∀ m a (f : ℕ → ℕ) → Σ≤ m (λ j → a * f j) ≡ a * Σ≤ m f
-  Σ-* zero a f = refl
-  Σ-* (suc m) a f = trans (cong (_+ a * f (suc m)) (Σ-* m a f)) (sym (NP.*-distribˡ-+ a (Σ≤ m f) _))
-
-  Σ-shift : ∀ m (f : ℕ → ℕ) → Σ≤ (suc m) f ≡ f 0 + Σ≤ m (λ j → f (suc j))
-  Σ-shift zero f = refl
-  Σ-shift (suc m) f = trans (cong (_+ f (suc (suc m))) (Σ-shift m f)) (NP.+-assoc (f 0) _ _)
-
-  Σ-zero : ∀ m → Σ≤ m (λ _ → 0) ≡ 0
-  Σ-zero zero = refl
-  Σ-zero (suc m) = cong (_+ 0) (Σ-zero m)
-
-  -- Σ_{j ≤ m} Σ_{k ≤ m'} f j k = Σ_{k ≤ m'} Σ_{j ≤ m} f j k.
-  Σ-swap : ∀ m m' (f : ℕ → ℕ → ℕ) → Σ≤ m (λ j → Σ≤ m' (f j)) ≡ Σ≤ m' (λ k → Σ≤ m (λ j → f j k))
-  Σ-swap zero m' f = refl
-  Σ-swap (suc m) m' f = trans (cong (_+ Σ≤ m' (f (suc m))) (Σ-swap m m' f)) (sym (Σ-+ m' _ _))
-
   S-vanish : ∀ n k → n < k → S n k ≡ 0
   S-vanish zero (suc k) _ = refl
   S-vanish (suc n) (suc k) (s≤s n<k) = cong₂ _+_ (S-vanish n k n<k)
@@ -175,9 +144,6 @@ touchard n x = begin
     where
     shuffle : ∀ p x y → p * (x * y) ≡ x * (p * y)
     shuffle = solve-∀
-    Σ-*ʳ : ∀ m a (f : ℕ → ℕ) → Σ≤ m (λ j → f j * a) ≡ Σ≤ m f * a
-    Σ-*ʳ zero a f = refl
-    Σ-*ʳ (suc m) a f = trans (cong (_+ f (suc m) * a) (Σ-*ʳ m a f)) (sym (NP.*-distribʳ-+ a (Σ≤ m f) _))
   -- As in `bell`: C(n, j)·Σ_{k ≤ n} = C(n, j)·Σ_{k ≤ j}.
   cut : ∀ j → choose n j * Σ≤ n (λ k → S j k * x ^ k) ≡ choose n j * T j x
   cut j with NP.≤-<-connex j n
