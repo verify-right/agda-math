@@ -5,7 +5,7 @@
 -- is A(u, v) = #{k : R(u, k) lands at v} (`adjacency`). Its t-th power
 -- (`adjacency-power`) satisfies
 --   Aᵗ(u, w) = #{ks ∈ Pᵗ : the walk from u along ks ends at w}
--- (`power-counts-walks`), and `endpoint` agrees with the walk of
+-- (`power-counts-walks`), Aˢ⁺ᵗ = Aˢ·Aᵗ (`power-+`), and `endpoint` agrees with the walk of
 -- `Graph.RotationPower` (`endpoint-walk`). Proof: induction on t, swapping
 -- the sums over v and k and collapsing the indicator.
 -- Provenance: TauCeti 9843f4fa61c9aac863f258e8f4542716b8e7bc39,
@@ -17,14 +17,15 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 module Graph.RotationWalkCount {n d : ℕ} (R : Fin n × Fin d → Fin n × Fin d) where
 
 open import Data.Nat.Base using (zero; suc; _*_)
-open import Data.Nat.Properties using (+-0-commutativeMonoid; +-*-commutativeSemiring; *-comm)
+open import Data.Nat.Properties using (+-0-commutativeMonoid; +-*-commutativeSemiring; *-comm; *-assoc)
+open import Data.Nat.Base using (_+_)
 open import Data.Fin.Properties using (_≟_)
 open import Data.Vec.Base using (Vec; []; _∷_; toList)
 open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Algebra.Properties.CommutativeMonoid.Sum +-0-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
 open import Algebra.Bundles using (CommutativeSemiring)
-open import Algebra.Properties.Semiring.Sum (CommutativeSemiring.semiring +-*-commutativeSemiring) using (*-distribʳ-sum)
+open import Algebra.Properties.Semiring.Sum (CommutativeSemiring.semiring +-*-commutativeSemiring) using (*-distribʳ-sum; *-distribˡ-sum)
 open import Combinatorics.IndependentDraws +-*-commutativeSemiring using (delta)
 open import Counting.Finite using (does-⇔)
 open import Counting.FreeOrbits using ([_])
@@ -71,3 +72,18 @@ power-counts-walks (suc t) u w = begin
   collapse : ∀ x → sum (λ v → [ does (x ≟ v) ] * adjacency-power t v w) ≡ walks t x w
   collapse x = trans (sum-cong-≋ {n} (λ v → cong (λ b → [ b ] * adjacency-power t v w) (does-⇔ sym sym (x ≟ v) (v ≟ x))))
     (trans (delta x (λ v → adjacency-power t v w)) (power-counts-walks t x w))
+
+-- Chapman–Kolmogorov: A^(s+t)(u, w) = Σ_v Aˢ(u, v)·Aᵗ(v, w).
+power-+ : ∀ s t u w → adjacency-power (s + t) u w ≡ sum (λ v → adjacency-power s u v * adjacency-power t v w)
+power-+ zero t u w = sym (trans (sum-cong-≋ {n} (λ v → cong (λ b → [ b ] * adjacency-power t v w) (does-⇔ sym sym (u ≟ v) (v ≟ u))))
+  (delta u (λ v → adjacency-power t v w)))
+power-+ (suc s) t u w = begin
+  sum (λ x → adjacency u x * adjacency-power (s + t) x w)
+    ≡⟨ sum-cong-≋ {n} (λ x → trans (cong (adjacency u x *_) (power-+ s t x w)) (*-distribˡ-sum (adjacency u x) (λ v → adjacency-power s x v * adjacency-power t v w))) ⟩
+  sum (λ x → sum (λ v → adjacency u x * (adjacency-power s x v * adjacency-power t v w)))
+    ≡⟨ ∑-comm {n} {n} (λ x v → adjacency u x * (adjacency-power s x v * adjacency-power t v w)) ⟩
+  sum (λ v → sum (λ x → adjacency u x * (adjacency-power s x v * adjacency-power t v w)))
+    ≡⟨ sum-cong-≋ {n} (λ v → trans (sum-cong-≋ {n} (λ x → sym (*-assoc (adjacency u x) _ _)))
+         (sym (*-distribʳ-sum (adjacency-power t v w) (λ x → adjacency u x * adjacency-power s x v)))) ⟩
+  sum (λ v → adjacency-power (suc s) u v * adjacency-power t v w) ∎
+  where open ≡-Reasoning
