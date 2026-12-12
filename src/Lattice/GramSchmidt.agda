@@ -16,7 +16,9 @@ module Lattice.GramSchmidt {r ℓ} (R : CommutativeRing r ℓ) where
 open CommutativeRing R hiding (zero)
 open import Level using (_⊔_)
 open import Data.Nat.Base using (ℕ; zero; suc)
-open import Data.Fin.Base using (Fin; zero; suc; inject₁; fromℕ)
+open import Data.Fin.Base using (Fin; zero; suc; inject₁; fromℕ; toℕ)
+import Data.Nat.Base as ℕ
+import Data.Nat.Properties as ℕP
 import Data.Fin.Properties as FP
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality as E using (_≡_; _≢_)
@@ -160,6 +162,51 @@ module Orthogonalize (D : Division) {v} {V : Set v} (F : Form V) where
           (reduce-orthogonal a star (orthogonal a (λ i → b (inject₁ i))) _ y)
     where star = gram-schmidt (λ i → b (inject₁ i))
   ... | new | new = ⊥-elim (ne E.refl)
+
+  -- Reducing u against c does not change ⟨u, w⟩ when w ⟂ c.
+  reduce-preserves : ∀ {k} (c : Fin k → V) u w → (∀ l → ⟨ c l , w ⟩ ≈ 0#) → ⟨ reduce c u , w ⟩ ≈ ⟨ u , w ⟩
+  reduce-preserves {k} c u w ⊥w = begin
+    ⟨ reduce c u , w ⟩ ≈⟨ subtract _ _ _ ⟩
+    ⟨ u , w ⟩ - ⟨ vsum (λ j → coefficient u (c j) ⊙ c j) , w ⟩
+      ≈⟨ +-cong refl (-‿cong (trans (vsum-form {k} (λ j → coefficient u (c j) ⊙ c j) w)
+           (trans (sum-cong-≋ {k} (λ j → trans (scale _ _ _) (trans (*-cong refl (⊥w j)) (zeroʳ _)))) (sum-zero k)))) ⟩
+    ⟨ u , w ⟩ - 0# ≈⟨ trans (+-cong refl (sym (-0≈0))) (+-identityʳ _) ⟩
+    ⟨ u , w ⟩ ∎
+    where
+    -0≈0 : 0# ≈ - 0#
+    -0≈0 = sym (trans (sym (+-identityˡ (- 0#))) (-‿inverseʳ 0#))
+
+  -- If w ⟂ b*ₗ for all l ≤ i, then w ⟂ bᵢ: bᵢ lies in the span of
+  -- b*₀, …, b*ᵢ. In particular ⟨bᵢ, b*ⱼ⟩ = 0 for i < j.
+  input-orthogonal : ∀ {k} (b : Fin k → V) i w →
+    (∀ l → toℕ l ℕ.≤ toℕ i → ⟨ gram-schmidt b l , w ⟩ ≈ 0#) → ⟨ b i , w ⟩ ≈ 0#
+  input-orthogonal {zero} b () w h
+  input-orthogonal {suc k} b i w h with view i
+  ... | old x = input-orthogonal (λ l → b (inject₁ l)) x w
+        (λ l l≤x → trans (reflexive (E.cong (λ t → ⟨ t , w ⟩) (E.sym (snoc-old star _ l))))
+          (h (inject₁ l) (E.subst₂ ℕ._≤_ (E.sym (FP.toℕ-inject₁ l)) (E.sym (FP.toℕ-inject₁ x)) l≤x)))
+    where star = gram-schmidt (λ i → b (inject₁ i))
+  ... | new = begin
+    ⟨ b (fromℕ k) , w ⟩ ≈⟨ sym (reduce-preserves star (b (fromℕ k)) w star⊥) ⟩
+    ⟨ reduce star (b (fromℕ k)) , w ⟩ ≈⟨ trans (reflexive (E.cong (λ t → ⟨ t , w ⟩) (E.sym (snoc-new star _)))) (h (fromℕ k) ℕP.≤-refl) ⟩
+    0# ∎
+    where
+    star = gram-schmidt (λ i → b (inject₁ i))
+    star⊥ : ∀ l → ⟨ star l , w ⟩ ≈ 0#
+    star⊥ l = trans (reflexive (E.cong (λ t → ⟨ t , w ⟩) (E.sym (snoc-old star _ l))))
+      (h (inject₁ l) (E.subst (ℕ._≤ toℕ (fromℕ k)) (E.sym (FP.toℕ-inject₁ l))
+        (E.subst (toℕ l ℕ.≤_) (E.sym (FP.toℕ-fromℕ k)) (ℕP.<⇒≤ (FP.toℕ<n l)))))
+
+  -- ⟨bᵢ, b*ᵢ⟩ = ⟨b*ᵢ, b*ᵢ⟩.
+  diagonal : Anisotropic → ∀ {k} (b : Fin k → V) i → ⟨ b i , gram-schmidt b i ⟩ ≈ ⟨ gram-schmidt b i , gram-schmidt b i ⟩
+  diagonal a {zero} b ()
+  diagonal a {suc k} b i with view i
+  ... | old x = E.subst (λ t → ⟨ b (inject₁ x) , t ⟩ ≈ ⟨ t , t ⟩) (E.sym (snoc-old star _ x)) (diagonal a (λ l → b (inject₁ l)) x)
+    where star = gram-schmidt (λ i → b (inject₁ i))
+  ... | new = E.subst (λ t → ⟨ b (fromℕ k) , t ⟩ ≈ ⟨ t , t ⟩) (E.sym (snoc-new star _))
+      (sym (reduce-preserves star (b (fromℕ k)) (reduce star (b (fromℕ k)))
+        (λ l → trans (symmetric _ _) (reduce-orthogonal a star (orthogonal a (λ i → b (inject₁ i))) _ l))))
+    where star = gram-schmidt (λ i → b (inject₁ i))
 
 ------------------------------------------------------------------------
 -- The standard dot product on Rⁿ.
