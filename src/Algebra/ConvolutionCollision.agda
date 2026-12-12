@@ -14,7 +14,9 @@
 -- antisymmetric order with q ≥ 0, C(p * q) = C(p) forces
 -- q(y)q(y′)·Σ_z (p(z ⊖ y) − p(z ⊖ y′))² = 0 for all y, y′
 -- (`equal⇒invariant`), which in an ordered field means invariance on the
--- support. The stabilizer subgroup is not constructed here.
+-- support; over ℚ that strengthening is `Algebra.ConvolutionCollisionEquality`
+-- (`equality`, `self-uniform`, `support-affine`). The stabilizer subgroup is
+-- not constructed here.
 -- Source: pfr 33488bf, PFR/ForMathlib/Entropy/Group.lean,
 --   `max_entropy_le_entropy_add` (entropy analogue); PFR/HundredPercent.lean
 --   (zero-gap classification). The collision identity is an elementary
