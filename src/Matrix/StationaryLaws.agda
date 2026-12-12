@@ -19,7 +19,7 @@ open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.Fin.Base using (Fin)
 open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum-cong-≋; ∑-comm; ∑-distrib-+)
-open import Matrix.Base semiring using (Matrix; _·_; I; delta-right)
+open import Matrix.Base semiring using (Matrix; _·_; I; delta-right; delta-left)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; con)
 open import Data.Integer.Base using (+_)
@@ -97,3 +97,10 @@ module _ {n : ℕ} where
     t * π y + (1# - t) * π y
       ≈⟨ solve 2 (λ t p → t :* p :+ (con (+ 1) :- t) :* p := p) refl t (π y) ⟩
     π y ∎
+
+  rows-identity : Rows I
+  rows-identity x = trans (sum-cong-≋ {n} (λ y → sym (*-identityʳ (I x y)))) (delta-left x (λ _ → 1#))
+
+  rows-power : ∀ M → Rows M → ∀ k → Rows (power k M)
+  rows-power M rM zero = rows-identity
+  rows-power M rM (suc k) = rows-· M (power k M) rM (rows-power M rM k)
