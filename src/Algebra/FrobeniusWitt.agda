@@ -12,7 +12,12 @@
 -- satisfies p·P_p(a,b) = (a+b)ᵖ − aᵖ − bᵖ), the values on integers are
 --   w(n) = −(Σ_{i<n} P(1, i))·w(p)                     (`SumRule.w-integer`),
 -- which is w(n) = ((n − nᵖ)/p)·w(p) for P = P_p, without dividing by p.
--- Not formalized: p·w(a) = 0 and the factorization through A/p².
+-- If moreover P(hx, hy) = hᵖ·P(x, y), computing w(n·a) by the sum rule
+-- (`Torsion.w-multiple`) and by the product rule gives
+--   n·w(a) = nᵖ·w(a)                                    (`Torsion.torsion`),
+-- Saito's (n − nᵖ)·w(a) = 0; for n = p, p·w(a) = pᵖ·w(a).
+-- Not formalized: p·w(a) = 0 itself (needs 1 − p^(p−1) invertible, true
+-- in ℤ_(p)) and the factorization through A/p².
 -- Reference: K. Saito, "Frobenius–Witt differentials" (arXiv:2203.04787),
 -- Definition 1.1 and Lemma 1.2; Dupuy–Katz–Rabinoff–Zureick-Brown,
 -- "Total p-differentials on schemes over Z/p²" (use C_p = −P_p).
@@ -131,3 +136,63 @@ module SumRule (P : Carrier → Carrier → Carrier) (w : Carrier → Carrierᴹ
     -ᴹ (carries n *ₗ wp +ᴹ P 1# ⟦ n ⟧ *ₗ wp) ≈⟨ -ᴹ‿cong (≈ᴹ-trans (+ᴹ-comm _ _) (≈ᴹ-sym (*ₗ-distribʳ wp _ _))) ⟩
     -ᴹ ((P 1# ⟦ n ⟧ + carries n) *ₗ wp) ∎
     where wp = w ⟦ p ⟧
+
+  -- With the product rule and homogeneity P(h·x, h·y) = hᵖ·P(x, y):
+  module Torsion (w-* : ∀ a b → w (a * b) ≈ᴹ (b ^ p) *ₗ w a +ᴹ (a ^ p) *ₗ w b)
+    (homogeneous : ∀ h x y → P (h * x) (h * y) ≈ (h ^ p) * P x y)
+    (P-cong : ∀ {x x′ y y′} → x ≈ x′ → y ≈ y′ → P x y ≈ P x′ y′)
+    (w-cong : ∀ {a b} → a ≈ b → w a ≈ᴹ w b) where
+
+
+    private
+      wp = w ⟦ p ⟧
+      neg-scale : ∀ s m → s *ₗ (-ᴹ m) ≈ᴹ -ᴹ (s *ₗ m)
+      neg-scale s m = begin
+        s *ₗ (-ᴹ m) ≈⟨ ≈ᴹ-sym (+ᴹ-identityʳ _) ⟩
+        s *ₗ (-ᴹ m) +ᴹ 0ᴹ ≈⟨ +ᴹ-congˡ (≈ᴹ-sym (-ᴹ‿inverseʳ (s *ₗ m))) ⟩
+        s *ₗ (-ᴹ m) +ᴹ (s *ₗ m +ᴹ -ᴹ (s *ₗ m)) ≈⟨ ≈ᴹ-sym (+ᴹ-assoc _ _ _) ⟩
+        (s *ₗ (-ᴹ m) +ᴹ s *ₗ m) +ᴹ -ᴹ (s *ₗ m) ≈⟨ +ᴹ-congʳ (≈ᴹ-trans (≈ᴹ-sym (*ₗ-distribˡ s (-ᴹ m) m))
+             (≈ᴹ-trans (*ₗ-congˡ (-ᴹ‿inverseˡ m)) (*ₗ-zeroʳ s))) ⟩
+        0ᴹ +ᴹ -ᴹ (s *ₗ m) ≈⟨ +ᴹ-identityˡ _ ⟩
+        -ᴹ (s *ₗ m) ∎
+
+    -- w(n·a) = n·w(a) − aᵖ·(Σ_{i<n} P(1, i))·w(p), by the sum rule.
+    w-multiple : ∀ n a → w (⟦ n ⟧ * a) ≈ᴹ (n × w a) +ᴹ -ᴹ (((a ^ p) * carries n) *ₗ wp)
+    w-multiple zero a = begin
+      w (0# * a) ≈⟨ ≈ᴹ-trans (w-cong (zeroˡ a)) w-zero ⟩
+      0ᴹ ≈⟨ ≈ᴹ-sym (-ᴹ‿inverseʳ 0ᴹ) ⟩
+      0ᴹ +ᴹ -ᴹ 0ᴹ ≈⟨ +ᴹ-congˡ (-ᴹ‿cong (≈ᴹ-sym (≈ᴹ-trans (*ₗ-congʳ (zeroʳ _)) (*ₗ-zeroˡ wp)))) ⟩
+      0ᴹ +ᴹ -ᴹ (((a ^ p) * 0#) *ₗ wp) ∎
+    w-multiple (suc n) a = begin
+      w ((1# + ⟦ n ⟧) * a) ≈⟨ w-cong (trans (distribʳ a 1# ⟦ n ⟧) (+-cong (*-identityˡ a) refl)) ⟩
+      w (a + ⟦ n ⟧ * a) ≈⟨ w-+ a (⟦ n ⟧ * a) ⟩
+      (w a +ᴹ w (⟦ n ⟧ * a)) +ᴹ -ᴹ (P a (⟦ n ⟧ * a) *ₗ wp) ≈⟨ +ᴹ-cong (+ᴹ-congˡ (w-multiple n a)) (-ᴹ‿cong (*ₗ-congʳ carry)) ⟩
+      (w a +ᴹ ((n × w a) +ᴹ -ᴹ C)) +ᴹ -ᴹ D ≈⟨ +ᴹ-congʳ (≈ᴹ-sym (+ᴹ-assoc _ _ _)) ⟩
+      ((w a +ᴹ n × w a) +ᴹ -ᴹ C) +ᴹ -ᴹ D ≈⟨ +ᴹ-assoc _ _ _ ⟩
+      (suc n × w a) +ᴹ (-ᴹ C +ᴹ -ᴹ D) ≈⟨ +ᴹ-congˡ (≈ᴹ-trans (⁻¹-∙-comm C D) (-ᴹ‿cong (≈ᴹ-trans (+ᴹ-comm C D) (≈ᴹ-sym (*ₗ-distribʳ wp _ _))))) ⟩
+      (suc n × w a) +ᴹ -ᴹ (((a ^ p) * P 1# ⟦ n ⟧ + (a ^ p) * carries n) *ₗ wp)
+        ≈⟨ +ᴹ-congˡ (-ᴹ‿cong (*ₗ-congʳ (sym (distribˡ (a ^ p) _ _)))) ⟩
+      (suc n × w a) +ᴹ -ᴹ (((a ^ p) * carries (suc n)) *ₗ wp) ∎
+      where
+      C = ((a ^ p) * carries n) *ₗ wp
+      D = ((a ^ p) * P 1# ⟦ n ⟧) *ₗ wp
+      carry : P a (⟦ n ⟧ * a) ≈ (a ^ p) * P 1# ⟦ n ⟧
+      carry = trans (P-cong (sym (*-identityʳ a)) (*-comm ⟦ n ⟧ a)) (homogeneous a 1# ⟦ n ⟧)
+
+    -- n·w(a) = nᵖ·w(a), i.e. (n − nᵖ)·w(a) = 0.
+    torsion : ∀ n a → n × w a ≈ᴹ (⟦ n ⟧ ^ p) *ₗ w a
+    torsion n a = begin
+      n × w a ≈⟨ ≈ᴹ-sym (≈ᴹ-trans (+ᴹ-assoc _ _ _) (≈ᴹ-trans (+ᴹ-congˡ (-ᴹ‿inverseˡ X)) (+ᴹ-identityʳ _))) ⟩
+      (n × w a +ᴹ -ᴹ X) +ᴹ X ≈⟨ +ᴹ-congʳ (≈ᴹ-trans (≈ᴹ-sym (w-multiple n a)) by-product) ⟩
+      (-ᴹ X +ᴹ Y) +ᴹ X ≈⟨ ≈ᴹ-trans (+ᴹ-congʳ (+ᴹ-comm _ _)) (+ᴹ-assoc _ _ _) ⟩
+      Y +ᴹ (-ᴹ X +ᴹ X) ≈⟨ ≈ᴹ-trans (+ᴹ-congˡ (-ᴹ‿inverseˡ X)) (+ᴹ-identityʳ Y) ⟩
+      Y ∎
+      where
+      X = ((a ^ p) * carries n) *ₗ wp
+      Y = (⟦ n ⟧ ^ p) *ₗ w a
+      by-product : w (⟦ n ⟧ * a) ≈ᴹ -ᴹ X +ᴹ Y
+      by-product = begin
+        w (⟦ n ⟧ * a) ≈⟨ w-* ⟦ n ⟧ a ⟩
+        (a ^ p) *ₗ w ⟦ n ⟧ +ᴹ Y ≈⟨ +ᴹ-congʳ (*ₗ-congˡ (w-integer n)) ⟩
+        (a ^ p) *ₗ (-ᴹ (carries n *ₗ wp)) +ᴹ Y ≈⟨ +ᴹ-congʳ (≈ᴹ-trans (neg-scale _ _) (-ᴹ‿cong (≈ᴹ-sym (*ₗ-assoc _ _ wp)))) ⟩
+        -ᴹ X +ᴹ Y ∎

@@ -44,3 +44,10 @@ sum-rule = from-yes (all? λ a → all? λ b → w (a + b) ≟ (w a + w b) + - (
 
 -- w(3) = −(P(1,0) + P(1,1) + P(1,2))·w(2) = −3·2 = 2 in ℤ/4.
 integer-three = SumRule.w-integer (λ a b → a * b) w sum-rule refl refl 3
+
+-- P₂(hx, hy) = h²·P₂(x, y), so `torsion` applies: 3·w(a) = 3²·w(a).
+homogeneous : ∀ h x y → (h * x) * (h * y) ≡ (h ^ p) * (x * y)
+homogeneous = from-yes (all? λ h → all? λ x → all? λ y → (h * x) * (h * y) ≟ (h ^ p) * (x * y))
+
+three-torsion = SumRule.Torsion.torsion (λ a b → a * b) w sum-rule refl refl
+  product-rule homogeneous (λ { refl refl → refl }) (cong w) 3 2F
