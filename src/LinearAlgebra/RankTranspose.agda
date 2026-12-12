@@ -132,13 +132,14 @@ module Split {m n} (A : Matrix m n) where
   EP≡I i l = trans (dot-col (E i) (pivot-column R l))
     (trans (sym (dot-col (λ l′ → E i (pivot-column R l′)) l)) (unit R i (λ l′ → Id k l′ l)))
 
+  I≡DAP : ∀ i l → Id k i l ≡ ((D ∙ A) ∙ P) i l
+  I≡DAP i l = trans (sym (EP≡I i l)) (sum-cong-≋ (λ j → cong (_* P j l) (E≡DA i j)))
+
   rank-pivots : Solve.rank A ≡ k
   rank-pivots = ≤-antisym upper lower
     where
     upper : Solve.rank A ≤ k
     upper = ≤-trans (≤-reflexive (rank-cong A≡CE)) (≤-trans (Product.rank-productʳ C E) (rank≤columns C))
-    I≡DAP : ∀ i l → Id k i l ≡ ((D ∙ A) ∙ P) i l
-    I≡DAP i l = trans (sym (EP≡I i l)) (sum-cong-≋ (λ j → cong (_* P j l) (E≡DA i j)))
     lower : k ≤ Solve.rank A
     lower = ≤-trans (≤-reflexive (sym (rank-identity k)))
       (≤-trans (≤-reflexive (rank-cong I≡DAP)) (≤-trans (Product.rank-productʳ (D ∙ A) P) (rank-product D A)))
