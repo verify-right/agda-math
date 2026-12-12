@@ -7,7 +7,8 @@
 -- (`combo-sub`), so c = c′. Its image is exactly the span, so by
 -- `Counting.InjectiveImage.image-count` and the table counting of
 -- `Counting.FunctionCount`,
---   #{x ∈ 𝔽_q^d : x ∈ span(v)} = q^r                              (`span-count`).
+--   #{x ∈ 𝔽_q^d : x ∈ span(v)} = q^r                              (`span-count`),
+-- and every translate a + span(v) has q^r points (`affine-count`).
 -- Reference: S. Lang, Linear Algebra, 3rd ed., Ch. I §5; R. Lidl,
 -- H. Niederreiter, Finite Fields (1997), §1 (|V| = q^dim V).
 open import Algebra.Structures using (IsCommutativeRing)
@@ -148,3 +149,25 @@ module _ {r d : ℕ} (e : Row d) (v : Fin r → Row d) where
       where
       neg-one-mul : ∀ x → - 1# * x ≡ - x
       neg-one-mul x = trans (sym (RingP.-‿distribˡ-* (CommutativeRing.ring Field) 1# x)) (cong -_ (*-identityˡ x))
+
+-- Affine subspaces: #{x : x − a ∈ span(v)} = q^r (`affine-count`), by
+-- transporting `span-count` along the translation x ↦ x − a
+-- (`Counting.FunctionCount.countF-bijection`).
+module _ {r d : ℕ} (v : Fin r → Row d) (indep : Independent v) (a : Row d) where
+  open import Counting.FunctionCount using (countF-bijection)
+
+  private
+    sub add : Row d → Row d
+    sub x j = x j + - a j
+    add y j = y j + a j
+
+    in-span-resp : ∀ {y y′ : Row d} → (∀ j → y j ≡ y′ j) → InSpan v y → InSpan v y′
+    in-span-resp e (c , s) = c , λ j → trans (s j) (e j)
+
+  affine-count : countF (λ x → in-span-dec v (sub x)) ≡ q ^ r
+  affine-count = trans (countF-bijection (λ x → in-span-dec v (sub x)) (in-span-dec v) sub add
+      (λ e j → cong (_+ - a j) (e j)) (λ e j → cong (_+ a j) (e j))
+      (λ y j → solve 2 (λ y a → (y :+ a) :+ :- a := y) refl (y j) (a j))
+      (λ x j → solve 2 (λ x a → (x :+ :- a) :+ a := x) refl (x j) (a j))
+      in-span-resp (λ x p → p) (λ x p → p))
+    (span-count v indep)
