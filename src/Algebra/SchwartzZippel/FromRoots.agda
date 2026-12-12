@@ -91,3 +91,12 @@ open Lift (_≈ 0#) (_≈? 0#) public using (IsZero; isZero?)
 schwartz-zippel : ∀ k {d} (f : MPoly k d) → ¬ IsZero f → (S : List Carrier) → AllPairs Sep S →
   length S ℕ.* zeros (evalM f) (grid S k) ≤ k ℕ.* d ℕ.* length S ^ k
 schwartz-zippel k f nz S sep = Lift.lifted (_≈ 0#) (_≈? 0#) S (λ v nz′ → univariate v nz′ S sep) k f nz
+
+-- A nonzero f of individual degree < |S| has a point of Sᵏ where it is
+-- nonzero; equivalently, f vanishing on all of Sᵏ is the zero polynomial.
+open import Data.List.Membership.Propositional using (_∈_)
+
+nonzero-point : ∀ k {d} (f : MPoly k d) → ¬ IsZero f → (S : List Carrier) → AllPairs Sep S → d ℕ.< length S →
+  Σ (Vec Carrier k) λ xs → VAll.All (_∈ S) xs × ¬ (evalM f xs ≈ 0#)
+nonzero-point k f nz S sep d<s = Lift.nonvanishing (_≈ 0#) (_≈? 0#) S (λ v nz′ → univariate v nz′ S sep) k f d<s nz
+

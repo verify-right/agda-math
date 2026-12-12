@@ -8,8 +8,8 @@ module Algebra.SchwartzZippelExample where
 open import Data.Fin.Base using (Fin)
 open import Data.Fin.Patterns using (0F; 1F; 2F)
 open import Data.Fin.Properties using (_≟_)
-open import Data.Nat.Base using (_≤_; _*_)
-open import Data.Product.Base using (_,_)
+open import Data.Nat.Base using (_≤_; _*_; s≤s; z≤n)
+open import Data.Product.Base using (_,_; proj₁)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Data.List.Base using (List; _∷_; [])
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
@@ -45,3 +45,8 @@ five-zeros = refl
 bound : 3 * 5 ≤ 18
 bound = schwartz-zippel 2 xy (λ { (_ , ((_ , (() , _)) , _)) }) S
   (((λ ()) A.∷ (λ ()) A.∷ A.[]) ∷ ((λ ()) A.∷ A.[]) ∷ A.[] ∷ [])
+
+-- Degree 1 < |S| = 3, so xy has a nonzero point of S², found constructively.
+point : nonzero-point 2 xy (λ { (_ , ((_ , (() , _)) , _)) }) S
+  (((λ ()) A.∷ (λ ()) A.∷ A.[]) ∷ ((λ ()) A.∷ A.[]) ∷ A.[] ∷ []) (s≤s (s≤s z≤n)) .proj₁ ≡ 1F V.∷ 1F V.∷ V.[]
+point = refl

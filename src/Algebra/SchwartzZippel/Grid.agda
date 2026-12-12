@@ -11,6 +11,12 @@
 -- Step: write f = Σᵢ gᵢ(xs)·xⁱ and fix a coefficient g ∉ N. For each xs the
 -- slice has ≤ d points in N unless g(xs) ∈ N, when it has ≤ s; sum over xs
 -- and apply induction to g.
+-- `nonvanishing`: if moreover d < |S|, a nonzero f has an explicit point of
+-- Sᵏ outside N (induction: the chosen coefficient gives xs, then the
+-- univariate bound leaves a non-null x ∈ S). Over a domain this is the
+-- vanishing lemma: individual degree < |S| and f = 0 on Sᵏ ⇒ f = 0
+-- (TauCeti `ker_evalₗ_restrictDegree_natCard_sub_one_eq_bot`, S = 𝔽_q;
+-- Alon, Combinatorial Nullstellensatz (1999), Lemma 2.1).
 -- Instances: `Algebra.SchwartzZippel` (domains, N = (_≈ 0#)) and
 -- `Algebra.GaloisSchwartzZippel` (N(a) = φ(a) ≈ 0 for φ into a domain).
 open import Algebra.Bundles using (CommutativeRing)
@@ -30,6 +36,8 @@ open import Data.Vec.Relation.Unary.All as VAll using ([]; _∷_)
 open import Relation.Nullary using (¬_; Dec; yes; no; does)
 open import Relation.Nullary.Decidable using (_×?_)
 open import Data.Unit.Polymorphic using (⊤; tt)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Unary using () renaming (Decidable to Decidable₁)
 open import Relation.Binary.PropositionalEquality as P using (_≡_)
 import Algebra.Bundles
@@ -202,3 +210,25 @@ module Lift {ν} (N : Carrier → Set ν) (N? : Decidable₁ N) where
       slice : ∀ xs → nulls (λ x → evalM (poly cs) (x ∷ xs)) S ≤ d ℕ.+ s ℕ.* [ does (N? (evalM g xs)) ]
       slice xs = slice′ xs (N? (evalM g xs))
 
+
+    -- Fewer nulls than points: some point of S is not a null.
+    private
+      non-null : (g : Carrier → Carrier) → ∀ xs → nulls g xs ℕ.< length xs → Σ Carrier λ x → x ∈ xs × ¬ N (g x)
+      non-null g [] ()
+      non-null g (x ∷ xs) lt with N? (g x)
+      ... | no ¬n = x , here P.refl , ¬n
+      ... | yes _ = let (y , y∈ , ¬n) = non-null g xs (ℕP.≤-pred lt) in y , there y∈ , ¬n
+
+    -- If d < |S|, a nonzero f has a point of Sᵏ outside N (constructive
+    -- witness; for N = (_≈ 0#) over a domain: a polynomial of individual
+    -- degree < |S| vanishing on Sᵏ is zero).
+    nonvanishing : ∀ k {d} (f : MPoly k d) → d ℕ.< length S → ¬ IsZero f →
+      Σ (Vec Carrier k) λ xs → VAll.All (_∈ S) xs × ¬ N (evalM f xs)
+    nonvanishing zero (const c) _ nz = [] , [] , nz
+    nonvanishing (suc k) {d} (poly cs) d<s nz =
+      let (i , nz-g) = find cs nz
+          (xs , xs∈ , ¬n) = nonvanishing k (lookup cs i) d<s nz-g
+          v = Vec.map (λ h → evalM h xs) cs
+          bound = univariate v (λ all → ¬n (coefficient cs xs i all))
+          (x , x∈ , ¬nx) = non-null (V.eval v) S (ℕP.≤-<-trans bound d<s)
+      in x ∷ xs , x∈ ∷ xs∈ , ¬nx
