@@ -7,6 +7,7 @@ module Algebra.HenselStepExample where
 open import Data.Integer.Base using (ℤ; +_; -[1+_]; _+_; _*_)
 import Data.Integer.Properties as ℤP
 open import Data.Vec.Base using (_∷_; [])
+open import Data.Product.Base using (_×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Algebra.HenselStep ℤP.+-*-commutativeRing
 
@@ -30,3 +31,14 @@ newton-point : step f -[1+ 38 ] (+ 49) (+ 49) (+ 1) (+ 31) (+ 27) -[1+ 42 ] + -[
 newton-point = refl
 
 newton-step = newton f -[1+ 38 ] (+ 49) (+ 31) (+ 27) -[1+ 42 ] refl refl
+
+-- Two iterations with the fixed inverse v = 6 of f′(3) mod 7:
+-- 3 ↦ −39 ↦ −9153, a root of x² − 2 modulo 7³ (residual 244249).
+start : Lifted f (+ 7) (+ 6) 1
+start = record { point = + 3 ; residual = + 1 ; unit-error = + 5 ; is-root = refl ; is-unit = refl }
+
+cube : Lifted f (+ 7) (+ 6) 3
+cube = hensel f (+ 7) (+ 6) 2 0 start
+
+cube-point : _≡_ {A = ℤ × ℤ} (Lifted.point cube , Lifted.residual cube) (-[1+ 9152 ] , + 244249)
+cube-point = refl

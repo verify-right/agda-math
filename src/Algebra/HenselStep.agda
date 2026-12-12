@@ -15,7 +15,8 @@
 -- With π = q, q′ = 1 the root modulo q becomes a root modulo q² (`newton`).
 -- Instances: ℤ with π = p (Hensel's lemma for simple roots), Galois rings
 -- GR(pᵉ, r) with π = p. Iterating the step lifts a simple root modulo p to
--- any power of p; v may be kept fixed, because f′(a + h) ≡ f′(a) mod π.
+-- any power of p; v may be kept fixed, because f′(a + h) ≡ f′(a) mod π
+-- (`unit-step`, from Taylor's formula for D^[1] f); `hensel` iterates.
 -- Reference: Neukirch, Algebraic Number Theory, Ch. II, Lemma 4.6
 -- (Hensel's lemma); Lang, Algebra, Ch. XII, §7. Related: Mathlib
 -- `hensels_lemma` (p-adic integers; classical analytic statement).
@@ -23,7 +24,8 @@ open import Algebra.Bundles using (CommutativeRing)
 module Algebra.HenselStep {c ℓ} (R : CommutativeRing c ℓ) where
 
 open CommutativeRing R
-open import Data.Nat.Base using (ℕ; suc)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc)
+import Level
 open import Data.Fin.Base using (Fin)
 open import Data.Vec.Base using (Vec; tabulate; _∷_)
 open import Relation.Binary.Reasoning.Setoid setoid
@@ -75,3 +77,61 @@ module _ {n} (f : Vec Carrier (suc (suc n))) (a : Carrier) where
   newton : ∀ q t v w → eval f a ≈ q * t → derivative * v ≈ 1# + q * w →
     eval f (step q q 1# t v w + a) ≈ (q * q) * witness q q 1# t v w
   newton q t v w = lift q q 1# t v w (sym (*-identityʳ q))
+
+------------------------------------------------------------------------
+-- Iteration with a fixed approximate inverse v.
+
+-- πᵏ.
+pow : Carrier → ℕ → Carrier
+pow π zero = 1#
+pow π (suc k) = π * pow π k
+
+module _ {n} (f : Vec Carrier (suc (suc n))) where
+
+  -- f′(a + h) = f′(a) + h·T(a, h), Taylor's formula for D^[1] f.
+  derivative-tail : Carrier → Carrier → Carrier
+  derivative-tail a h = eval (tabulate (λ (i : Fin (suc n)) →
+    eval (H.hasse (suc (Data.Fin.Base.toℕ i)) (H.hasse 1 f)) a)) h
+    where import Data.Fin.Base
+
+  derivative-expansion : ∀ a h → derivative f (h + a) ≈ derivative f a + h * derivative-tail a h
+  derivative-expansion a h = sym (H.taylor a (H.hasse 1 f) h)
+
+  -- After a step of size h = −(π·q′·t·v), v still inverts f′ modulo π.
+  unit-step : ∀ π q′ t v w a → derivative f a * v ≈ 1# + π * w →
+    derivative f (step f a π (π * q′) q′ t v w + a) * v
+      ≈ 1# + π * (w - q′ * (t * (v * (v * derivative-tail a (step f a π (π * q′) q′ t v w)))))
+  unit-step π q′ t v w a unit = begin
+    derivative f (h + a) * v ≈⟨ *-cong (derivative-expansion a h) refl ⟩
+    (derivative f a + h * T) * v
+      ≈⟨ solve 7 (λ d q′ π t v w e → (d :+ (:- (π :* q′ :* t :* v)) :* e) :* v
+                  := d :* v :- π :* (q′ :* (t :* (v :* (v :* e))))) refl
+           (derivative f a) q′ π t v w T ⟩
+    derivative f a * v - π * (q′ * (t * (v * (v * T)))) ≈⟨ +-cong unit refl ⟩
+    1# + π * w - π * (q′ * (t * (v * (v * T))))
+      ≈⟨ solve 4 (λ π w x _ → con (ℤ.+ 1) :+ π :* w :- π :* x := con (ℤ.+ 1) :+ π :* (w :- x)) refl
+           π w (q′ * (t * (v * (v * T)))) π ⟩
+    1# + π * (w - q′ * (t * (v * (v * T)))) ∎
+    where
+    h = step f a π (π * q′) q′ t v w
+    T = derivative-tail a h
+
+  -- A root modulo πᵏ⁺¹ with f′(a)·v ≡ 1 (mod π) lifts to a root modulo
+  -- π^(m+k+1), keeping v (`hensel`).
+  record Lifted (π v : Carrier) (e : ℕ) : Set (c Level.⊔ ℓ) where
+    field
+      point residual unit-error : Carrier
+      is-root : eval f point ≈ pow π e * residual
+      is-unit : derivative f point * v ≈ 1# + π * unit-error
+
+  hensel : ∀ π v m k → Lifted π v (suc k) → Lifted π v (suc (m ℕ.+ k))
+  hensel π v zero k L = L
+  hensel π v (suc m) k L = record
+    { point = step f a π (pow π (suc k′)) (pow π k′) t v w + a
+    ; residual = witness f a π (pow π (suc k′)) (pow π k′) t v w
+    ; unit-error = w - pow π k′ * (t * (v * (v * derivative-tail a (step f a π (pow π (suc k′)) (pow π k′) t v w))))
+    ; is-root = lift f a π (pow π (suc k′)) (pow π k′) t v w refl is-root is-unit
+    ; is-unit = unit-step π (pow π k′) t v w a is-unit }
+    where
+    k′ = m ℕ.+ k
+    open Lifted (hensel π v m k L) renaming (point to a; residual to t; unit-error to w)
