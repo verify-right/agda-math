@@ -7,6 +7,7 @@ open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Rational.Base using (ℚ; 0ℚ; 1ℚ; -_)
 open import Data.Rational.Properties using (≤-refl)
 open import Relation.Binary.PropositionalEquality using (refl)
+open import Data.Product.Base using (_,_)
 open import Lattice.ShortestVector
 
 b : Fin 2 → Fin 2 → ℚ
@@ -20,3 +21,7 @@ c (suc zero) = 1ℚ
 
 bound = lower-bound b c (suc zero) ≤-refl (λ { zero () ; (suc zero) (Data.Nat.Base.s≤s ()) })
   where import Data.Nat.Base
+
+-- Integer coefficients (−1, 1): the last nonzero one is found automatically.
+integer-bound = integer-lower-bound b (λ { zero → Data.Integer.Base.-1ℤ ; (suc zero) → Data.Integer.Base.1ℤ }) (zero , λ ())
+  where import Data.Integer.Base

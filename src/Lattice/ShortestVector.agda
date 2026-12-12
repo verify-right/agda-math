@@ -25,6 +25,16 @@ open import Data.Rational.Base as ℚ using (ℚ; 0ℚ; 1ℚ; _≤_; _*_)
 import Data.Rational.Properties as QP
 open import Data.Rational.Tactic.RingSolver using (solve-∀)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
+open import Data.Product.Base using (Σ; _×_; _,_)
+open import Data.Empty using (⊥-elim)
+open import Data.Fin.Base using (zero; suc)
+open import Data.Fin.Properties using (any?)
+import Data.Integer.Properties as ℤP
+open import Relation.Nullary using (Dec; yes; no; ¬_)
+open import Relation.Nullary.Decidable using (¬?)
+open import Relation.Nullary.Decidable using (decidable-stable)
+open import Algebra.IntegerRational using (ι; *-homo)
+open import Rational.Floor using (ι-mono)
 open import Relation.Binary.PropositionalEquality as E using (_≡_; _≢_; sym; trans; cong)
 open import Algebra.Bundles using (CommutativeRing)
 open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring QP.+-*-commutativeRing) using (sum; sum-cong-≋; *-distribˡ-sum; *-distribʳ-sum)
@@ -90,3 +100,41 @@ module _ {k n : ℕ} (b : Fin k → Fin n → ℚ) where
       where
       r₁ : ∀ a m → (a * m) * (a * m) ≡ m * (a * a * m)
       r₁ = solve-∀
+
+------------------------------------------------------------------------
+-- Integer coefficients
+
+-- The last nonzero coefficient of a nonzero integer vector.
+last-nonzero : ∀ {k} (c : Fin k → ℤ) → (Σ (Fin k) λ i → c i ≢ ℤ.0ℤ) →
+  Σ (Fin k) λ j → c j ≢ ℤ.0ℤ × (∀ l → toℕ j ℕ.< toℕ l → c l ≡ ℤ.0ℤ)
+last-nonzero {ℕ.zero} c (() , _)
+last-nonzero {ℕ.suc k} c nz = pick c nz (any? (λ l → ¬? (c (suc l) ℤP.≟ ℤ.0ℤ)))
+  where
+  zero-of : ∀ z → ¬ (z ≢ ℤ.0ℤ) → z ≡ ℤ.0ℤ
+  zero-of z h = decidable-stable (z ℤP.≟ ℤ.0ℤ) h
+  pick : ∀ {k} (c : Fin (ℕ.suc k) → ℤ) → (Σ (Fin (ℕ.suc k)) λ i → c i ≢ ℤ.0ℤ) →
+    Dec (Σ (Fin k) λ l → c (suc l) ≢ ℤ.0ℤ) →
+    Σ (Fin (ℕ.suc k)) λ j → c j ≢ ℤ.0ℤ × (∀ l → toℕ j ℕ.< toℕ l → c l ≡ ℤ.0ℤ)
+  pick c _ (yes tail) =
+    let (j , nzj , above) = last-nonzero (λ l → c (suc l)) tail
+    in suc j , nzj , λ { zero () ; (suc l) lt → above l (ℕP.≤-pred lt) }
+  pick c (zero , nz0) (no none) = zero , nz0 , λ { zero () ; (suc l) _ → zero-of (c (suc l)) (λ nzl → none (l , nzl)) }
+  pick c (suc i , nzi) (no none) = ⊥-elim (none (i , nzi))
+
+private
+  -- A nonzero integer has n² ≥ 1.
+  square-≥1 : ∀ n → n ≢ ℤ.0ℤ → 1ℚ ≤ ι n * ι n
+  square-≥1 n nz = E.subst (1ℚ ≤_) (*-homo n n) (ι-mono (step n nz))
+    where
+    step : ∀ n → n ≢ ℤ.0ℤ → ℤ.+ 1 ℤ.≤ n ℤ.* n
+    step (ℤ.+ 0) nz = ⊥-elim (nz E.refl)
+    step ℤ.+[1+ m ] _ = ℤ.+≤+ (ℕ.s≤s ℕ.z≤n)
+    step ℤ.-[1+ m ] _ = ℤ.+≤+ (ℕ.s≤s ℕ.z≤n)
+
+-- A nonzero integer combination is at least as long as some b*ⱼ:
+-- λ₁(L)² ≥ minⱼ ‖b*ⱼ‖².
+integer-lower-bound : ∀ {k n} (b : Fin k → Fin n → ℚ) (c : Fin k → ℤ) → (Σ (Fin k) λ i → c i ≢ ℤ.0ℤ) →
+  Σ (Fin k) λ j → ⟨ gram-schmidt b j , gram-schmidt b j ⟩ ≤ ⟨ combination b (λ i → ι (c i)) , combination b (λ i → ι (c i)) ⟩
+integer-lower-bound b c nz =
+  let (j , nzj , above) = last-nonzero c nz
+  in j , lower-bound b (λ i → ι (c i)) j (square-≥1 (c j) nzj) (λ l lt → cong ι (above l lt))
