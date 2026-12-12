@@ -96,3 +96,11 @@ push-total f = begin
   sum (λ a → sum (λ z → [ does (π z ≟ a) ] * f z)) ≈⟨ ∑-comm {M} {N} (λ a z → [ does (π z ≟ a) ] * f z) ⟩
   sum (λ z → sum (λ a → [ does (π z ≟ a) ] * f z)) ≈⟨ sum-cong-≋ {N} (λ z → point (π z) (λ _ → f z)) ⟩
   sum f ∎
+
+-- Pushforward is linear.
+push-+ : ∀ f g a → push (λ z → f z + g z) a ≈ push f a + push g a
+push-+ f g a = trans (sum-cong-≋ {N} (λ z → distribˡ _ (f z) (g z))) (sum-+ {N} _ _)
+  where open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using () renaming (∑-distrib-+ to sum-+)
+
+push-* : ∀ r f a → push (λ z → r * f z) a ≈ r * push f a
+push-* r f a = trans (sum-cong-≋ {N} (λ z → solve 3 (λ x y w → x :* (y :* w) := y :* (x :* w)) refl _ r (f z))) (Σ-scaleˡ {N} r _)
