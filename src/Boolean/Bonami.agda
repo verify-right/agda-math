@@ -249,3 +249,39 @@ eval-raise (low g) (true ∷ x) = trans (cong₂ ℤ._+_ (eval-raise g x) (eval-
 eval-raise (low g) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-raise g x) (eval-zero x)) (ZP.+-identityʳ _)
 eval-raise (split g h) (true ∷ x) = cong₂ ℤ._+_ (eval-raise g x) (eval-raise h x)
 eval-raise (split g h) (false ∷ x) = cong₂ ℤ._-_ (eval-raise g x) (eval-raise h x)
+
+-- Polynomials of degree ≤ d form a ℤ-module: sums and scalar multiples
+-- keep the degree bound, and `eval` is linear.
+_⊕_ : ∀ {n d} → Poly n d → Poly n d → Poly n d
+const a ⊕ const b = const (a ℤ.+ b)
+low g ⊕ low g′ = low (g ⊕ g′)
+split g h ⊕ split g′ h′ = split (g ⊕ g′) (h ⊕ h′)
+
+scale : ∀ {n d} → ℤ → Poly n d → Poly n d
+scale k (const a) = const (k ℤ.* a)
+scale k (low g) = low (scale k g)
+scale k (split g h) = split (scale k g) (scale k h)
+
+eval-⊕ : ∀ {n d} (f f′ : Poly n d) x → eval (f ⊕ f′) x ≡ eval f x ℤ.+ eval f′ x
+eval-⊕ (const a) (const b) [] = refl
+eval-⊕ (low g) (low g′) (_ ∷ x) = eval-⊕ g g′ x
+eval-⊕ (split g h) (split g′ h′) (true ∷ x) = trans (cong₂ ℤ._+_ (eval-⊕ g g′ x) (eval-⊕ h h′ x)) (shuffle _ _ _ _)
+  where
+  shuffle : ∀ a b c d → (a ℤ.+ b) ℤ.+ (c ℤ.+ d) ≡ (a ℤ.+ c) ℤ.+ (b ℤ.+ d)
+  shuffle = solve
+    where open import Data.Integer.Tactic.RingSolver using () renaming (solve-∀ to solve)
+eval-⊕ (split g h) (split g′ h′) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-⊕ g g′ x) (eval-⊕ h h′ x)) (shuffle _ _ _ _)
+  where
+  shuffle : ∀ a b c d → (a ℤ.+ b) ℤ.- (c ℤ.+ d) ≡ (a ℤ.- c) ℤ.+ (b ℤ.- d)
+  shuffle = solve
+    where open import Data.Integer.Tactic.RingSolver using () renaming (solve-∀ to solve)
+
+eval-scale : ∀ {n d} k (f : Poly n d) x → eval (scale k f) x ≡ k ℤ.* eval f x
+eval-scale k (const a) [] = refl
+eval-scale k (low g) (_ ∷ x) = eval-scale k g x
+eval-scale k (split g h) (true ∷ x) = trans (cong₂ ℤ._+_ (eval-scale k g x) (eval-scale k h x)) (sym (ZP.*-distribˡ-+ k _ _))
+eval-scale k (split g h) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-scale k g x) (eval-scale k h x)) (dist k _ _)
+  where
+  dist : ∀ k a b → k ℤ.* a ℤ.- k ℤ.* b ≡ k ℤ.* (a ℤ.- b)
+  dist = solve
+    where open import Data.Integer.Tactic.RingSolver using () renaming (solve-∀ to solve)
