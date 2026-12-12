@@ -139,3 +139,7 @@ module _ {m n p : ℕ} (M : Matrix m n) (b : Row m) (x₀ : Row n) (s₀ : Solut
     to-kernel u e i = trans (sym (CommutativeRing.+-identityˡ Field _)) (pointwise e i)
     from-kernel : ∀ u → Kernel BN′ (lookup u) → view (λ _ → 0#) BN′ u ≡ zeros
     from-kernel u k = tabulate-cong (λ i → trans (CommutativeRing.+-identityˡ Field _) (k i))
+
+-- The kernel count in the table-counting form of `Counting.Finite`.
+kernel-count-vectors : ∀ {p k} (H : Matrix p k) → count (vectors q k) (λ v → kernel? H (lookup v)) ≡ q ^ Solve.nullity H
+kernel-count-vectors = kernel-vectors
