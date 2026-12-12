@@ -17,6 +17,8 @@
 -- GR(pᵉ, r) with π = p. Iterating the step lifts a simple root modulo p to
 -- any power of p; v may be kept fixed, because f′(a + h) ≡ f′(a) mod π
 -- (`unit-step`, from Taylor's formula for D^[1] f); `hensel` iterates.
+-- Lifts are unique: two roots modulo π·q that agree modulo q agree modulo
+-- π·q (`unique-step`).
 -- Reference: Neukirch, Algebraic Number Theory, Ch. II, Lemma 4.6
 -- (Hensel's lemma); Lang, Algebra, Ch. XII, §7. Related: Mathlib
 -- `hensels_lemma` (p-adic integers; classical analytic statement).
@@ -71,6 +73,33 @@ module _ {n} (f : Vec Carrier (suc (suc n))) (a : Carrier) where
                      := (π :* q) :* ((:- (t :* w)) :+ q′ :* (t :* t :* (v :* v :* e)))) refl q t w π q′ v E ⟩
       (π * q) * witness ∎
       where E = tail step
+
+  -- Uniqueness of lifts: if a and a + q·d (q = π·q′) are both roots modulo
+  -- π·q and v inverts f′(a) modulo π, then q·d is divisible by π·q, so the
+  -- two roots agree modulo π·q.
+  unique-step : ∀ π q′ d v w s s′ → let q = π * q′ in
+    eval f a ≈ (π * q) * s → eval f (q * d + a) ≈ (π * q) * s′ → derivative * v ≈ 1# + π * w →
+    q * d ≈ (π * q) * (v * (s′ - s) - q′ * (d * d * (v * tail (q * d))) - d * w)
+  unique-step π q′ d v w s s′ root root′ unit = begin
+    h
+      ≈⟨ solve 3 (λ h π w → h := h :* (con (ℤ.+ 1) :+ π :* w) :- h :* (π :* w)) refl h π w ⟩
+    h * (1# + π * w) - h * (π * w)
+      ≈⟨ +-congʳ (*-congˡ (sym unit)) ⟩
+    h * (derivative * v) - h * (π * w)
+      ≈⟨ solve 6 (λ h d v A E π′ → h :* (d :* v) :- π′
+                    := v :* ((A :+ h :* (d :+ h :* E)) :- A) :- v :* (h :* h) :* E :- π′) refl h derivative v (eval f a) E (h * (π * w)) ⟩
+    v * ((eval f a + h * (derivative + h * E)) - eval f a) - v * (h * h) * E - h * (π * w)
+      ≈⟨ +-congʳ (+-congʳ (*-congˡ (+-cong (trans (sym (expansion h)) root′) (-‿cong root)))) ⟩
+    v * ((π * q) * s′ - (π * q) * s) - v * (h * h) * E - h * (π * w)
+      ≈⟨ solve 8 (λ π q′ d v w s s′ e →
+             v :* ((π :* (π :* q′)) :* s′ :- (π :* (π :* q′)) :* s) :- v :* ((π :* q′ :* d) :* (π :* q′ :* d)) :* e :- (π :* q′ :* d) :* (π :* w)
+             := (π :* (π :* q′)) :* (v :* (s′ :- s) :- q′ :* (d :* d :* (v :* e)) :- d :* w))
+           refl π q′ d v w s s′ E ⟩
+    (π * q) * (v * (s′ - s) - q′ * (d * d * (v * E)) - d * w) ∎
+    where
+    q = π * q′
+    h = q * d
+    E = tail h
 
   -- Newton's quadratic step: if v inverts f′(a) modulo q, the root modulo
   -- q becomes a root modulo q² (the case π = q, q′ = 1 of `lift`).
