@@ -1,7 +1,8 @@
 {-# OPTIONS --safe --without-K #-}
 -- Stirling inversion: the matrices of Stirling numbers of the second kind
 -- S(n, j) and signed first kind s(j, k) are mutually inverse,
---   Σ_{j ≤ n} S(n, j)·s(j, k) = [n = k]                          (`inversion`).
+--   Σ_{j ≤ n} S(n, j)·s(j, k) = [n = k]                          (`inversion`),
+--   Σ_{j ≤ n} s(n, j)·S(j, k) = [n = k]                          (`inversion′`).
 -- Proof: put M(n, k) = Σ_j S(n, j)·s(j, k). The recurrences
 --   S(n+1, j+1) = S(n, j) + (j+1)·S(n, j+1),
 --   s(j+1, k)   = s(j, k−1) − j·s(j, k)        (s(j, −1) = 0)
@@ -140,6 +141,107 @@ inversion zero zero = refl
 inversion zero (suc k) = refl
 inversion (suc n) zero = step n zero
 inversion (suc n) (suc k) = trans (step n (suc k)) (inversion n k)
+
+------------------------------------------------------------------------
+-- The other product: Σ_{j ≤ n} s(n, j)·S(j, k) = [n = k] (`inversion′`).
+-- With N(n, k) the sum, the same recurrences give
+-- N(n+1, k) = N(n, k−1) + (k − n)·N(n, k), and (k − n)·[n = k] = 0.
+
+N : ℕ → ℕ → ℤ
+N n k = up n (λ j → s n j ⊛ (+ S j k))
+
+private
+  N↓ : ℕ → ℕ → ℤ
+  N↓ n zero = 0ℤ
+  N↓ n (suc k) = N n k
+
+  S↓ : ℕ → ℕ → ℕ
+  S↓ j zero = 0
+  S↓ j (suc k) = S j k
+
+  S-step : ∀ j k → + S (suc j) k ≡ + S↓ j k ⊕ (+ k) ⊛ (+ S j k)
+  S-step j zero = refl
+  S-step j (suc k) = trans (ZP.pos-+ (S j k) _) (cong (+ S j k ⊕_) (ZP.pos-* (suc k) (S j (suc k))))
+
+  s-vanish : ∀ n k → n ℕ.< k → s n k ≡ 0ℤ
+  s-vanish zero (suc k) _ = refl
+  s-vanish (suc n) (suc k) (ℕ.s≤s n<k) = trans (cong₂ (λ a b → a - (+ n) ⊛ b) (s-vanish n k n<k) (s-vanish n (suc k) (ℕP.m<n⇒m<1+n n<k)))
+    (cong (λ t → 0ℤ - t) (ZP.*-zeroʳ (+ n)))
+
+  -- n·s(n, 0) = 0.
+  ns0 : ∀ n → (+ n) ⊛ s n 0 ≡ 0ℤ
+  ns0 zero = refl
+  ns0 (suc n) = ZP.*-zeroʳ (+ suc n)
+
+  first′ : ∀ n k → up n (λ j → s n j ⊛ (+ S↓ j k)) ≡ N↓ n k
+  first′ n zero = trans (up-cong n (λ j → ZP.*-zeroʳ (s n j))) (up-zero n)
+  first′ n (suc k) = refl
+
+  up-*ˡ : ∀ m a (f : ℕ → ℤ) → up m (λ j → a ⊛ f j) ≡ a ⊛ up m f
+  up-*ˡ zero a f = refl
+  up-*ˡ (suc m) a f = trans (cong (_⊕ a ⊛ f (suc m)) (up-*ˡ m a f)) (sym (ZP.*-distribˡ-+ a (up m f) _))
+
+step′ : ∀ n k → N (suc n) k ≡ N↓ n k ⊕ ((+ k) - (+ n)) ⊛ N n k
+step′ n k = begin
+  up (suc n) (λ j → s (suc n) j ⊛ (+ S j k))
+    ≡⟨ up-shift n _ ⟩
+  0ℤ ⊕ up n (λ j → s (suc n) (suc j) ⊛ (+ S (suc j) k))
+    ≡⟨ ZP.+-identityˡ _ ⟩
+  up n (λ j → (s n j - (+ n) ⊛ s n (suc j)) ⊛ (+ S (suc j) k))
+    ≡⟨ up-cong n split ⟩
+  up n (λ j → (s n j ⊛ (+ S↓ j k) ⊕ (+ k) ⊛ (s n j ⊛ (+ S j k))) - (+ n) ⊛ V (suc j))
+    ≡⟨ trans (up-- n _ _) (cong₂ _-_ (trans (up-+ n _ _) (cong₂ _⊕_ (first′ n k) (up-*ˡ n (+ k) _))) (up-*ˡ n (+ n) _)) ⟩
+  (N↓ n k ⊕ (+ k) ⊛ N n k) - (+ n) ⊛ up n (λ j → V (suc j))
+    ≡⟨ cong (λ t → (N↓ n k ⊕ (+ k) ⊛ N n k) - t) tail ⟩
+  (N↓ n k ⊕ (+ k) ⊛ N n k) - (+ n) ⊛ N n k
+    ≡⟨ solve 4 (λ a b c d → (a :+ b :* d) :- c :* d := a :+ (b :- c) :* d) refl (N↓ n k) (+ k) (+ n) (N n k) ⟩
+  N↓ n k ⊕ ((+ k) - (+ n)) ⊛ N n k ∎
+  where
+  V : ℕ → ℤ
+  V j = s n j ⊛ (+ S j k)
+  split : ∀ j → (s n j - (+ n) ⊛ s n (suc j)) ⊛ (+ S (suc j) k)
+              ≡ (s n j ⊛ (+ S↓ j k) ⊕ (+ k) ⊛ (s n j ⊛ (+ S j k))) - (+ n) ⊛ V (suc j)
+  split j = begin
+    (s n j - (+ n) ⊛ s n (suc j)) ⊛ (+ S (suc j) k)
+      ≡⟨ solve 4 (λ a c b t → (a :- c :* b) :* t := a :* t :- c :* (b :* t)) refl (s n j) (+ n) (s n (suc j)) (+ S (suc j) k) ⟩
+    s n j ⊛ (+ S (suc j) k) - (+ n) ⊛ V (suc j)
+      ≡⟨ cong (λ t → s n j ⊛ t - (+ n) ⊛ V (suc j)) (S-step j k) ⟩
+    s n j ⊛ (+ S↓ j k ⊕ (+ k) ⊛ (+ S j k)) - (+ n) ⊛ V (suc j)
+      ≡⟨ cong (_- (+ n) ⊛ V (suc j)) (solve 4 (λ a d c b → a :* (d :+ c :* b) := a :* d :+ c :* (a :* b)) refl (s n j) (+ S↓ j k) (+ k) (+ S j k)) ⟩
+    (s n j ⊛ (+ S↓ j k) ⊕ (+ k) ⊛ (s n j ⊛ (+ S j k))) - (+ n) ⊛ V (suc j) ∎
+  -- n·Σ_{j<n} V(j+1) = n·N(n, k): V(n+1) = 0 and n·V(0) = 0.
+  tail : (+ n) ⊛ up n (λ j → V (suc j)) ≡ (+ n) ⊛ N n k
+  tail = sym (trans (cong ((+ n) ⊛_) whole) (trans (ZP.*-distribˡ-+ (+ n) (V 0) _)
+    (trans (cong (_⊕ (+ n) ⊛ up n (λ j → V (suc j))) nV0) (ZP.+-identityˡ _))))
+    where
+    whole : up n V ≡ V 0 ⊕ up n (λ j → V (suc j))
+    whole = begin
+      up n V                  ≡⟨ sym (ZP.+-identityʳ _) ⟩
+      up n V ⊕ 0ℤ             ≡⟨ cong (up n V ⊕_) (sym (trans (cong (_⊛ (+ S (suc n) k)) (s-vanish n (suc n) (ℕP.n<1+n n))) refl)) ⟩
+      up n V ⊕ V (suc n)      ≡⟨ up-shift n V ⟩
+      V 0 ⊕ up n (λ j → V (suc j)) ∎
+    nV0 : (+ n) ⊛ V 0 ≡ 0ℤ
+    nV0 = trans (sym (ZP.*-assoc (+ n) (s n 0) _)) (trans (cong (_⊛ (+ S 0 k)) (ns0 n)) refl)
+
+private
+  -- (k − n)·[n = k] = 0.
+  diag : ∀ n k → ((+ k) - (+ n)) ⊛ [ n ≟ k ] ≡ 0ℤ
+  diag zero zero = refl
+  diag zero (suc k) = ZP.*-zeroʳ ((+ suc k) - (+ 0))
+  diag (suc n) zero = ZP.*-zeroʳ ((+ 0) - (+ suc n))
+  diag (suc n) (suc k) = trans (cong (_⊛ [ n ≟ k ]) (sub-suc k n)) (diag n k)
+    where
+    sub-suc : ∀ a b → (+ suc a) - (+ suc b) ≡ (+ a) - (+ b)
+    sub-suc a b = solve 3 (λ o x y → (o :+ x) :- (o :+ y) := x :- y) refl 1ℤ (+ a) (+ b)
+
+inversion′ : ∀ n k → N n k ≡ [ n ≟ k ]
+inversion′ zero zero = refl
+inversion′ zero (suc k) = refl
+inversion′ (suc n) k = trans (step′ n k) (trans (cong₂ _⊕_ (down n k) (trans (cong (((+ k) - (+ n)) ⊛_) (inversion′ n k)) (diag n k))) (ZP.+-identityʳ _))
+  where
+  down : ∀ n k → N↓ n k ≡ [ suc n ≟ k ]
+  down n zero = refl
+  down n (suc k) = inversion′ n k
 
 private
   _ : s 4 2 ≡ + 11
