@@ -1,0 +1,73 @@
+{-# OPTIONS --safe --without-K #-}
+-- Powers of the adjacency matrix of a rotation map count walks.
+--
+-- For R : V × P → V × P with V = Fin n and P = Fin d, the adjacency matrix
+-- is A(u, v) = #{k : R(u, k) lands at v} (`adjacency`). Its t-th power
+-- (`adjacency-power`) satisfies
+--   Aᵗ(u, w) = #{ks ∈ Pᵗ : the walk from u along ks ends at w}
+-- (`power-counts-walks`), and `endpoint` agrees with the walk of
+-- `Graph.RotationPower` (`endpoint-walk`). Proof: induction on t, swapping
+-- the sums over v and k and collapsing the indicator.
+-- Provenance: TauCeti 9843f4fa61c9aac863f258e8f4542716b8e7bc39,
+--   TauCeti/Combinatorics/Expanders/RotationMap/Power.lean,
+--   `adjCount_rotationPower` (constructive counterpart over ℕ).
+open import Data.Nat.Base using (ℕ)
+open import Data.Fin.Base using (Fin)
+open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
+module Graph.RotationWalkCount {n d : ℕ} (R : Fin n × Fin d → Fin n × Fin d) where
+
+open import Data.Nat.Base using (zero; suc; _*_)
+open import Data.Nat.Properties using (+-0-commutativeMonoid; +-*-commutativeSemiring; *-comm)
+open import Data.Fin.Properties using (_≟_)
+open import Data.Vec.Base using (Vec; []; _∷_; toList)
+open import Relation.Nullary using (does)
+open import Relation.Binary.PropositionalEquality hiding ([_])
+open import Algebra.Properties.CommutativeMonoid.Sum +-0-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
+open import Algebra.Bundles using (CommutativeSemiring)
+open import Algebra.Properties.Semiring.Sum (CommutativeSemiring.semiring +-*-commutativeSemiring) using (*-distribʳ-sum)
+open import Combinatorics.IndependentDraws +-*-commutativeSemiring using (delta)
+open import Counting.Finite using (does-⇔)
+open import Counting.FreeOrbits using ([_])
+import Graph.RotationPower as RP
+
+step : Fin n → Fin d → Fin n
+step u k = proj₁ (R (u , k))
+
+endpoint : ∀ {t} → Fin n → Vec (Fin d) t → Fin n
+endpoint u [] = u
+endpoint u (k ∷ ks) = endpoint (step u k) ks
+
+endpoint-walk : ∀ {t} u (ks : Vec (Fin d) t) → endpoint u ks ≡ proj₁ (RP.walk R u (toList ks))
+endpoint-walk u [] = refl
+endpoint-walk u (k ∷ ks) = endpoint-walk (step u k) ks
+
+-- Σ over Pᵗ.
+sum-walks : ∀ t → (Vec (Fin d) t → ℕ) → ℕ
+sum-walks zero f = f []
+sum-walks (suc t) f = sum (λ k → sum-walks t (λ ks → f (k ∷ ks)))
+
+walks : ∀ t → Fin n → Fin n → ℕ
+walks t u w = sum-walks t (λ ks → [ does (endpoint u ks ≟ w) ])
+
+adjacency : Fin n → Fin n → ℕ
+adjacency u v = sum (λ k → [ does (step u k ≟ v) ])
+
+adjacency-power : ℕ → Fin n → Fin n → ℕ
+adjacency-power zero u w = [ does (u ≟ w) ]
+adjacency-power (suc t) u w = sum (λ v → adjacency u v * adjacency-power t v w)
+
+power-counts-walks : ∀ t u w → adjacency-power t u w ≡ walks t u w
+power-counts-walks zero u w = refl
+power-counts-walks (suc t) u w = begin
+  sum (λ v → adjacency u v * adjacency-power t v w)
+    ≡⟨ sum-cong-≋ {n} (λ v → *-distribʳ-sum (adjacency-power t v w) (λ k → [ does (step u k ≟ v) ])) ⟩
+  sum (λ v → sum (λ k → [ does (step u k ≟ v) ] * adjacency-power t v w))
+    ≡⟨ ∑-comm {n} {d} (λ v k → [ does (step u k ≟ v) ] * adjacency-power t v w) ⟩
+  sum (λ k → sum (λ v → [ does (step u k ≟ v) ] * adjacency-power t v w))
+    ≡⟨ sum-cong-≋ {d} (λ k → collapse (step u k)) ⟩
+  sum (λ k → walks t (step u k) w) ∎
+  where
+  open ≡-Reasoning
+  collapse : ∀ x → sum (λ v → [ does (x ≟ v) ] * adjacency-power t v w) ≡ walks t x w
+  collapse x = trans (sum-cong-≋ {n} (λ v → cong (λ b → [ b ] * adjacency-power t v w) (does-⇔ sym sym (x ≟ v) (v ≟ x))))
+    (trans (delta x (λ v → adjacency-power t v w)) (power-counts-walks t x w))
