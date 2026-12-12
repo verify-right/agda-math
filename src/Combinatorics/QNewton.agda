@@ -8,7 +8,8 @@
 -- with the Gaussian binomials of `Combinatorics.QBinomial`. Proof:
 -- x·N_k = N_{k+1} + qᵏ·N_k, and the coefficients then satisfy the q-Pascal
 -- rule [d+1, k+1] = [d, k] + q^(k+1)·[d, k+1]. At q = 1 this is the
--- expansion of xᵈ in the shifted powers (x − 1)ᵏ.
+-- expansion of xᵈ in the shifted powers (x − 1)ᵏ. The basis vanishes at
+-- earlier nodes: N_k(qʲ) = 0 for j < k (`vanish`).
 -- Reference: G. Gasper, M. Rahman, Basic Hypergeometric Series, 2nd ed.,
 -- Cambridge University Press, 2004, §1.3 (q-binomial expansions);
 -- G. E. Andrews, The Theory of Partitions (1976), Chapter 3.
@@ -22,6 +23,8 @@ open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
 open import Combinatorics.QBinomial commutativeSemiring q using (binom; binom-vanish)
 open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_)
+import Data.Sum.Base
+import Relation.Binary.PropositionalEquality
 
 newton : ℕ → Carrier → Carrier
 newton zero x = 1#
@@ -87,3 +90,9 @@ power (suc d) x = begin
                  ≈ binom (suc d) (suc k) * newton (suc k) x
   pascal k = solve 4 (λ a b p n → a :* n :+ b :* (p :* n) := (a :+ p :* b) :* n) refl
     (binom d k) (binom d (suc k)) (q ^ suc k) (newton (suc k) x)
+
+-- The basis is triangular at the nodes: N_k(qʲ) = 0 for j < k.
+vanish : ∀ {j} k → j ℕ.< k → newton k (q ^ j) ≈ 0#
+vanish {j} (suc k) j<1+k with ℕP.m≤n⇒m<n∨m≡n (ℕP.≤-pred j<1+k)
+... | Data.Sum.Base.inj₁ j<k = trans (*-congʳ (vanish k j<k)) (zeroˡ _)
+... | Data.Sum.Base.inj₂ Relation.Binary.PropositionalEquality.refl = trans (*-congˡ (-‿inverseʳ (q ^ j))) (zeroʳ _)
