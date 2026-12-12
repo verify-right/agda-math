@@ -11,7 +11,8 @@
 -- b_{k+1} against b*_0, …, b*_{k−1}, that is b*_{k+1} + μ_{k+1,k}·b*_k, so
 -- its squared length is ‖b*_{k+1}‖² + μ²_{k+1,k}‖b*_k‖² by `norm-snoc`. When
 -- the Lovász condition fails this is below ¾‖b*_k‖², and the potential
--- ∏ det(Gram of prefixes) drops by that factor.
+-- ∏ det(Gram of prefixes) drops by that factor (`Exchange.exchange`,
+-- `Exchange.lovasz-drop`).
 -- Reference: A. K. Lenstra, H. W. Lenstra, L. Lovász, "Factoring
 -- polynomials with rational coefficients", Math. Ann. 261 (1982),
 -- 515–534, §1.
@@ -101,3 +102,27 @@ module _ (aniso : Anisotropic) {k} (c : Fin k → V) (orth : Orthogonal c) (x : 
       where
       r′⊥x : ⟨ r′ , x ⟩ ≈ 0#
       r′⊥x = E.subst (λ t → ⟨ r′ , t ⟩ ≈ 0#) (snoc-new c x) (reduce-orthogonal aniso c′ orth′ u (fromℕ k))
+
+------------------------------------------------------------------------
+-- The LLL exchange.
+
+module Exchange (aniso : Anisotropic) {k} (a : Fin k → V) (p q : V) where
+  -- star = b*₀ … b*_{k−1} of a; x = b*_k for the next vector p; the
+  -- exchange replaces x by reduce star q.
+  private
+    star = gram-schmidt a
+    x = reduce star p
+    x⊥ : ∀ l → ⟨ star l , x ⟩ ≈ 0#
+    x⊥ l = trans (symmetric _ _) (reduce-orthogonal aniso star (orthogonal aniso a) p l)
+
+  -- ‖new b*_k‖² = ‖old b*_{k+1}‖² + μ²·‖old b*_k‖².
+  exchange : ⟨ reduce star q , reduce star q ⟩
+           ≈ ⟨ reduce (snoc star x) q , reduce (snoc star x) q ⟩ + coefficient q x * coefficient q x * ⟨ x , x ⟩
+  exchange = norm-snoc aniso star (orthogonal aniso a) x x⊥ q
+
+  -- If the Lovász condition fails with parameter δ,
+  -- ‖old b*_{k+1}‖² + μ²‖old b*_k‖² ≤ δ‖old b*_k‖², the new b*_k is short.
+  module _ {ℓ′} (_≤_ : Carrier → Carrier → Set ℓ′) (≤-resp : ∀ {a b c} → a ≈ b → b ≤ c → a ≤ c) (δ : Carrier) where
+    lovasz-drop : (⟨ reduce (snoc star x) q , reduce (snoc star x) q ⟩ + coefficient q x * coefficient q x * ⟨ x , x ⟩) ≤ (δ * ⟨ x , x ⟩) →
+                  ⟨ reduce star q , reduce star q ⟩ ≤ (δ * ⟨ x , x ⟩)
+    lovasz-drop = ≤-resp exchange
