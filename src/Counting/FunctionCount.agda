@@ -66,13 +66,13 @@ private
   open import Counting.Finite using (Finite; size)
   open import Algebra.Properties.CommutativeMonoid.Sum NP.+-0-commutativeMonoid using (sum)
 
-  vectors-size : ∀ N n → size (vectors N n) ≡ N ^ n
-  vectors-size N zero = refl
-  vectors-size N (suc n) = cong (N *_) (vectors-size N n)
-
   ones : ∀ m → sum {m} (λ _ → 1) ≡ m
   ones zero = refl
   ones (suc m) = cong suc (ones m)
+
+vectors-size : ∀ N n → size (vectors N n) ≡ N ^ n
+vectors-size N zero = refl
+vectors-size N (suc n) = cong (N *_) (vectors-size N n)
 
 countF-all : ∀ n N → countF {n} {N} {P = λ _ → ⊤} (λ _ → yes tt) ≡ N ^ n
 countF-all n N = trans (ones (size (vectors N n))) (vectors-size N n)
