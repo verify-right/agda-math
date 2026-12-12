@@ -109,3 +109,17 @@ power-symmetric (suc t) u w = begin
     ≡⟨ cong (λ s → adjacency-power s w u) (+-comm t 1) ⟩
   adjacency-power (suc t) w u ∎
   where open ≡-Reasoning
+
+-- Columns of Aᵗ also sum to dᵗ, so Σ_{u,w} Aᵗ(u, w) = n·dᵗ: an undirected
+-- d-regular graph has n·dᵗ walks of length t (`column-sum`, `total-walks`).
+column-sum : ∀ t w → sum (λ u → adjacency-power t u w) ≡ Data.Nat.Base._^_ d t
+column-sum t w = trans (sum-cong-≋ (λ u → power-symmetric t u w)) (power-row t w)
+  where import Data.Nat.Base
+
+total-walks : ∀ t → sum (λ u → sum (adjacency-power t u)) ≡ n * Data.Nat.Base._^_ d t
+total-walks t = trans (sum-cong-≋ (λ u → power-row t u)) (const-sum n)
+  where
+  import Data.Nat.Base
+  const-sum : ∀ m → sum {m} (λ _ → Data.Nat.Base._^_ d t) ≡ m * Data.Nat.Base._^_ d t
+  const-sum zero = refl
+  const-sum (suc m) = cong (Data.Nat.Base._^_ d t +_) (const-sum m)
