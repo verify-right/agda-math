@@ -11,6 +11,8 @@
 -- and summing over terms, for F ∈ SPoly,
 --   F(a + q·h) = F(a) + q·Σⱼ Jⱼ(a)·hⱼ + q²·R_F(a, h)        (`eval-expand`),
 -- where Jⱼ(a) = ∂ⱼF(a) (`jac`) does not depend on h.
+-- Formal partials on term lists, ∂ⱼ(c·x^γ) = (c·γⱼ)·x^(γ − eⱼ) (`partial`),
+-- evaluate to these entries (`eval-partial`).
 --
 -- Newton step (`lift`). Let F = (F₁, …, F_m) in k variables, J = (∂ⱼFᵢ(a)),
 -- q = π·q′, and suppose
@@ -40,6 +42,7 @@ module Algebra.HenselSystem {A : Set}
 
 open import Algebra.Bundles using (CommutativeRing)
 open import Data.Nat.Base using (ℕ; zero; suc)
+import Data.Nat.Base
 open import Data.Fin.Base using (Fin)
 import Data.Fin.Base as F
 open import Data.Vec.Base using (Vec; []; _∷_; zipWith; tabulate; lookup)
@@ -80,12 +83,91 @@ private
 ------------------------------------------------------------------------
 -- First-order Taylor expansion
 
-module Taylor (q : A) where
+-- Exponent derivatives, partials and Jacobian entries (independent of q).
 
-  -- dₑ(a) = e·a^(e−1).
-  dpow : ℕ → A → A
-  dpow zero a = 0#
-  dpow (suc e) a = dpow e a * a + a ^ e
+-- dₑ(a) = e·a^(e−1).
+dpow : ℕ → A → A
+dpow zero a = 0#
+dpow (suc e) a = dpow e a * a + a ^ e
+
+-- ∂ⱼ x^γ at a.
+∂ : ∀ {k} → Fin k → Exp k → Vec A k → A
+∂ F.zero (e ∷ es) (x ∷ xs) = dpow e x * mono es xs
+∂ (F.suc j) (e ∷ es) (x ∷ xs) = x ^ e * ∂ j es xs
+
+-- The linear part Σⱼ ∂ⱼx^γ(a)·hⱼ.
+linear : ∀ {k} → Exp k → Vec A k → Vec A k → A
+linear {k} γ a h = sum {k} (λ j → ∂ j γ a * lookup h j)
+
+-- Jacobian entry ∂ⱼF(a), linear part and remainder of a term list.
+jac : ∀ {k} → SPoly k → Vec A k → Fin k → A
+jac [] a j = 0#
+jac ((c , γ) ∷ p) a j = c * ∂ j γ a + jac p a j
+
+linearS : ∀ {k} → SPoly k → Vec A k → Vec A k → A
+linearS [] a h = 0#
+linearS ((c , γ) ∷ p) a h = c * linear γ a h + linearS p a h
+
+linearS-jac : ∀ {k} (p : SPoly k) a h → linearS p a h ≡ sum {k} (λ j → jac p a j * lookup h j)
+linearS-jac {k} [] a h = trans (sym (zeros k)) (sum-cong-≋ {k} (λ j → sym (zeroˡ (lookup h j))))
+linearS-jac {k} ((c , γ) ∷ p) a h = begin
+  c * linear γ a h + linearS p a h
+    ≡⟨ cong₂ _+_ (*-distribˡ-sum c (λ j → ∂ j γ a * lookup h j)) (linearS-jac p a h) ⟩
+  sum {k} (λ j → c * (∂ j γ a * lookup h j)) + sum {k} (λ j → jac p a j * lookup h j)
+    ≡⟨ sym (∑-distrib-+ (λ j → c * (∂ j γ a * lookup h j)) (λ j → jac p a j * lookup h j)) ⟩
+  sum {k} (λ j → c * (∂ j γ a * lookup h j) + jac p a j * lookup h j)
+    ≡⟨ sum-cong-≋ {k} (λ j → solve 4 (λ c d e y → c :* (d :* y) :+ e :* y := (c :* d :+ e) :* y) refl c (∂ j γ a) (jac p a j) (lookup h j)) ⟩
+  sum {k} (λ j → jac ((c , γ) ∷ p) a j * lookup h j) ∎
+
+------------------------------------------------------------------------
+-- Formal partial derivatives of term lists
+
+-- The integer e as a ring element: dₑ(1) = e·1.
+ν : ℕ → A
+ν e = dpow e 1#
+
+-- Lower exponent j by one, and the old exponent j as a ring element.
+lower : ∀ {k} → Fin k → Exp k → Exp k
+lower F.zero (e ∷ es) = Data.Nat.Base.pred e ∷ es
+lower (F.suc j) (e ∷ es) = e ∷ lower j es
+
+factor : ∀ {k} → Fin k → Exp k → A
+factor F.zero (e ∷ es) = ν e
+factor (F.suc j) (e ∷ es) = factor j es
+
+-- ∂ⱼ(c·x^γ) = (c·γⱼ)·x^(γ − eⱼ).
+partial : ∀ {k} → Fin k → SPoly k → SPoly k
+partial j [] = []
+partial j ((c , γ) ∷ p) = (c * factor j γ , lower j γ) ∷ partial j p
+
+private
+  one-pow : ∀ n → 1# ^ n ≡ 1#
+  one-pow zero = refl
+  one-pow (suc n) = trans (cong (1# *_) (one-pow n)) (solve 0 (con (+ 1) :* con (+ 1) := con (+ 1)) refl)
+
+  -- dₑ(x) = (e·1)·x^(e−1).
+  dpow-closed : ∀ e x → dpow e x ≡ ν e * x ^ Data.Nat.Base.pred e
+  dpow-closed zero x = sym (zeroˡ 1#)
+  dpow-closed (suc zero) x = solve 1 (λ x → con (+ 0) :* x :+ con (+ 1) := (con (+ 0) :* con (+ 1) :+ con (+ 1)) :* con (+ 1)) refl x
+  dpow-closed (suc (suc e)) x = begin
+    dpow (suc e) x * x + x * x ^ e                    ≡⟨ cong (λ z → z * x + x * x ^ e) (dpow-closed (suc e) x) ⟩
+    (ν (suc e) * x ^ e) * x + x * x ^ e              ≡⟨ solve 3 (λ n x y → (n :* y) :* x :+ x :* y := (n :* con (+ 1) :+ con (+ 1)) :* (x :* y)) refl (ν (suc e)) x (x ^ e) ⟩
+    (ν (suc e) * 1# + 1#) * (x * x ^ e)              ≡⟨ cong (λ z → (ν (suc e) * 1# + z) * (x * x ^ e)) (sym (one-pow (suc e))) ⟩
+    (ν (suc e) * 1# + 1# ^ suc e) * (x * x ^ e)      ∎
+
+  ∂-closed : ∀ {k} (j : Fin k) γ a → ∂ j γ a ≡ factor j γ * mono (lower j γ) a
+  ∂-closed F.zero (e ∷ es) (x ∷ xs) = trans (cong (_* mono es xs) (dpow-closed e x)) (*-assoc (ν e) _ (mono es xs))
+  ∂-closed (F.suc j) (e ∷ es) (x ∷ xs) = trans (cong (x ^ e *_) (∂-closed j es xs))
+    (solve 3 (λ y f m → y :* (f :* m) := f :* (y :* m)) refl (x ^ e) (factor j es) (mono (lower j es) xs))
+
+-- The formal partial evaluates to the Jacobian entry.
+eval-partial : ∀ {k} (j : Fin k) p a → evalS (partial j p) a ≡ jac p a j
+eval-partial j [] a = refl
+eval-partial j ((c , γ) ∷ p) a = cong₂ _+_
+  (trans (*-assoc c (factor j γ) (mono (lower j γ) a)) (cong (c *_) (sym (∂-closed j γ a))))
+  (eval-partial j p a)
+
+module Taylor (q : A) where
 
   rpow : ℕ → A → A → A
   rpow zero a h = 0#
@@ -101,15 +183,6 @@ module Taylor (q : A) where
   -- a + q·h, coordinatewise.
   shift : ∀ {k} → Vec A k → Vec A k → Vec A k
   shift = zipWith (λ x y → x + q * y)
-
-  -- ∂ⱼ x^γ at a.
-  ∂ : ∀ {k} → Fin k → Exp k → Vec A k → A
-  ∂ F.zero (e ∷ es) (x ∷ xs) = dpow e x * mono es xs
-  ∂ (F.suc j) (e ∷ es) (x ∷ xs) = x ^ e * ∂ j es xs
-
-  -- The linear part Σⱼ ∂ⱼx^γ(a)·hⱼ.
-  linear : ∀ {k} → Exp k → Vec A k → Vec A k → A
-  linear {k} γ a h = sum {k} (λ j → ∂ j γ a * lookup h j)
 
   remainder : ∀ {k} → Exp k → Vec A k → Vec A k → A
   remainder [] [] [] = 0#
@@ -149,29 +222,9 @@ module Taylor (q : A) where
     y1 = linear es xs ys
     y2 = remainder es xs ys
 
-  -- Jacobian entry ∂ⱼF(a), linear part and remainder of a term list.
-  jac : ∀ {k} → SPoly k → Vec A k → Fin k → A
-  jac [] a j = 0#
-  jac ((c , γ) ∷ p) a j = c * ∂ j γ a + jac p a j
-
   remainderS : ∀ {k} → SPoly k → Vec A k → Vec A k → A
   remainderS [] a h = 0#
   remainderS ((c , γ) ∷ p) a h = c * remainder γ a h + remainderS p a h
-
-  linearS : ∀ {k} → SPoly k → Vec A k → Vec A k → A
-  linearS [] a h = 0#
-  linearS ((c , γ) ∷ p) a h = c * linear γ a h + linearS p a h
-
-  linearS-jac : ∀ {k} (p : SPoly k) a h → linearS p a h ≡ sum {k} (λ j → jac p a j * lookup h j)
-  linearS-jac {k} [] a h = trans (sym (zeros k)) (sum-cong-≋ {k} (λ j → sym (zeroˡ (lookup h j))))
-  linearS-jac {k} ((c , γ) ∷ p) a h = begin
-    c * linear γ a h + linearS p a h
-      ≡⟨ cong₂ _+_ (*-distribˡ-sum c (λ j → ∂ j γ a * lookup h j)) (linearS-jac p a h) ⟩
-    sum {k} (λ j → c * (∂ j γ a * lookup h j)) + sum {k} (λ j → jac p a j * lookup h j)
-      ≡⟨ sym (∑-distrib-+ (λ j → c * (∂ j γ a * lookup h j)) (λ j → jac p a j * lookup h j)) ⟩
-    sum {k} (λ j → c * (∂ j γ a * lookup h j) + jac p a j * lookup h j)
-      ≡⟨ sum-cong-≋ {k} (λ j → solve 4 (λ c d e y → c :* (d :* y) :+ e :* y := (c :* d :+ e) :* y) refl c (∂ j γ a) (jac p a j) (lookup h j)) ⟩
-    sum {k} (λ j → jac ((c , γ) ∷ p) a j * lookup h j) ∎
 
   eval-expand′ : ∀ {k} (p : SPoly k) a h → evalS p (shift a h) ≡ evalS p a + q * linearS p a h + q * q * remainderS p a h
   eval-expand′ [] a h = solve 1 (λ q → con (+ 0) := con (+ 0) :+ q :* con (+ 0) :+ q :* q :* con (+ 0)) refl q
