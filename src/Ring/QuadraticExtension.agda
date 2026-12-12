@@ -9,7 +9,9 @@
 --   * conj-norm   : x · conj x = N x  (embedded as N x + 0√d);
 --   * norm-*      : N(xy) = N(x) N(y)  (Brahmagupta's identity);
 --   * unit-from-norm : if N x has an inverse in R, then x is invertible,
---                      with inverse conj x · (N x)⁻¹.
+--                      with inverse conj x · (N x)⁻¹;
+--   * quadraticRing  : R[√d] with componentwise equality is a
+--                      commutative ring.
 --
 -- Special cases include the Gaussian integers ℤ[i] (d = −1) and the rings
 -- ℤ[√d] used in Pell's equation.  Reference: K. Ireland and M. Rosen,
@@ -140,3 +142,122 @@ norm-of-unit x y xy=1 = begin
   norm (x ⊗ y)     ≈⟨ norm-cong xy=1 ⟩
   norm one         ≈⟨ solve 1 (λ D' → con (+ 1) :* con (+ 1) :- D' :* (con (+ 0) :* con (+ 0)) := con (+ 1)) refl d ⟩
   1#               ∎
+
+------------------------------------------------------------------------
+-- R[√d] is a commutative ring
+--
+-- Every law holds componentwise as a polynomial identity in R, checked
+-- by the integer-coefficient ring solver.
+
+infix 8 ⊖_
+⊖_ : Q → Q
+⊖ (a +√ b) = (- a) +√ (- b)
+
+zeroQ : Q
+zeroQ = embed 0#
+
+open import Algebra.Structures _≋_
+  using (IsEquivalence; IsMagma; IsSemigroup; IsMonoid; IsGroup;
+         IsAbelianGroup; IsRing; IsCommutativeRing)
+import Relation.Binary.Structures as RS
+
+private
+  ≋-isEquivalence : RS.IsEquivalence _≋_
+  ≋-isEquivalence = record
+    { refl  = refl , refl
+    ; sym   = λ (p , q) → sym p , sym q
+    ; trans = λ (p , q) (p′ , q′) → trans p p′ , trans q q′ }
+
+  ⊕-cong : ∀ {x y u v} → x ≋ y → u ≋ v → (x ⊕ u) ≋ (y ⊕ v)
+  ⊕-cong (p , q) (p′ , q′) = +-cong p p′ , +-cong q q′
+
+  ⊗-cong : ∀ {x y u v} → x ≋ y → u ≋ v → (x ⊗ u) ≋ (y ⊗ v)
+  ⊗-cong (p , q) (p′ , q′) =
+    +-cong (*-cong p p′) (*-cong refl (*-cong q q′)) ,
+    +-cong (*-cong p q′) (*-cong q p′)
+
+  ⊖-cong : ∀ {x y} → x ≋ y → (⊖ x) ≋ (⊖ y)
+  ⊖-cong (p , q) = -‿cong p , -‿cong q
+
+  ⊕-assoc : ∀ x y z → ((x ⊕ y) ⊕ z) ≋ (x ⊕ (y ⊕ z))
+  ⊕-assoc (a +√ b) (a′ +√ b′) (a″ +√ b″) = +-assoc a a′ a″ , +-assoc b b′ b″
+
+  ⊕-comm : ∀ x y → (x ⊕ y) ≋ (y ⊕ x)
+  ⊕-comm (a +√ b) (a′ +√ b′) = +-comm a a′ , +-comm b b′
+
+  ⊕-identityˡ : ∀ x → (zeroQ ⊕ x) ≋ x
+  ⊕-identityˡ (a +√ b) = +-identityˡ a , +-identityˡ b
+
+  ⊕-identityʳ : ∀ x → (x ⊕ zeroQ) ≋ x
+  ⊕-identityʳ (a +√ b) = +-identityʳ a , +-identityʳ b
+
+  ⊖-inverseˡ : ∀ x → ((⊖ x) ⊕ x) ≋ zeroQ
+  ⊖-inverseˡ (a +√ b) = -‿inverseˡ a , -‿inverseˡ b
+
+  ⊖-inverseʳ : ∀ x → (x ⊕ (⊖ x)) ≋ zeroQ
+  ⊖-inverseʳ (a +√ b) = -‿inverseʳ a , -‿inverseʳ b
+
+  ⊗-assoc : ∀ x y z → ((x ⊗ y) ⊗ z) ≋ (x ⊗ (y ⊗ z))
+  ⊗-assoc (a +√ b) (a′ +√ b′) (a″ +√ b″) =
+    solve 7 (λ D' a b a′ b′ a″ b″ →
+        (a :* a′ :+ D' :* (b :* b′)) :* a″ :+ D' :* ((a :* b′ :+ b :* a′) :* b″)
+      := a :* (a′ :* a″ :+ D' :* (b′ :* b″)) :+ D' :* (b :* (a′ :* b″ :+ b′ :* a″)))
+      refl d a b a′ b′ a″ b″ ,
+    solve 7 (λ D' a b a′ b′ a″ b″ →
+        (a :* a′ :+ D' :* (b :* b′)) :* b″ :+ (a :* b′ :+ b :* a′) :* a″
+      := a :* (a′ :* b″ :+ b′ :* a″) :+ b :* (a′ :* a″ :+ D' :* (b′ :* b″)))
+      refl d a b a′ b′ a″ b″
+
+  ⊗-comm : ∀ x y → (x ⊗ y) ≋ (y ⊗ x)
+  ⊗-comm (a +√ b) (a′ +√ b′) =
+    solve 5 (λ D' a b a′ b′ → a :* a′ :+ D' :* (b :* b′)
+                            := a′ :* a :+ D' :* (b′ :* b)) refl d a b a′ b′ ,
+    solve 5 (λ D' a b a′ b′ → a :* b′ :+ b :* a′
+                            := a′ :* b :+ b′ :* a) refl d a b a′ b′
+
+  ⊗-identityˡ : ∀ x → (one ⊗ x) ≋ x
+  ⊗-identityˡ (a +√ b) =
+    solve 3 (λ D' a b → con (+ 1) :* a :+ D' :* (con (+ 0) :* b) := a) refl d a b ,
+    solve 3 (λ D' a b → con (+ 1) :* b :+ con (+ 0) :* a := b) refl d a b
+
+  ⊗-identityʳ : ∀ x → (x ⊗ one) ≋ x
+  ⊗-identityʳ x = ≋-trans (⊗-comm x one) (⊗-identityˡ x)
+    where open RS.IsEquivalence ≋-isEquivalence renaming (trans to ≋-trans)
+
+  ⊗-distribˡ : ∀ x y z → (x ⊗ (y ⊕ z)) ≋ ((x ⊗ y) ⊕ (x ⊗ z))
+  ⊗-distribˡ (a +√ b) (a′ +√ b′) (a″ +√ b″) =
+    solve 7 (λ D' a b a′ b′ a″ b″ →
+        a :* (a′ :+ a″) :+ D' :* (b :* (b′ :+ b″))
+      := (a :* a′ :+ D' :* (b :* b′)) :+ (a :* a″ :+ D' :* (b :* b″)))
+      refl d a b a′ b′ a″ b″ ,
+    solve 7 (λ D' a b a′ b′ a″ b″ →
+        a :* (b′ :+ b″) :+ b :* (a′ :+ a″)
+      := (a :* b′ :+ b :* a′) :+ (a :* b″ :+ b :* a″))
+      refl d a b a′ b′ a″ b″
+
+  ⊗-distribʳ : ∀ x y z → ((y ⊕ z) ⊗ x) ≋ ((y ⊗ x) ⊕ (z ⊗ x))
+  ⊗-distribʳ x y z = ≋-trans (⊗-comm (y ⊕ z) x)
+    (≋-trans (⊗-distribˡ x y z) (⊕-cong (⊗-comm x y) (⊗-comm x z)))
+    where open RS.IsEquivalence ≋-isEquivalence renaming (trans to ≋-trans)
+
+quadratic-isCommutativeRing : IsCommutativeRing _⊕_ _⊗_ ⊖_ zeroQ one
+quadratic-isCommutativeRing = record
+  { isRing = record
+    { +-isAbelianGroup = record
+      { isGroup = record
+        { isMonoid = record
+          { isSemigroup = record
+            { isMagma = record { isEquivalence = ≋-isEquivalence ; ∙-cong = ⊕-cong }
+            ; assoc = ⊕-assoc }
+          ; identity = ⊕-identityˡ , ⊕-identityʳ }
+        ; inverse = ⊖-inverseˡ , ⊖-inverseʳ
+        ; ⁻¹-cong = ⊖-cong }
+      ; comm = ⊕-comm }
+    ; *-cong = ⊗-cong
+    ; *-assoc = ⊗-assoc
+    ; *-identity = ⊗-identityˡ , ⊗-identityʳ
+    ; distrib = ⊗-distribˡ , ⊗-distribʳ }
+  ; *-comm = ⊗-comm }
+
+quadraticRing : CommutativeRing c ℓ
+quadraticRing = record { isCommutativeRing = quadratic-isCommutativeRing }
