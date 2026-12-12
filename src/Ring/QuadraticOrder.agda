@@ -8,7 +8,9 @@
 --   norm (a + b ω) = a² + t a b + n b²  = (a + b ω)(a + b ω̄).
 --
 --   * conj-norm : x · conj x = norm x;
---   * norm-*    : norm (x y) = norm x · norm y.
+--   * norm-*    : norm (x y) = norm x · norm y;
+--   * trace-+, cayley-hamilton : the trace 2a + t b is additive and
+--     x² − Tr(x) x + N(x) = 0.
 --
 -- Special cases: R[√d] (t = 0, n = −d; Ring.QuadraticExtension, which
 -- predates this module) and the Eisenstein integers ℤ[ω], ω² = −ω − 1
@@ -65,3 +67,37 @@ norm-* (a +ω b) (a′ +ω b′) = solve 6 (λ T N a b a′ b′ →
        := (a :* a :+ T :* (a :* b) :+ N :* (b :* b))
           :* (a′ :* a′ :+ T :* (a′ :* b′) :+ N :* (b′ :* b′)))
   refl t n a b a′ b′
+
+------------------------------------------------------------------------
+-- Trace and the characteristic polynomial
+--
+-- Tr (a + b ω) = (a + b ω) + conj (a + b ω) = 2a + t b.  Every element
+-- is a root of X² − Tr(x) X + N(x) (`cayley-hamilton`), and the trace is
+-- additive (`trace-+`).
+
+infixl 6 _⊕_
+_⊕_ : Q → Q → Q
+(a +ω b) ⊕ (a′ +ω b′) = (a + a′) +ω (b + b′)
+
+trace : Q → Carrier
+trace (a +ω b) = a + a + t * b
+
+trace-+ : ∀ x y → trace (x ⊕ y) ≈ trace x + trace y
+trace-+ (a +ω b) (a′ +ω b′) = solve 5 (λ T a b a′ b′ →
+  (a :+ a′) :+ (a :+ a′) :+ T :* (b :+ b′) := (a :+ a :+ T :* b) :+ (a′ :+ a′ :+ T :* b′))
+  refl t a b a′ b′
+
+scalar : Carrier → Q → Q
+scalar k (a +ω b) = (k * a) +ω (k * b)
+
+-- x² − Tr(x)·x + N(x) = 0, componentwise.
+cayley-hamilton : ∀ x →
+  ((x ⊗ x) ⊕ scalar (- trace x) x ⊕ (norm x +ω 0#)) ≋ (0# +ω 0#)
+cayley-hamilton (a +ω b) =
+  solve 4 (λ T N a b →
+      a :* a :- N :* (b :* b) :+ (:- (a :+ a :+ T :* b)) :* a
+        :+ (a :* a :+ T :* (a :* b) :+ N :* (b :* b))
+    := con (+ 0)) refl t n a b ,
+  solve 4 (λ T N a b →
+      a :* b :+ b :* a :+ T :* (b :* b) :+ (:- (a :+ a :+ T :* b)) :* b :+ con (+ 0)
+    := con (+ 0)) refl t n a b
