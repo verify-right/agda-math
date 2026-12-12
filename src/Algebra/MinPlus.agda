@@ -103,6 +103,20 @@ power-walks : ∀ {n} (A : Matrix n) k i j → power A k i j ≡ minV k (λ v �
 power-walks A zero i j = refl
 power-walks A (suc k) i j = min-cong (λ a → trans (cong (A i a +_) (power-walks A k a j)) (minV-+ˡ k (A i a) (λ v → weight A a v j)))
 
+-- The minimum is below every entry (`min-≤`). With zero-weight loops
+-- (A(i, i) = 0) longer walks are never heavier: A^(k+2) ≤ A^(k+1)
+-- (`power-mono`), since a walk may pause at its start.
+open import Data.Nat.Base using (_≤_)
+open import Data.Nat.Properties using (m⊓n≤m; m⊓n≤n; ≤-trans; ≤-refl; ≤-reflexive)
+
+min-≤ : ∀ {n} (f : Fin (suc n) → ℕ) i → min f ≤ f i
+min-≤ {zero} f F.zero = ≤-refl
+min-≤ {suc n} f F.zero = m⊓n≤m (f F.zero) _
+min-≤ {suc n} f (F.suc i) = ≤-trans (m⊓n≤n (f F.zero) _) (min-≤ (λ k → f (F.suc k)) i)
+
+power-mono : ∀ {n} (A : Matrix n) → (∀ i → A i i ≡ 0) → ∀ k i j → power A (suc k) i j ≤ power A k i j
+power-mono A loops k i j = ≤-trans (min-≤ (λ a → A i a + power A k a j) i) (≤-reflexive (cong (_+ power A k i j) (loops i)))
+
 private
   -- A 2-vertex example: edge weights 0→1 = 3, 1→0 = 1, loops 0.
   W : Matrix 1
