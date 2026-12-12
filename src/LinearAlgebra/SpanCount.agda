@@ -128,3 +128,23 @@ module _ {r d : ℕ} (v : Fin r → Row d) (indep : Independent v) where
   outside-count : countF (λ x → ¬? (in-span-dec v x)) ℕ.+ q ^ r ≡ q ^ d
   outside-count = trans (cong (countF (λ x → ¬? (in-span-dec v x)) ℕ.+_) (sym span-count))
     (trans (complement {size (vectors q d)} (λ i → in-span-dec v (lookup (to (vectors q d) i)))) (vectors-size q d))
+
+-- Converse of `LinearAlgebra.BasisExtension.extend`: if (e, v) is
+-- independent then v is independent and e ∉ span(v)  (`restrict`, `outside`).
+module _ {r d : ℕ} (e : Row d) (v : Fin r → Row d) where
+  open import Data.Vec.Functional using () renaming (_∷_ to cons)
+  open CommutativeRing Field using (1#; zeroˡ; *-identityˡ; -‿cong)
+
+  restrict : Independent (cons e v) → Independent v
+  restrict ind c z i = ind (cons 0# c) (λ j → trans (cong (_+ combo c v j) (zeroˡ (e j))) (trans (+-identityˡ _) (z j))) (Fin.suc i)
+
+  outside : Independent (cons e v) → ¬ InSpan v e
+  outside ind (c , s) = nontrivial (trans (sym (RingP.-‿involutive (CommutativeRing.ring Field) 1#))
+    (trans (cong -_ minus-one) (RingP.-0#≈0# (CommutativeRing.ring Field))))
+    where
+    minus-one : - 1# ≡ 0#
+    minus-one = ind (cons (- 1#) c) (λ j → trans (cong (_+ combo c v j) (neg-one-mul (e j)))
+      (trans (cong (- e j +_) (s j)) (trans (CommutativeRing.+-comm Field (- e j) (e j)) (-‿inverseʳ (e j))))) Fin.zero
+      where
+      neg-one-mul : ∀ x → - 1# * x ≡ - x
+      neg-one-mul x = trans (sym (RingP.-‿distribˡ-* (CommutativeRing.ring Field) 1# x)) (cong -_ (*-identityˡ x))
