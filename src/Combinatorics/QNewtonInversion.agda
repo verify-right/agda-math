@@ -24,7 +24,7 @@ open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
 open import Combinatorics.QBinomial commutativeSemiring q using (binom; binom-zero; binom-vanish)
 open import Combinatorics.QNewton R q using (up)
-open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_)
+open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; :-_)
 
 e : ℕ → ℕ → Carrier
 e zero zero = 1#
@@ -125,3 +125,56 @@ inversion zero zero = *-identityˡ 1#
 inversion zero (suc k) = zeroʳ 1#
 inversion (suc n) zero = step n zero
 inversion (suc n) (suc k) = trans (step n (suc k)) (inversion n k)
+
+------------------------------------------------------------------------
+-- The coefficients e expand the q-Newton basis in powers:
+--   N_n(x) = Σ_{k ≤ n} e(n, k)·xᵏ                                 (`newton-power`).
+
+open import Combinatorics.QNewton R q using (newton)
+
+private
+  e-vanish : ∀ n k → n ℕ.< k → e n k ≈ 0#
+  e-vanish zero (suc k) _ = refl
+  e-vanish (suc n) (suc k) (ℕ.s≤s n<k) = trans (+-cong (e-vanish n k n<k) (-‿cong (trans (*-congˡ (e-vanish n (suc k) (ℕP.m<n⇒m<1+n n<k))) (zeroʳ _))))
+    (trans (+-identityˡ _) (-0≈0))
+    where
+    -0≈0 : - 0# ≈ 0#
+    -0≈0 = trans (sym (+-identityˡ (- 0#))) (-‿inverseʳ 0#)
+
+  up-*ˡ : ∀ m a (f : ℕ → Carrier) → up m (λ k → a * f k) ≈ a * up m f
+  up-*ˡ zero a f = refl
+  up-*ˡ (suc m) a f = trans (+-congʳ (up-*ˡ m a f)) (sym (distribˡ a (up m f) _))
+
+newton-power : ∀ n x → newton n x ≈ up n (λ k → e n k * x ^ k)
+newton-power zero x = sym (*-identityʳ 1#)
+newton-power (suc n) x = begin
+  newton n x * (x - Q)
+    ≈⟨ *-congʳ (newton-power n x) ⟩
+  up n (λ k → e n k * x ^ k) * (x - Q)
+    ≈⟨ trans (*-comm _ _) (trans (sym (up-*ˡ n (x - Q) _)) (up-cong n split)) ⟩
+  up n (λ k → e n k * x ^ suc k - Q * (e n k * x ^ k))
+    ≈⟨ up-- n _ _ ⟩
+  A - B
+    ≈⟨ +-congˡ (-‿cong B-shift) ⟩
+  A - (Q * (e n 0 * x ^ 0) + up n (λ k → Q * (e n (suc k) * x ^ suc k)))
+    ≈⟨ solve 3 (λ a h t → a :- (h :+ t) := (:- h) :+ (a :- t)) refl A _ _ ⟩
+  - (Q * (e n 0 * x ^ 0)) + (A - up n (λ k → Q * (e n (suc k) * x ^ suc k)))
+    ≈⟨ +-cong head (trans (sym (up-- n _ _)) (up-cong n coeff)) ⟩
+  e (suc n) 0 * x ^ 0 + up n (λ k → e (suc n) (suc k) * x ^ suc k)
+    ≈⟨ sym (up-shift n (λ k → e (suc n) k * x ^ k)) ⟩
+  up (suc n) (λ k → e (suc n) k * x ^ k) ∎
+  where
+  Q = q ^ n
+  A = up n (λ k → e n k * x ^ suc k)
+  B = up n (λ k → Q * (e n k * x ^ k))
+  split : ∀ k → (x - Q) * (e n k * x ^ k) ≈ e n k * x ^ suc k - Q * (e n k * x ^ k)
+  split k = solve 4 (λ x p c t → (x :- p) :* (c :* t) := c :* (x :* t) :- p :* (c :* t)) refl x Q (e n k) (x ^ k)
+  B-shift : B ≈ Q * (e n 0 * x ^ 0) + up n (λ k → Q * (e n (suc k) * x ^ suc k))
+  B-shift = trans (sym (+-identityʳ B)) (trans (+-congˡ (sym top)) (up-shift n (λ k → Q * (e n k * x ^ k))))
+    where
+    top : Q * (e n (suc n) * x ^ suc n) ≈ 0#
+    top = trans (*-congˡ (trans (*-congʳ (e-vanish n (suc n) (ℕP.n<1+n n))) (zeroˡ _))) (zeroʳ _)
+  head : - (Q * (e n 0 * x ^ 0)) ≈ e (suc n) 0 * x ^ 0
+  head = solve 3 (λ p c t → :- (p :* (c :* t)) := (:- (p :* c)) :* t) refl Q (e n 0) (x ^ 0)
+  coeff : ∀ k → e n k * x ^ suc k - Q * (e n (suc k) * x ^ suc k) ≈ e (suc n) (suc k) * x ^ suc k
+  coeff k = solve 4 (λ a p b t → a :* t :- p :* (b :* t) := (a :- p :* b) :* t) refl (e n k) Q (e n (suc k)) (x ^ suc k)
