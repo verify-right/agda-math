@@ -13,7 +13,7 @@
 -- laws of W₂ follow from those of the ghost ring; the identities above
 -- hold in every commutative ring, because P_p has integer coefficients.
 -- Both operations are commutative (`⊕-comm`, from the symmetry of P_p;
--- `⊗-comm`).
+-- `⊗-comm`), and (0, 0) is the zero (`⊕-identityʳ`, since P_p(x, 0) = 0).
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445
 -- (ghost components, length-two formulas).
 open import Algebra.Bundles using (CommutativeRing)
@@ -83,3 +83,13 @@ open import Algebra.SaitoCarry R prime using (symmetric)
 
 ⊗-comm : ∀ a b → proj₁ (a ⊗ b) ≈ proj₁ (b ⊗ a) × proj₂ (a ⊗ b) ≈ proj₂ (b ⊗ a)
 ⊗-comm (a₀ , a₁) (b₀ , b₁) = *-comm a₀ b₀ , +-cong (+-comm _ _) (×-congʳ p (*-comm a₁ b₁))
+
+open import Algebra.SaitoCarry R prime using (carry-zeroʳ)
+
+⊕-identityʳ : ∀ a → proj₁ (a ⊕ (0# , 0#)) ≈ proj₁ a × proj₂ (a ⊕ (0# , 0#)) ≈ proj₂ a
+⊕-identityʳ (a₀ , a₁) = +-identityʳ a₀ ,
+  trans (+-cong (+-identityʳ a₁) (-‿cong (carry-zeroʳ a₀)))
+    (trans (+-congˡ (sym (-0≈0))) (+-identityʳ a₁))
+  where
+  -0≈0 : 0# ≈ - 0#
+  -0≈0 = sym (trans (sym (+-identityˡ (- 0#))) (-‿inverseʳ 0#))

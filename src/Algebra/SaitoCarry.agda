@@ -8,7 +8,8 @@
 --   (x + y)ᵖ = yᵖ + (p·P_p(x, y) + xᵖ)                         (`expansion`),
 -- so P_p(x, y) = ((x + y)ᵖ − xᵖ − yᵖ)/p, and P_p is homogeneous of degree p:
 --   P_p(h·x, h·y) = hᵖ·P_p(x, y)                               (`homogeneous`),
--- the hypothesis of `Algebra.FrobeniusWitt.SumRule.Torsion`, and symmetric,
+-- the hypothesis of `Algebra.FrobeniusWitt.SumRule.Torsion`, vanishes at
+-- y = 0 (`carry-zeroʳ`), and is symmetric,
 --   P_p(x, y) = P_p(y, x)                                      (`symmetric`),
 -- by reindexing k ↦ p − k with C(p, k) = C(p, p − k).
 -- Reference: K. Saito, "Frobenius–Witt differentials and regularity",
@@ -172,3 +173,15 @@ symmetric x y = begin
   import Data.Fin.Properties as FPo
   swap : ∀ i → monomial x y (index i) ≈ monomial y x (p ℕ.∸ index i)
   swap i = trans (*-comm _ _) (reflexive (P.cong (λ e → y ^ (p ℕ.∸ index i) * x ^ e) (P.sym (ℕP.m∸[m∸n]≡n (ℕP.<⇒≤ (index-< i))))))
+
+-- P_p(x, 0) = 0: every monomial of P_p contains y.
+carry-zeroʳ : ∀ x → carry x 0# ≈ 0#
+carry-zeroʳ x = trans (sum-cong-≋ {n} {x = λ i → coefficient (index i) × monomial x 0# (index i)} {y = λ _ → 0#} term) (sum-zero n)
+  where
+  ×-zero : ∀ m → m × 0# ≈ 0#
+  ×-zero zero = refl
+  ×-zero (suc m) = trans (+-identityˡ _) (×-zero m)
+  term : ∀ i → coefficient (index i) × monomial x 0# (index i) ≈ 0#
+  term i = trans (×-congʳ (coefficient (index i))
+      (trans (*-congˡ (reflexive (P.cong (0# ^_) (ℕP.∸-suc (ℕP.≤-pred (index-< i)))))) (trans (*-congˡ (zeroˡ _)) (zeroʳ _))))
+    (×-zero (coefficient (index i)))
