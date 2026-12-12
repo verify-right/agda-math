@@ -9,7 +9,7 @@
 --
 -- because each edge contributes one to the degree of each endpoint:
 -- Σ_v [u = v] = 1 (`point-sum`).  Consequently the number of odd-degree
--- vertices is even.
+-- vertices is even (`odd-vertices-even`).
 --
 -- Reference: L. Euler, "Solutio problematis ad geometriam situs
 -- pertinentis", 1736; R. Diestel, "Graph Theory", 5th ed., §1.2,
@@ -84,3 +84,33 @@ handshake ((u , w) ∷ es) = begin
   open ≡-Reasoning
   law : ∀ k → 2 + 2 * k ≡ 2 * (1 + k)
   law = solve-∀
+
+------------------------------------------------------------------------
+-- The number of odd-degree vertices is even
+
+private
+  open import Data.Nat.Base using (_%_)
+  open import Data.Nat.DivMod using (%-distribˡ-+; m%n%n≡m%n; m*n%n≡0)
+
+  -- Σ (f v mod 2) ≡ Σ f v  (mod 2).
+  Σ-mod : ∀ {n} (f : Fin n → ℕ) → Σ (λ v → f v % 2) % 2 ≡ Σ f % 2
+  Σ-mod {zero′}  f = refl
+  Σ-mod {suc′ n} f = begin
+    (f zero % 2 + Σ (λ v → f (suc v) % 2)) % 2
+      ≡⟨ %-distribˡ-+ (f zero % 2) (Σ (λ v → f (suc v) % 2)) 2 ⟩
+    (f zero % 2 % 2 + Σ (λ v → f (suc v) % 2) % 2) % 2
+      ≡⟨ cong₂ (λ a b → (a + b) % 2) (m%n%n≡m%n (f zero) 2) (Σ-mod (λ v → f (suc v))) ⟩
+    (f zero % 2 + Σ (λ v → f (suc v)) % 2) % 2
+      ≡⟨ sym (%-distribˡ-+ (f zero) (Σ (λ v → f (suc v))) 2) ⟩
+    (f zero + Σ (λ v → f (suc v))) % 2 ∎
+    where open ≡-Reasoning
+
+-- The number of vertices of odd degree, Σ_v (deg v mod 2), is even.
+odd-vertices-even : ∀ {n} (es : List (Edge n)) → Σ (λ v → degree es v % 2) % 2 ≡ 0
+odd-vertices-even es = begin
+  Σ (λ v → degree es v % 2) % 2  ≡⟨ Σ-mod (degree es) ⟩
+  Σ (degree es) % 2              ≡⟨ cong (_% 2) (handshake es) ⟩
+  (2 * length es) % 2            ≡⟨ cong (_% 2) (ℕP.*-comm 2 (length es)) ⟩
+  (length es * 2) % 2            ≡⟨ m*n%n≡0 (length es) 2 ⟩
+  0 ∎
+  where open ≡-Reasoning
