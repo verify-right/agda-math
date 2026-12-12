@@ -59,6 +59,9 @@ module _ {n} (op : Fin n → Fin n → Fin n) where
     (character : ∀ k x y → K k (op x y) ≈ K k x * K k y)
     (O : OrthogonalPair n s K L) where
 
+    Ľ : (Fin n → Carrier) → Fin n → Carrier
+    Ľ h k = sum n (λ z → L z k * h z)
+
     -- Plancherel: s·Σ_z h(z)·u(z) = Σ_k T u(k)·Ľ h(k).
     plancherel : ∀ (u h : Fin n → Carrier) →
       s * sum n (λ z → h z * u z) ≈ sum n (λ k → transform K u k * sum n (λ z → L z k * h z))
@@ -80,3 +83,14 @@ module _ {n} (op : Fin n → Fin n → Fin n) where
     triple f g h = trans (*-congˡ (sym (triple-convolution f g h)))
       (trans (plancherel (convolution op f g) h)
         (sum-cong n _ _ (λ k → *-congʳ (convolution-hom op K character f g k))))
+
+    -- If L is also multiplicative in its first argument, the additive energy
+    -- (Gowers U² sum) Σ_z (f * g)(z)·(u * v)(z) = Σ_{x∘y = x'∘y'} f g u v
+    -- has transform s·Σ_z (f*g)(u*v) = Σ_k T f·T g·Ľ u·Ľ v      (`energy`).
+    -- For ±1 characters on 𝔽₂ⁿ: ‖f‖⁴_{U²} = Σ f̂⁴ (O'Donnell, §1.6).
+    energy : (∀ k x y → L (op x y) k ≈ L x k * L y k) → ∀ (f g u v : Fin n → Carrier) →
+      s * sum n (λ z → convolution op u v z * convolution op f g z)
+        ≈ sum n (λ k → transform K f k * transform K g k * (Ľ u k * Ľ v k))
+    energy characterL f g u v = trans (plancherel (convolution op f g) (convolution op u v))
+      (sum-cong n _ _ (λ k → *-cong (convolution-hom op K character f g k)
+        (convolution-hom op (λ k z → L z k) characterL u v k)))
