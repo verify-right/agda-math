@@ -14,7 +14,7 @@
 -- `agreement_minPlusProduct`.
 module Algebra.MinPlus where
 
-open import Data.Nat.Base using (ℕ; zero; suc; _+_; _⊓_)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _+_; _⊓_)
 open import Data.Nat.Properties using (+-distribˡ-⊓; +-distribʳ-⊓; ⊓-assoc; ⊓-comm; +-assoc)
 open import Data.Fin.Base using (Fin)
 import Data.Fin.Base as F
@@ -116,6 +116,12 @@ min-≤ {suc n} f (F.suc i) = ≤-trans (m⊓n≤n (f F.zero) _) (min-≤ (λ k 
 
 power-mono : ∀ {n} (A : Matrix n) → (∀ i → A i i ≡ 0) → ∀ k i j → power A (suc k) i j ≤ power A k i j
 power-mono A loops k i j = ≤-trans (min-≤ (λ a → A i a + power A k a j) i) (≤-reflexive (cong (_+ power A k i j) (loops i)))
+
+-- Powers compose: A^(a+b+2) = A^(a+1) ⊗ A^(b+1) (`power-+`), so shortest
+-- walks of length 2ᵏ can be computed by k min-plus squarings.
+power-+ : ∀ {n} (A : Matrix n) a b i j → power A (suc (a ℕ.+ b)) i j ≡ (power A a ⊗ power A b) i j
+power-+ A zero b i j = refl
+power-+ A (suc a) b i j = trans (min-cong (λ k → cong (A i k ℕ.+_) (power-+ A a b k j))) (sym (⊗-assoc A (power A a) (power A b) i j))
 
 private
   -- A 2-vertex example: edge weights 0→1 = 3, 1→0 = 1, loops 0.
