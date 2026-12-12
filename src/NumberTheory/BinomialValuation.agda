@@ -7,8 +7,8 @@
 -- (`NumberTheory.LegendreExact.factorial-factorization`), so
 --   v_p(C(m + n, m)) + L(m) + L(n) = L(m + n)                   (`binomial-valuation`),
 -- with L(k) = Σ_{i ≥ 1} ⌊k / pⁱ⌋. By Kummer's theorem the left valuation is
--- the number of carries when adding m and n in base p; that reading is not
--- formalized here.
+-- the number of carries when adding m and n in base p
+-- (`NumberTheory.Kummer.kummer`).
 -- Reference: A. M. Legendre, Théorie des nombres (1830); E. E. Kummer,
 -- J. reine angew. Math. 44 (1852), 93–146, p. 116.
 open import Data.Nat.Base using (ℕ)
