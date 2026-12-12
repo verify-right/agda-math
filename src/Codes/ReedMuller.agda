@@ -16,8 +16,8 @@
 --   PaperLib/InformationTheory/Coding/ReedMuller/MinimumDistance.lean,
 --   `reedMullerMinDistFormula_totalDegree_le_hammingNorm`, for q-ary codes
 --   defined by polynomial evaluation. This module is a related binary
---   result with the recursive definition; the equivalence of the two
---   definitions is not proved here.
+--   result with the recursive definition; the equivalence with the
+--   evaluation definition (binary case) is `Codes.ReedMullerEvaluation`.
 -- Reference: MacWilliams–Sloane, The Theory of Error-Correcting Codes,
 -- Ch. 13 §3, Theorem 2 (the (u | u + v) form) and Ch. 13 §4, Theorem 3.
 module Codes.ReedMuller where
