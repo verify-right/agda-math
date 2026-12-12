@@ -6,7 +6,8 @@
 -- exactly when y clears i ones of c and sets i zeros. By
 -- `Codes.ExchangeProfile`, at most
 --   cw-vol n S e = Σ_{i ≤ e} C(S, i) · C(n − S, i)
--- words of the layer lie within distance 2e of a fixed word (`ball-bound`).
+-- words of the layer lie within distance 2e of a fixed word (`ball-bound`;
+-- exactly that many, `ball-exact`).
 -- Scanning the layer and keeping words at distance > 2e from all kept words
 -- (`Codes.GreedyPacking` with Close = distance ≤ 2e) gives a code with
 --   C(n, S) ≤ |code| · cw-vol n S e          (`constant-weight-gilbert`,
@@ -23,6 +24,7 @@ open import Data.Nat.Base
 open import Data.Nat.Properties
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Data.Empty using (⊥-elim)
+open import Data.Sum.Base using (inj₁; inj₂)
 open import Data.Vec.Base using (replicate; []; _∷_)
 import Data.List.Relation.Unary.AllPairs as AllPairs
 open import Data.List.Membership.Propositional.Properties using (∈-filter⁻)
@@ -87,6 +89,34 @@ private
       (trans (dist-split c y) (trans (cong (lost c y +_) (sym balanced)) (cong (lost c y +_) (sym (+-identityʳ _)))))
       close)
 
+  eq-apart : ∀ a b → a ≢ b → eq a b ≡ 0
+  eq-apart zero zero ne = ⊥-elim (ne refl)
+  eq-apart zero (suc b) _ = refl
+  eq-apart (suc a) zero _ = refl
+  eq-apart (suc a) (suc b) ne = eq-apart a b (λ p → ne (cong suc p))
+
+  eq-sym : ∀ a b → eq a b ≡ eq b a
+  eq-sym zero zero = refl
+  eq-sym zero (suc b) = refl
+  eq-sym (suc a) zero = refl
+  eq-sym (suc a) (suc b) = eq-sym a b
+
+  -- Σ_{i ≤ e} [L = i][G = i] = [L ≤ e]·[L = G].
+  upto-eq : ∀ e L G → upto e (λ i → eq L i * eq G i) ≡ (if does (L ≤? e) then eq L G else 0)
+  upto-eq zero zero G = trans (+-identityʳ _) (eq-sym G 0)
+  upto-eq zero (suc L) G = refl
+  upto-eq (suc e) L G = trans (cong (_+ eq L (suc e) * eq G (suc e)) (upto-eq e L G)) (step (L ≤? e) (L ≤? suc e))
+    where
+    step : (a : Dec (L ≤ e)) (b : Dec (L ≤ suc e)) →
+           (if does a then eq L G else 0) + eq L (suc e) * eq G (suc e) ≡ (if does b then eq L G else 0)
+    step (yes a) (yes b) = trans (cong (λ x → eq L G + x * eq G (suc e)) (eq-apart L (suc e) (λ p → 1+n≰n (subst (_≤ e) p a))))
+                                 (+-identityʳ _)
+    step (yes a) (no ¬b) = ⊥-elim (¬b (m≤n⇒m≤1+n a))
+    step (no ¬a) (yes b) with m≤n⇒m<n∨m≡n b
+    ... | inj₁ lt = ⊥-elim (¬a (≤-pred lt))
+    ... | inj₂ refl = trans (cong (_* eq G (suc e)) (eq-refl L)) (trans (+-identityʳ _) (eq-sym G L))
+    step (no ¬a) (no ¬b) = cong (λ x → x * eq G (suc e)) (eq-apart L (suc e) (λ p → ¬b (≤-reflexive p)))
+
 module _ {n : ℕ} (S e : ℕ) where
 
   private
@@ -96,34 +126,45 @@ module _ {n : ℕ} (S e : ℕ) where
     term : Word n → Word n → ℕ → ℕ
     term c y i = eq (lost c y) i * eq (gained c y) i
 
-    hit : ∀ (c y : Word n) → lost c y ≡ gained c y → term c y (lost c y) ≡ 1
-    hit c y bal = cong₂ _*_ (eq-refl (lost c y)) (trans (cong (λ g → eq g (lost c y)) (sym bal)) (eq-refl (lost c y)))
+  -- The bound is attained: the ball has exactly cw-vol n S e words.
+  private
+    exact : ∀ (c y : Word n) → ones c ≡ S → (w : Dec (ones y ≡ S)) (d : Dec (dist c y ≤ 2 * e))
+            (le : Dec (lost c y ≤ e)) →
+            (if does w then (if does d then 1 else 0) else 0) ≡ (if does le then eq (lost c y) (gained c y) else 0)
+    exact c y cS (yes yS) (yes close) le with exchanged {e = e} c y (trans yS (sym cS)) close
+    exact c y cS (yes yS) (yes close) (yes _) | bal , _ = sym (trans (cong (eq (lost c y)) (sym bal)) (eq-refl (lost c y)))
+    exact c y cS (yes yS) (yes close) (no ¬le) | _ , small = ⊥-elim (¬le small)
+    exact c y cS (yes yS) (no far) (yes le) = sym (eq-apart _ _ (λ bal → far (twice bal le)))
+      where
+      twice : lost c y ≡ gained c y → lost c y ≤ e → dist c y ≤ 2 * e
+      twice bal le = subst (_≤ 2 * e)
+        (sym (trans (dist-split c y) (trans (cong (lost c y +_) (sym bal)) (cong (lost c y +_) (sym (+-identityʳ _))))))
+        (*-monoʳ-≤ 2 le)
+    exact c y cS (yes _) (no _) (no _) = refl
+    exact c y cS (no ¬yS) d (yes _) = sym (eq-apart _ _ (λ bal → ¬yS
+      (trans (+-cancelʳ-≡ (lost c y) (ones y) (ones c) (trans (ones-exchange c y) (cong (ones c +_) (sym bal)))) cS)))
+    exact c y cS (no _) d (no _) = refl
 
-    point : ∀ (c y : Word n) → ones c ≡ S → (w : Dec (ones y ≡ S)) (d : Dec (dist c y ≤ 2 * e)) →
-            (if does w then (if does d then 1 else 0) else 0) ≤ upto e (term c y)
-    point c y cS (yes yS) (yes close) with exchanged {e = e} c y (trans yS (sym cS)) close
-    ... | bal , small = subst (_≤ upto e (term c y)) (hit c y bal) (upto-term e (term c y) small)
-    point c y cS (yes _) (no _) = z≤n
-    point c y cS (no _) d = z≤n
-
-  ball-bound : ∀ (c : Word n) → ones c ≡ S → G.ball (layer n S) c ≤ cw-vol n S e
-  ball-bound c cS = begin
+  ball-exact : ∀ (c : Word n) → ones c ≡ S → G.ball (layer n S) c ≡ cw-vol n S e
+  ball-exact c cS = begin
     Σ (layer n S) (G.indicator (layer n S) c)
       ≡⟨ Σ-filter (λ y → ones y ≟ S) (words n) _ ⟩
     Σ (words n) (λ y → if does (ones y ≟ S) then G.indicator (layer n S) c y else 0)
-      ≤⟨ Σ-mono (words n) (λ y → point c y cS (ones y ≟ S) (dist c y ≤? 2 * e)) ⟩
+      ≡⟨ Σ-cong (words n) (λ y → trans (exact c y cS (ones y ≟ S) (dist c y ≤? 2 * e) (lost c y ≤? e))
+           (sym (upto-eq e (lost c y) (gained c y)))) ⟩
     Σ (words n) (λ y → upto e (term c y))
       ≡⟨ Σ-upto (words n) e (term c) ⟩
-    upto e (profile′ c)
-      ≡⟨ upto-cong e (λ i → trans (profile-count c i i) (cong₂ (λ a b → C a i * C b i) cS (trans (zeros-∸ c) (cong (n ∸_) cS)))) ⟩
+    upto e (λ i → profile c i i)
+      ≡⟨ upto-cong′ e (λ i → trans (profile-count c i i) (cong₂ (λ a b → C a i * C b i) cS (trans (zeros-∸ c) (cong (n ∸_) cS)))) ⟩
     cw-vol n S e ∎
     where
-    open ≤-Reasoning
-    profile′ : Word n → ℕ → ℕ
-    profile′ c i = profile c i i
-    upto-cong : ∀ e {f g : ℕ → ℕ} → (∀ i → f i ≡ g i) → upto e f ≡ upto e g
-    upto-cong zero eq′ = eq′ 0
-    upto-cong (suc e) eq′ = cong₂ _+_ (upto-cong e eq′) (eq′ (suc e))
+    open ≡-Reasoning
+    upto-cong′ : ∀ e {f g : ℕ → ℕ} → (∀ i → f i ≡ g i) → upto e f ≡ upto e g
+    upto-cong′ zero eq′ = eq′ 0
+    upto-cong′ (suc e) eq′ = cong₂ _+_ (upto-cong′ e eq′) (eq′ (suc e))
+
+  ball-bound : ∀ (c : Word n) → ones c ≡ S → G.ball (layer n S) c ≤ cw-vol n S e
+  ball-bound c cS = ≤-reflexive (ball-exact c cS)
 
   code : List (Word n)
   code = G.code (layer n S)
@@ -141,13 +182,7 @@ module _ {n : ℕ} (S e : ℕ) where
 private
   eq-dec : ∀ a b (d : Dec (a ≡ b)) → (if does d then 1 else 0) ≡ eq a b
   eq-dec a b (yes refl) = sym (eq-refl a)
-  eq-dec a b (no ne) = sym (apart a b ne)
-    where
-    apart : ∀ a b → a ≢ b → eq a b ≡ 0
-    apart zero zero ne = ⊥-elim (ne refl)
-    apart zero (suc b) _ = refl
-    apart (suc a) zero _ = refl
-    apart (suc a) (suc b) ne = apart a b (λ p → ne (cong suc p))
+  eq-dec a b (no ne) = sym (eq-apart a b ne)
 
   zero-word : ∀ n → Word n
   zero-word n = replicate n false
