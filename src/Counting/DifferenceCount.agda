@@ -22,7 +22,7 @@ open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid 
 open import Counting.FreeOrbits using ([_])
 open import Counting.ProductInjection using (Subset; size; sum-scaleˡ; sum-scaleʳ)
 
-open Group G using (_∙_; translate; comm; identityˡ; e)
+open Group G using (_∙_; translate; comm; identityˡ; e; neg; assoc; inverseʳ)
 
 private
   indicator-∧ : ∀ x y → [ x ] * [ y ] ≡ [ x ∧ y ]
@@ -58,3 +58,16 @@ module _ (A B : Subset n) where
   -- z = 0: P(U_A = U_B) = |A ∩ B|/(|A||B|).
   differences-zero : differences e ≡ size (λ b → B b ∧ A b)
   differences-zero = trans (differences-size e) (sum-cong-≋ {n} (λ b → cong (λ u → [ B b ∧ A u ]) (identityˡ b)))
+
+-- d_{A,B}(z) = d_{B,A}(−z): substitute a = z + b.
+differences-swap : ∀ A B z → differences A B z ≡ differences B A (neg z)
+differences-swap A B z = begin
+  sum (λ b → [ B b ] * [ A (z ∙ b) ])
+    ≡⟨ sym (translate-sum (neg z) (λ b → [ B b ] * [ A (z ∙ b) ])) ⟩
+  sum (λ a → [ B (neg z ∙ a) ] * [ A (z ∙ (neg z ∙ a)) ])
+    ≡⟨ sum-cong-≋ {n} (λ a → trans (cong (λ u → [ B (neg z ∙ a) ] * [ A u ]) (cancel a)) (ℕP.*-comm [ B (neg z ∙ a) ] [ A a ])) ⟩
+  sum (λ a → [ A a ] * [ B (neg z ∙ a) ]) ∎
+  where
+  open ≡-Reasoning
+  cancel : ∀ a → z ∙ (neg z ∙ a) ≡ a
+  cancel a = trans (sym (assoc z (neg z) a)) (trans (cong (_∙ a) (inverseʳ z)) (identityˡ a))
