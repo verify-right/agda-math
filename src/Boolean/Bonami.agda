@@ -265,12 +265,12 @@ scale k (split g h) = split (scale k g) (scale k h)
 eval-⊕ : ∀ {n d} (f f′ : Poly n d) x → eval (f ⊕ f′) x ≡ eval f x ℤ.+ eval f′ x
 eval-⊕ (const a) (const b) [] = refl
 eval-⊕ (low g) (low g′) (_ ∷ x) = eval-⊕ g g′ x
-eval-⊕ (split g h) (split g′ h′) (true ∷ x) = trans (cong₂ ℤ._+_ (eval-⊕ g g′ x) (eval-⊕ h h′ x)) (shuffle _ _ _ _)
+eval-⊕ (split g h) (split g′ h′) (true ∷ x) = trans (cong₂ ℤ._+_ (eval-⊕ g g′ x) (eval-⊕ h h′ x)) (shuffle (eval g x) (eval g′ x) (eval h x) (eval h′ x))
   where
   shuffle : ∀ a b c d → (a ℤ.+ b) ℤ.+ (c ℤ.+ d) ≡ (a ℤ.+ c) ℤ.+ (b ℤ.+ d)
   shuffle = solve
     where open import Data.Integer.Tactic.RingSolver using () renaming (solve-∀ to solve)
-eval-⊕ (split g h) (split g′ h′) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-⊕ g g′ x) (eval-⊕ h h′ x)) (shuffle _ _ _ _)
+eval-⊕ (split g h) (split g′ h′) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-⊕ g g′ x) (eval-⊕ h h′ x)) (shuffle (eval g x) (eval g′ x) (eval h x) (eval h′ x))
   where
   shuffle : ∀ a b c d → (a ℤ.+ b) ℤ.- (c ℤ.+ d) ≡ (a ℤ.- c) ℤ.+ (b ℤ.- d)
   shuffle = solve
