@@ -24,7 +24,7 @@ open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Exp semiring using (_^_)
 open import Combinatorics.QBinomial commutativeSemiring q using (binom; binom-zero; binom-vanish)
 open import Combinatorics.QNewton R q using (up)
-open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; :-_)
+open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; :-_; con)
 
 e : ℕ → ℕ → Carrier
 e zero zero = 1#
@@ -178,3 +178,72 @@ newton-power (suc n) x = begin
   head = solve 3 (λ p c t → :- (p :* (c :* t)) := (:- (p :* c)) :* t) refl Q (e n 0) (x ^ 0)
   coeff : ∀ k → e n k * x ^ suc k - Q * (e n (suc k) * x ^ suc k) ≈ e (suc n) (suc k) * x ^ suc k
   coeff k = solve 4 (λ a p b t → a :* t :- p :* (b :* t) := (a :- p :* b) :* t) refl (e n k) Q (e n (suc k)) (x ^ suc k)
+
+------------------------------------------------------------------------
+-- Closed form: e(k + j, k) = (−1)ʲ·q^(j(j−1)/2)·[k + j, k]_q     (`e-closed`),
+-- the coefficients of ∏_{l<n} (x − qˡ) (Gauss). Proof by lexicographic
+-- induction on (k, j) with the first q-Pascal rule; the exponents match
+-- because (k + j + 1) + j(j−1)/2 = (j + j(j−1)/2) + (k + 1).
+
+open import Combinatorics.QBinomial commutativeSemiring q using (tri)
+open import Combinatorics.QBinomialSymmetry commutativeSemiring q using (diagonal)
+open import Algebra.Properties.Semiring.Exp semiring using (^-homo-*)
+
+sgn : ℕ → Carrier
+sgn zero = 1#
+sgn (suc j) = - sgn j
+
+private
+  e-diagonal : ∀ n → e n n ≈ 1#
+  e-diagonal zero = refl
+  e-diagonal (suc n) = trans (+-cong (e-diagonal n) (-‿cong (trans (*-congˡ (e-vanish n (suc n) (ℕP.n<1+n n))) (zeroʳ _))))
+    (trans (+-congˡ (trans (sym (+-identityˡ (- 0#))) (-‿inverseʳ 0#))) (+-identityʳ 1#))
+
+e-closed : ∀ k j → e (k ℕ.+ j) k ≈ sgn j * (q ^ tri j * binom (k ℕ.+ j) k)
+e-closed k zero = begin
+  e (k ℕ.+ 0) k
+    ≈⟨ reflexive (Relation.Binary.PropositionalEquality.cong (λ n → e n k) (ℕP.+-identityʳ k)) ⟩
+  e k k
+    ≈⟨ e-diagonal k ⟩
+  1#
+    ≈⟨ sym (trans (*-identityˡ _) (trans (*-identityˡ _) (trans (reflexive (Relation.Binary.PropositionalEquality.cong (λ n → binom n k) (ℕP.+-identityʳ k))) (diagonal k)))) ⟩
+  sgn 0 * (q ^ tri 0 * binom (k ℕ.+ 0) k) ∎
+  where import Relation.Binary.PropositionalEquality
+e-closed zero (suc j) = begin
+  - (q ^ j * e j 0)
+    ≈⟨ -‿cong (*-congˡ (e-closed 0 j)) ⟩
+  - (q ^ j * (sgn j * (q ^ tri j * binom j 0)))
+    ≈⟨ -‿cong (*-congˡ (*-congˡ (*-congˡ (binom-zero j)))) ⟩
+  - (q ^ j * (sgn j * (q ^ tri j * 1#)))
+    ≈⟨ solve 4 (λ a s b o → :- (a :* (s :* (b :* o))) := (:- s) :* ((a :* b) :* o)) refl (q ^ j) (sgn j) (q ^ tri j) 1# ⟩
+  - sgn j * ((q ^ j * q ^ tri j) * 1#)
+    ≈⟨ *-congˡ (*-congʳ (sym (^-homo-* q j (tri j)))) ⟩
+  - sgn j * (q ^ tri (suc j) * binom (suc j) 0) ∎
+e-closed (suc k) (suc j) = begin
+  e m k - q ^ m * e m (suc k)
+    ≈⟨ +-cong (e-closed k (suc j)) (-‿cong (*-congˡ ih₂)) ⟩
+  sgn (suc j) * (q ^ tri (suc j) * binom m k) - q ^ m * (sgn j * (q ^ tri j * binom m (suc k)))
+    ≈⟨ solve 6 (λ s t b p u c → (:- s) :* (t :* b) :- p :* (s :* (u :* c)) := (:- s) :* (t :* b) :+ (:- s) :* ((p :* u) :* c)) refl
+         (sgn j) (q ^ tri (suc j)) (binom m k) (q ^ m) (q ^ tri j) (binom m (suc k)) ⟩
+  sgn (suc j) * (q ^ tri (suc j) * binom m k) + sgn (suc j) * ((q ^ m * q ^ tri j) * binom m (suc k))
+    ≈⟨ +-congˡ (*-congˡ (*-congʳ exponent)) ⟩
+  sgn (suc j) * (q ^ tri (suc j) * binom m k) + sgn (suc j) * ((q ^ tri (suc j) * q ^ suc k) * binom m (suc k))
+    ≈⟨ solve 5 (λ s t b r c → s :* (t :* b) :+ s :* ((t :* r) :* c) := s :* (t :* (b :+ r :* c))) refl
+         (sgn (suc j)) (q ^ tri (suc j)) (binom m k) (q ^ suc k) (binom m (suc k)) ⟩
+  sgn (suc j) * (q ^ tri (suc j) * binom (suc m) (suc k)) ∎
+  where
+  m = k ℕ.+ suc j
+  ih₂ : e m (suc k) ≈ sgn j * (q ^ tri j * binom m (suc k))
+  ih₂ = Relation.Binary.PropositionalEquality.subst (λ n → e n (suc k) ≈ sgn j * (q ^ tri j * binom n (suc k)))
+          (Relation.Binary.PropositionalEquality.sym (ℕP.+-suc k j)) (e-closed (suc k) j)
+    where import Relation.Binary.PropositionalEquality
+  exponent : q ^ m * q ^ tri j ≈ q ^ tri (suc j) * q ^ suc k
+  exponent = trans (sym (^-homo-* q m (tri j))) (trans (reflexive (Relation.Binary.PropositionalEquality.cong (q ^_) (arith k j))) (^-homo-* q (tri (suc j)) (suc k)))
+    where
+    import Relation.Binary.PropositionalEquality
+    arith : ∀ k j → k ℕ.+ suc j ℕ.+ tri j Relation.Binary.PropositionalEquality.≡ j ℕ.+ tri j ℕ.+ suc k
+    arith k j = solve-ℕ k j (tri j)
+      where
+      solve-ℕ : ∀ k j t → k ℕ.+ suc j ℕ.+ t Relation.Binary.PropositionalEquality.≡ j ℕ.+ t ℕ.+ suc k
+      solve-ℕ = Data.Nat.Tactic.RingSolver.solve-∀
+        where import Data.Nat.Tactic.RingSolver
