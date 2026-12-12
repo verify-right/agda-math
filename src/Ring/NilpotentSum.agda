@@ -9,8 +9,7 @@
 -- that the nilpotent elements form an ideal (the nilradical).
 --
 -- Reference: M. F. Atiyah and I. G. Macdonald, "Introduction to
--- Commutative Algebra", Proposition 1.7; The Stacks Project, Tag 00EV
--- (https://stacks.math.columbia.edu/tag/00EV) and Lemma 10.32.3.
+-- Commutative Algebra", Proposition 1.7 (the nilradical is an ideal).
 ------------------------------------------------------------------------
 
 {-# OPTIONS --safe --without-K #-}
