@@ -141,3 +141,56 @@ bell n = begin
 private
   _ : B 5 ≡ 52
   _ = refl
+
+------------------------------------------------------------------------
+-- Touchard (exponential) polynomials T_n(x) = Σ_k S(n, k)·xᵏ, at natural x:
+--   T_{n+1}(x) = x·Σ_{j ≤ n} C(n, j)·T_j(x)                        (`touchard`).
+-- B(n) = T_n(1). Reference: J. Touchard, Sur les cycles des substitutions,
+-- Acta Math. 70 (1939); OEIS A048993.
+
+open import Data.Nat.Base using (_^_)
+
+T : ℕ → ℕ → ℕ
+T n x = Σ≤ n (λ k → S n k * x ^ k)
+
+touchard : ∀ n x → T (suc n) x ≡ x * Σ≤ n (λ j → choose n j * T j x)
+touchard n x = begin
+  Σ≤ (suc n) (λ k → S (suc n) k * x ^ k)
+    ≡⟨ Σ-shift n _ ⟩
+  0 + Σ≤ n (λ k → S (suc n) (suc k) * x ^ suc k)
+    ≡⟨ Σ-cong n (λ k → trans (cong (_* x ^ suc k) (sym (binomial-S n k))) (rearrange k)) ⟩
+  Σ≤ n (λ k → x * Σ≤ n (λ j → choose n j * (S j k * x ^ k)))
+    ≡⟨ trans (Σ-* n x _) (cong (x *_) (sym (Σ-swap n n _))) ⟩
+  x * Σ≤ n (λ j → Σ≤ n (λ k → choose n j * (S j k * x ^ k)))
+    ≡⟨ cong (x *_) (Σ-cong n (λ j → trans (Σ-* n (choose n j) _) (cut j))) ⟩
+  x * Σ≤ n (λ j → choose n j * T j x) ∎
+  where
+  rearrange : ∀ k → P n k * x ^ suc k ≡ x * Σ≤ n (λ j → choose n j * (S j k * x ^ k))
+  rearrange k = begin
+    P n k * (x * x ^ k)
+      ≡⟨ shuffle (P n k) x (x ^ k) ⟩
+    x * (P n k * x ^ k)
+      ≡⟨ cong (x *_) (trans (sym (Σ-*ʳ n (x ^ k) _)) (Σ-cong n (λ j → NP.*-assoc (choose n j) (S j k) (x ^ k)))) ⟩
+    x * Σ≤ n (λ j → choose n j * (S j k * x ^ k)) ∎
+    where
+    shuffle : ∀ p x y → p * (x * y) ≡ x * (p * y)
+    shuffle = solve-∀
+    Σ-*ʳ : ∀ m a (f : ℕ → ℕ) → Σ≤ m (λ j → f j * a) ≡ Σ≤ m f * a
+    Σ-*ʳ zero a f = refl
+    Σ-*ʳ (suc m) a f = trans (cong (_+ f (suc m) * a) (Σ-*ʳ m a f)) (sym (NP.*-distribʳ-+ a (Σ≤ m f) _))
+  -- As in `bell`: C(n, j)·Σ_{k ≤ n} = C(n, j)·Σ_{k ≤ j}.
+  cut : ∀ j → choose n j * Σ≤ n (λ k → S j k * x ^ k) ≡ choose n j * T j x
+  cut j with NP.≤-<-connex j n
+  ... | inj₂ n<j = trans (cong (_* Σ≤ n (λ k → S j k * x ^ k)) (choose-above n j n<j)) (sym (cong (_* T j x) (choose-above n j n<j)))
+  ... | inj₁ j≤n = cong (choose n j *_) (subst (λ m → Σ≤ m (λ k → S j k * x ^ k) ≡ T j x) (NP.m+[n∸m]≡n j≤n) (extend (n ∸ j)))
+    where
+    extend : ∀ d → Σ≤ (j + d) (λ k → S j k * x ^ k) ≡ T j x
+    extend zero = cong (λ m → Σ≤ m (λ k → S j k * x ^ k)) (NP.+-identityʳ j)
+    extend (suc d) = trans (cong (λ m → Σ≤ m (λ k → S j k * x ^ k)) (NP.+-suc j d))
+      (trans (cong (_+ S j (suc (j + d)) * x ^ suc (j + d)) (extend d))
+        (trans (cong (λ t → T j x + t * x ^ suc (j + d)) (S-vanish j (suc (j + d)) (s≤s (NP.m≤m+n j d)))) (NP.+-identityʳ _)))
+
+private
+  -- T₃(2) = 2 + 3·4 + 8 = 22.
+  _ : T 3 2 ≡ 22
+  _ = refl
