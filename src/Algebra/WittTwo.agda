@@ -14,6 +14,11 @@
 -- hold in every commutative ring, because P_p has integer coefficients.
 -- Both operations are commutative (`⊕-comm`, from the symmetry of P_p;
 -- `⊗-comm`), and (0, 0) is the zero (`⊕-identityʳ`, since P_p(x, 0) = 0).
+-- Multiplying by p, the carry satisfies the cocycle identity
+-- p·(P(a, b) + P(a + b, c)) = p·(P(b, c) + P(a, b + c)) (`cocycle-p`); in a
+-- ring without p-torsion this gives the cocycle itself and associativity
+-- of ⊕ (`TorsionFree.⊕-assoc`). The identity without that hypothesis is
+-- not formalized here.
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445
 -- (ghost components, length-two formulas).
 open import Algebra.Bundles using (CommutativeRing)
@@ -93,3 +98,68 @@ open import Algebra.SaitoCarry R prime using (carry-zeroʳ)
   where
   -0≈0 : 0# ≈ - 0#
   -0≈0 = sym (trans (sym (+-identityˡ (- 0#))) (-‿inverseʳ 0#))
+
+------------------------------------------------------------------------
+-- The carry cocycle, and associativity without p-torsion.
+
+open import Algebra.SaitoCarry R prime using (carry-cong)
+
+-- p·(P(a, b) + P(a + b, c)) = p·(P(b, c) + P(a, b + c)): both are
+-- (a + b + c)ᵖ − aᵖ − bᵖ − cᵖ.
+cocycle-p : ∀ a b c → p · (carry a b + carry (a + b) c) ≈ p · (carry b c + carry a (b + c))
+cocycle-p a b c = begin
+  p · (carry a b + carry (a + b) c)
+    ≈⟨ trans (scale _) (distribˡ P̂ _ _) ⟩
+  u + u′
+    ≈⟨ solve 6 (λ x y z u u′ k → u :+ u′ := (z :+ (u′ :+ (y :+ (u :+ x)))) :- (x :+ y :+ z))
+         refl (a ^ p) (b ^ p) (c ^ p) u u′ 0# ⟩
+  (c ^ p + (u′ + (b ^ p + (u + a ^ p)))) - (a ^ p + b ^ p + c ^ p)
+    ≈⟨ +-congʳ (trans (sym left) right) ⟩
+  ((c ^ p + (v + b ^ p)) + (v′ + a ^ p)) - (a ^ p + b ^ p + c ^ p)
+    ≈⟨ solve 6 (λ x y z v v′ k → (z :+ (v :+ y)) :+ (v′ :+ x) :- (x :+ y :+ z) := v :+ v′)
+         refl (a ^ p) (b ^ p) (c ^ p) v v′ 0# ⟩
+  v + v′
+    ≈⟨ sym (trans (scale _) (distribˡ P̂ _ _)) ⟩
+  p · (carry b c + carry a (b + c)) ∎
+  where
+  S = (a + b + c) ^ p
+  u = P̂ * carry a b
+  u′ = P̂ * carry (a + b) c
+  v = P̂ * carry b c
+  v′ = P̂ * carry a (b + c)
+  -- S = c^p + (P̂·P(a+b, c) + (b^p + (P̂·P(a, b) + a^p)))
+  left : S ≈ c ^ p + (P̂ * carry (a + b) c + (b ^ p + (P̂ * carry a b + a ^ p)))
+  left = trans (expansion (a + b) c) (+-congˡ (+-cong (scale _) (trans (expansion a b) (+-congˡ (+-congʳ (scale _))))))
+  -- S = (c^p + (P̂·P(b, c) + b^p)) + P̂·P(a, b + c) + a^p, via a + (b + c).
+  right : S ≈ (c ^ p + (P̂ * carry b c + b ^ p)) + (P̂ * carry a (b + c) + a ^ p)
+  right = trans (reflexive-pow (+-assoc a b c)) (trans (expansion a (b + c))
+    (+-cong (trans (expansion b c) (+-congˡ (+-congʳ (scale _)))) (+-congʳ (scale _))))
+    where
+    reflexive-pow : ∀ {x y} → x ≈ y → x ^ p ≈ y ^ p
+    reflexive-pow e = Algebra.Properties.Semiring.Exp.^-congˡ semiring p e
+      where import Algebra.Properties.Semiring.Exp
+
+module TorsionFree (torsion-free : ∀ x → p · x ≈ 0# → x ≈ 0#) where
+
+  cocycle : ∀ a b c → carry a b + carry (a + b) c ≈ carry b c + carry a (b + c)
+  cocycle a b c = cancel (torsion-free _ (begin
+    p · (Lhs - Rhs)        ≈⟨ trans (scale _) (solve 3 (λ k l r → k :* (l :- r) := k :* l :- k :* r) refl P̂ Lhs Rhs) ⟩
+    P̂ * Lhs - P̂ * Rhs      ≈⟨ +-cong (sym (scale Lhs)) (-‿cong (sym (scale Rhs))) ⟩
+    p · Lhs - p · Rhs      ≈⟨ +-congʳ (cocycle-p a b c) ⟩
+    p · Rhs - p · Rhs      ≈⟨ -‿inverseʳ _ ⟩
+    0# ∎))
+    where
+    Lhs = carry a b + carry (a + b) c
+    Rhs = carry b c + carry a (b + c)
+    cancel : ∀ {x y} → x - y ≈ 0# → x ≈ y
+    cancel {x} {y} e = trans (solve 2 (λ x y → x := (x :- y) :+ y) refl x y) (trans (+-congʳ e) (+-identityˡ y))
+
+  ⊕-assoc : ∀ a b c → proj₁ ((a ⊕ b) ⊕ c) ≈ proj₁ (a ⊕ (b ⊕ c)) × proj₂ ((a ⊕ b) ⊕ c) ≈ proj₂ (a ⊕ (b ⊕ c))
+  ⊕-assoc (a₀ , a₁) (b₀ , b₁) (c₀ , c₁) = +-assoc a₀ b₀ c₀ , (begin
+    a₁ + b₁ - carry a₀ b₀ + c₁ - carry (a₀ + b₀) c₀
+      ≈⟨ solve 5 (λ x y z u v → x :+ y :- u :+ z :- v := x :+ y :+ z :- (u :+ v)) refl a₁ b₁ c₁ (carry a₀ b₀) (carry (a₀ + b₀) c₀) ⟩
+    a₁ + b₁ + c₁ - (carry a₀ b₀ + carry (a₀ + b₀) c₀)
+      ≈⟨ +-congˡ (-‿cong (cocycle a₀ b₀ c₀)) ⟩
+    a₁ + b₁ + c₁ - (carry b₀ c₀ + carry a₀ (b₀ + c₀))
+      ≈⟨ solve 5 (λ x y z u v → x :+ y :+ z :- (u :+ v) := x :+ (y :+ z :- u) :- v) refl a₁ b₁ c₁ (carry b₀ c₀) (carry a₀ (b₀ + c₀)) ⟩
+    a₁ + (b₁ + c₁ - carry b₀ c₀) - carry a₀ (b₀ + c₀) ∎)
