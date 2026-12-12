@@ -10,8 +10,8 @@
 -- over x first gives
 --   Σ_x signed x j · signed x l = 2ⁿ·C(n, j)·[j = l]          (`orthogonal`),
 --   Σ_x K_j(|x|)·K_l(|x|)        = 2ⁿ·C(n, j)·[j = l]          (`krawtchouk-orthogonal`).
--- Grouping x by weight would turn the last sum into the classical
--- Σ_A C(n, A)·K_j(A)·K_l(A); that regrouping is not formalized here.
+-- Grouping x by weight (`by-weight`) gives the classical form
+--   Σ_{A ≤ n} C(n, A)·K_j(A)·K_l(A) = 2ⁿ·C(n, j)·[j = l]  (`krawtchouk-orthogonal′`).
 -- Reference: MacWilliams–Sloane, *The Theory of Error-Correcting Codes*,
 -- 1977, Ch. 5 §7 (orthogonality of Krawtchouk polynomials).
 module Combinatorics.KrawtchoukOrthogonality where
@@ -28,7 +28,7 @@ open import Relation.Binary.PropositionalEquality
 open import Data.Bool.Base using (T)
 open import Data.Unit.Base using (tt)
 import Data.Nat.Properties as NP
-open import Probability.FixedWeight using (Vector; cons; tail; weight; zeros; common; vectors; odd; choose; count; fixed-weight-count)
+open import Probability.FixedWeight using (Vector; cons; tail; weight; zeros; common; vectors; odd; choose; choose-above; count; fixed-weight-count)
 open import Probability.Krawtchouk using (Σ; sgn; signed; K; character)
 
 ------------------------------------------------------------------------
@@ -239,3 +239,75 @@ krawtchouk-orthogonal : ∀ {n} j l →
   + (2 ℕ.^ n) * (+ choose n j * (if j ≡ᵇ l then 1ℤ else 0ℤ))
 krawtchouk-orthogonal {n} j l =
   trans (Σ-cong (λ x → sym (cong₂ _*_ (character x j) (character x l))) (vectors n)) (orthogonal j l)
+
+------------------------------------------------------------------------
+-- Grouping by weight
+
+-- Σ_{A ≤ m} f A.
+up : ℕ → (ℕ → ℤ) → ℤ
+up zero f = f 0
+up (suc m) f = up m f + f (suc m)
+
+private
+  up-cong : ∀ m {f g : ℕ → ℤ} → (∀ A → f A ≡ g A) → up m f ≡ up m g
+  up-cong zero e = e 0
+  up-cong (suc m) e = cong₂ _+_ (up-cong m e) (e (suc m))
+
+  up-+ : ∀ m (f g : ℕ → ℤ) → up m (λ A → f A + g A) ≡ up m f + up m g
+  up-+ zero f g = refl
+  up-+ (suc m) f g = trans (cong (λ t → t + (f (suc m) + g (suc m))) (up-+ m f g)) (shuffle (up m f) (up m g) _ _)
+    where
+    shuffle : ∀ a b c d → a + b + (c + d) ≡ a + c + (b + d)
+    shuffle = solve-∀
+
+  up-shift : ∀ m (f : ℕ → ℤ) → up (suc m) f ≡ f 0 + up m (λ A → f (suc A))
+  up-shift zero f = refl
+  up-shift (suc m) f = trans (cong (λ t → t + f (suc (suc m))) (up-shift m f)) (ZP.+-assoc (f 0) _ _)
+
+  choose-over : ∀ n → choose n (suc n) ≡ 0
+  choose-over n = choose-above n (suc n) (NP.n<1+n n)
+
+-- Σ_x h(|x|) = Σ_{A ≤ n} C(n, A)·h(A).
+by-weight : ∀ n (h : ℕ → ℤ) → Σ (λ x → h (weight x)) (vectors n) ≡ up n (λ A → + choose n A * h A)
+by-weight zero h = trans (ZP.+-identityʳ (h 0)) (sym (ZP.*-identityˡ (h 0)))
+by-weight (suc n) h = begin
+  Σ (λ x → h (weight x)) (vectors (suc n))
+    ≡⟨ Σ-split {n} (λ x → h (weight x)) ⟩
+  Σ (λ u → h (weight u)) (vectors n) + Σ (λ u → h (suc (weight u))) (vectors n)
+    ≡⟨ cong₂ _+_ (by-weight n h) (by-weight n (λ A → h (suc A))) ⟩
+  up n (λ A → c A * h A) + up n (λ A → c A * h (suc A))
+    ≡⟨ cong (_+ up n (λ A → c A * h (suc A))) (trans (sym (ZP.+-identityʳ (up n (λ A → c A * h A))))
+         (trans (cong (λ t → up n (λ A → c A * h A) + t) (sym (top))) (up-shift n (λ A → c A * h A)))) ⟩
+  c 0 * h 0 + up n (λ A → c (suc A) * h (suc A)) + up n (λ A → c A * h (suc A))
+    ≡⟨ ZP.+-assoc (c 0 * h 0) _ _ ⟩
+  c 0 * h 0 + (up n (λ A → c (suc A) * h (suc A)) + up n (λ A → c A * h (suc A)))
+    ≡⟨ cong (λ t → c 0 * h 0 + t) (trans (sym (up-+ n _ _)) (up-cong n pascal)) ⟩
+  + choose (suc n) 0 * h 0 + up n (λ A → + choose (suc n) (suc A) * h (suc A))
+    ≡⟨ sym (up-shift n (λ A → + choose (suc n) A * h A)) ⟩
+  up (suc n) (λ A → + choose (suc n) A * h A) ∎
+  where
+  open ≡-Reasoning
+  c : ℕ → ℤ
+  c A = + choose n A
+  top : c (suc n) * h (suc n) ≡ 0ℤ
+  top = trans (cong (λ k → + k * h (suc n)) (choose-over n)) (ZP.*-zeroˡ (h (suc n)))
+  pascal : ∀ A → c (suc A) * h (suc A) + c A * h (suc A) ≡ + choose (suc n) (suc A) * h (suc A)
+  pascal A = trans (sym (ZP.*-distribʳ-+ (h (suc A)) (c (suc A)) (c A)))
+    (cong (_* h (suc A)) (trans (sym (ZP.pos-+ (choose n (suc A)) (choose n A))) (cong +_ (NP.+-comm (choose n (suc A)) _))))
+
+-- Classical form: Σ_{A ≤ n} C(n, A)·K_j(A)·K_l(A) = 2ⁿ·C(n, j)·[j = l].
+krawtchouk-orthogonal′ : ∀ n j l →
+  up n (λ A → + choose n A * (K A (n ℕ.∸ A) j * K A (n ℕ.∸ A) l)) ≡
+  + (2 ℕ.^ n) * (+ choose n j * (if j ≡ᵇ l then 1ℤ else 0ℤ))
+krawtchouk-orthogonal′ n j l = trans (sym (by-weight n (λ A → K A (n ℕ.∸ A) j * K A (n ℕ.∸ A) l)))
+  (trans (Σ-cong (λ x → cong (λ z → K (weight x) z j * K (weight x) z l) (sym (zeros-∸ x))) (vectors n))
+    (krawtchouk-orthogonal j l))
+  where
+  zeros-∸ : ∀ {n} (x : Vector n) → zeros x ≡ n ℕ.∸ weight x
+  zeros-∸ {n} x = sym (trans (cong (ℕ._∸ weight x) (sym (weight+zeros x))) (NP.m+n∸m≡n (weight x) (zeros x)))
+    where
+    weight+zeros : ∀ {n} (x : Vector n) → weight x ℕ.+ zeros x ≡ n
+    weight+zeros {zero} x = refl
+    weight+zeros {suc n} x with x Fin.zero
+    ... | true = cong suc (weight+zeros (λ i → x (Fin.suc i)))
+    ... | false = trans (NP.+-suc _ _) (cong suc (weight+zeros (λ i → x (Fin.suc i))))
