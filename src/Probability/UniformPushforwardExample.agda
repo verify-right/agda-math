@@ -1,6 +1,7 @@
 {-# OPTIONS --safe --without-K #-}
 -- x ↦ x mod 3 on Fin 6 has fibres of size 2, so it pushes the uniform law
--- to the uniform law on Fin 3 (weights 1/3).
+-- to the uniform law on Fin 3 (weights 1/3). Uses agda-probability
+-- `Probability.FibrePushforward` (migrated from agda-math).
 module Probability.UniformPushforwardExample where
 
 open import Data.Fin.Base using (Fin)
@@ -10,7 +11,7 @@ open import Data.Rational.Base using (_/_)
 open import Data.Vec.Base using (_∷_; []; tabulate)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Probability.Rational using (weights; pushforward; uniform; count)
-open import Probability.UniformPushforward
+open import Probability.FibrePushforward
 
 mod3 : Fin 6 → Fin 3
 mod3 0F = 0F
