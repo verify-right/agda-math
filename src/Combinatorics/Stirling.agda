@@ -14,6 +14,8 @@
 -- Stirling numbers of the first kind c(n, k) (`c₁`) expand rising
 -- factorials: x(x + 1)⋯(x + n − 1) = Σ_k c(n, k)·xᵏ (`rising-power`), and
 -- at −x the falling factorials: (x)_n = Σ_k (−1)ⁿ⁺ᵏ c(n, k)·xᵏ (`falling-power`).
+-- Lah numbers L(n, k) (`lah`) convert rising to falling factorials:
+-- x(x + 1)⋯(x + n − 1) = Σ_k L(n, k)·(x)_k (`rising-falling`).
 -- Reference: R. P. Stanley, Enumerative Combinatorics, Vol. 1, 2nd ed.
 -- (2012), §1.9; OEIS A008277.
 open import Algebra.Bundles using (CommutativeRing)
@@ -251,3 +253,109 @@ falling-power n x = begin
     (sgn n * sgn k) * ((c₁ n k · 1#) * x ^ k)
       ≈⟨ *-congˡ (scale (c₁ n k) _) ⟩
     (sgn n * sgn k) * (c₁ n k · x ^ k) ∎
+
+------------------------------------------------------------------------
+-- Lah numbers: rising factorials in the falling-factorial basis.
+
+-- Unsigned Lah numbers (partitions of an n-set into k nonempty linearly
+-- ordered blocks): L(n+1, k+1) = L(n, k) + (n + k + 1)·L(n, k+1).
+-- Reference: Stanley, Enumerative Combinatorics, Vol. 1, 2nd ed., §1.9
+-- (Exercise on Lah numbers); OEIS A271703.
+lah : ℕ → ℕ → ℕ
+lah zero zero = 1
+lah zero (suc k) = 0
+lah (suc n) zero = 0
+lah (suc n) (suc k) = lah n k ℕ.+ (n ℕ.+ suc k) ℕ.* lah n (suc k)
+
+private
+  lah-vanish : ∀ n k → n ℕ.< k → lah n k ≡ 0
+  lah-vanish zero (suc k) _ = Relation.Binary.PropositionalEquality.refl
+    where import Relation.Binary.PropositionalEquality
+  lah-vanish (suc n) (suc k) (s≤s n<k) = Relation.Binary.PropositionalEquality.cong₂ ℕ._+_ (lah-vanish n k n<k)
+    (Relation.Binary.PropositionalEquality.trans (Relation.Binary.PropositionalEquality.cong ((n ℕ.+ suc k) ℕ.*_) (lah-vanish n (suc k) (ℕP.m<n⇒m<1+n n<k))) (ℕP.*-zeroʳ (n ℕ.+ suc k)))
+    where import Relation.Binary.PropositionalEquality
+
+  -- (x)_k·(x + n) = (x)_{k+1} + (n + k)·(x)_k.
+  lah-shift : ∀ n k x → (x + n · 1#) * falling k x ≈ falling (suc k) x + ((n ℕ.+ k) · 1#) * falling k x
+  lah-shift n k x = begin
+    (x + N) * f
+      ≈⟨ solve 4 (λ x n c f → (x :+ n) :* f := f :* (x :- c) :+ (n :+ c) :* f) refl x N (k · 1#) f ⟩
+    f * (x - k · 1#) + (N + k · 1#) * f
+      ≈⟨ +-congˡ (*-congʳ (sym (×-homo-+ 1# n k))) ⟩
+    falling (suc k) x + ((n ℕ.+ k) · 1#) * f ∎
+    where
+    N = n · 1#
+    f = falling k x
+
+-- x^(n) = Σ_k L(n, k)·(x)_k.
+rising-falling : ∀ n x → rising n x ≈ up n (λ k → lah n k · falling k x)
+rising-falling zero x = sym (+-identityʳ 1#)
+rising-falling (suc n) x = begin
+  rising n x * (x + N)
+    ≈⟨ *-congʳ (rising-falling n x) ⟩
+  up n (λ k → lah n k · falling k x) * (x + N)
+    ≈⟨ trans (*-comm _ _) (trans (sym (up-*ˡ n (x + N) _)) (up-cong n split)) ⟩
+  up n (λ k → (lah n k · 1#) * falling (suc k) x + ((n ℕ.+ k) · 1#) * ((lah n k · 1#) * falling k x))
+    ≈⟨ up-+ n _ _ ⟩
+  A + B
+    ≈⟨ +-congˡ B-shift ⟩
+  A + (T 0 + up n (λ k → T (suc k)))
+    ≈⟨ solve 3 (λ a h t → a :+ (h :+ t) := h :+ (a :+ t)) refl A _ _ ⟩
+  T 0 + (A + up n (λ k → T (suc k)))
+    ≈⟨ +-cong head (trans (sym (up-+ n _ _)) (up-cong n coeff)) ⟩
+  lah (suc n) 0 · falling 0 x + up n (λ k → lah (suc n) (suc k) · falling (suc k) x)
+    ≈⟨ sym (up-shift n (λ k → lah (suc n) k · falling k x)) ⟩
+  up (suc n) (λ k → lah (suc n) k · falling k x) ∎
+  where
+  N = n · 1#
+  T : ℕ → Carrier
+  T k = ((n ℕ.+ k) · 1#) * ((lah n k · 1#) * falling k x)
+  A = up n (λ k → (lah n k · 1#) * falling (suc k) x)
+  B = up n T
+  split : ∀ k → (x + N) * (lah n k · falling k x)
+              ≈ (lah n k · 1#) * falling (suc k) x + ((n ℕ.+ k) · 1#) * ((lah n k · 1#) * falling k x)
+  split k = begin
+    (x + N) * (lah n k · falling k x)
+      ≈⟨ *-congˡ (sym (scale (lah n k) _)) ⟩
+    (x + N) * ((lah n k · 1#) * falling k x)
+      ≈⟨ solve 3 (λ y l f → y :* (l :* f) := l :* (y :* f)) refl (x + N) (lah n k · 1#) (falling k x) ⟩
+    (lah n k · 1#) * ((x + N) * falling k x)
+      ≈⟨ *-congˡ (lah-shift n k x) ⟩
+    (lah n k · 1#) * (falling (suc k) x + ((n ℕ.+ k) · 1#) * falling k x)
+      ≈⟨ solve 4 (λ l g c f → l :* (g :+ c :* f) := l :* g :+ c :* (l :* f)) refl (lah n k · 1#) (falling (suc k) x) ((n ℕ.+ k) · 1#) (falling k x) ⟩
+    (lah n k · 1#) * falling (suc k) x + ((n ℕ.+ k) · 1#) * ((lah n k · 1#) * falling k x) ∎
+  B-shift : B ≈ T 0 + up n (λ k → T (suc k))
+  B-shift = trans (sym (+-identityʳ B)) (trans (+-congˡ (sym top)) (up-shift n T))
+    where
+    top : T (suc n) ≈ 0#
+    top = trans (*-congˡ (trans (*-congʳ (reflexive (Relation.Binary.PropositionalEquality.cong (_· 1#) (lah-vanish n (suc n) (ℕP.n<1+n n))))) (zeroˡ _))) (zeroʳ _)
+      where import Relation.Binary.PropositionalEquality
+  -- T 0 = n·L(n, 0)·1 = 0: n = 0 or L(n, 0) = 0.
+  head : T 0 ≈ lah (suc n) 0 · falling 0 x
+  head = zero-term n
+    where
+    zero-term : ∀ m → ((m ℕ.+ 0) · 1#) * ((lah m 0 · 1#) * falling 0 x) ≈ 0#
+    zero-term zero = zeroˡ _
+    zero-term (suc m) = trans (*-congˡ (zeroˡ _)) (zeroʳ _)
+  coeff : ∀ k → (lah n k · 1#) * falling (suc k) x + T (suc k) ≈ lah (suc n) (suc k) · falling (suc k) x
+  coeff k = begin
+    (lah n k · 1#) * f + ((n ℕ.+ suc k) · 1#) * ((lah n (suc k) · 1#) * f)
+      ≈⟨ solve 4 (λ a c b f → a :* f :+ c :* (b :* f) := (a :+ c :* b) :* f) refl (lah n k · 1#) ((n ℕ.+ suc k) · 1#) (lah n (suc k) · 1#) f ⟩
+    ((lah n k · 1#) + ((n ℕ.+ suc k) · 1#) * (lah n (suc k) · 1#)) * f
+      ≈⟨ *-congʳ (trans (+-congˡ (scale (n ℕ.+ suc k) _)) (trans (+-congˡ (Algebra.Properties.Semiring.Mult.×-assocˡ semiring 1# (n ℕ.+ suc k) (lah n (suc k))))
+           (sym (×-homo-+ 1# (lah n k) ((n ℕ.+ suc k) ℕ.* lah n (suc k)))))) ⟩
+    (lah (suc n) (suc k) · 1#) * f
+      ≈⟨ scale (lah (suc n) (suc k)) f ⟩
+    lah (suc n) (suc k) · f ∎
+    where
+    f = falling (suc k) x
+    import Algebra.Properties.Semiring.Mult
+
+private
+  -- L(3, 1) = 6, L(3, 2) = 6, L(3, 3) = 1: x(x+1)(x+2) = 6x + 6x(x−1) + x(x−1)(x−2).
+  _ : lah 3 1 ≡ 6
+  _ = Relation.Binary.PropositionalEquality.refl
+    where import Relation.Binary.PropositionalEquality
+  _ : lah 3 2 ≡ 6
+  _ = Relation.Binary.PropositionalEquality.refl
+    where import Relation.Binary.PropositionalEquality
