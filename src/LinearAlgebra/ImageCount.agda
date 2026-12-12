@@ -97,14 +97,6 @@ private
     nz : ℕ.NonZero q
     nz = ℕ.>-nonZero q≥1
 
-  power-cancel : ∀ a b → q ^ a ≤ q ^ b → a ≤ b
-  power-cancel a b le with a ≤ℕ? b
-  ... | yes a≤b = a≤b
-  ... | no a≰b = ⊥-elim (<-irrefl refl (<-≤-trans step (≤-trans (^-monoʳ-≤ q (≰⇒> a≰b)) le)))
-    where
-    step : q ^ b ℕ.< q ^ suc b
-    step = subst (q ^ b ℕ.<_) (*-comm (q ^ b) q) (m<m*n (q ^ b) q {{m^n≢0 q b}} q≥2)
-
   total-zero : ∀ {A : Set} xs → total {A} (λ _ → 0) xs ≡ 0
   total-zero [] = refl
   total-zero (x ∷ xs) = total-zero xs
@@ -112,6 +104,15 @@ private
   indicator≤1 : ∀ b → indicator b ≤ 1
   indicator≤1 true = s≤s z≤n
   indicator≤1 false = z≤n
+
+-- q^a ≤ q^b ⇒ a ≤ b, since q ≥ 2.
+power-cancel : ∀ a b → q ^ a ≤ q ^ b → a ≤ b
+power-cancel a b le with a ≤ℕ? b
+... | yes a≤b = a≤b
+... | no a≰b = ⊥-elim (<-irrefl refl (<-≤-trans step (≤-trans (^-monoʳ-≤ q (≰⇒> a≰b)) le)))
+  where
+  step : q ^ b ℕ.< q ^ suc b
+  step = subst (q ^ b ℕ.<_) (*-comm (q ^ b) q) (m<m*n (q ^ b) q {{m^n≢0 q b}} q≥2)
 
 -- Sums of indicators over the setoid are table counts.
 bridge : ∀ {n} {P : Row n → Set} (P? : ∀ x → Dec (P x)) → Σ[ n ] (λ v → indicator (does (P? (lookup v)))) ≡ countF P?
