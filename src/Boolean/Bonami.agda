@@ -223,3 +223,29 @@ private
   _ = refl
   _ : S2 f ≡ 8
   _ = refl
+
+------------------------------------------------------------------------
+-- Degree bounds are monotone: Poly n d embeds in Poly n (d + 1).
+
+zeroP : ∀ {n d} → Poly n d
+zeroP {zero} = const (ℤ.+ 0)
+zeroP {suc n} {zero} = low zeroP
+zeroP {suc n} {suc d} = split zeroP zeroP
+
+raise : ∀ {n d} → Poly n d → Poly n (suc d)
+raise (const c) = const c
+raise (low g) = split (raise g) zeroP
+raise (split g h) = split (raise g) (raise h)
+
+eval-zero : ∀ {n d} (x : Vec Bool n) → eval (zeroP {n} {d}) x ≡ ℤ.+ 0
+eval-zero {zero} [] = refl
+eval-zero {suc n} {zero} (s ∷ x) = eval-zero x
+eval-zero {suc n} {suc d} (true ∷ x) = cong₂ ℤ._+_ (eval-zero x) (eval-zero x)
+eval-zero {suc n} {suc d} (false ∷ x) = cong₂ ℤ._-_ (eval-zero x) (eval-zero x)
+
+eval-raise : ∀ {n d} (f : Poly n d) x → eval (raise f) x ≡ eval f x
+eval-raise (const c) [] = refl
+eval-raise (low g) (true ∷ x) = trans (cong₂ ℤ._+_ (eval-raise g x) (eval-zero x)) (ZP.+-identityʳ _)
+eval-raise (low g) (false ∷ x) = trans (cong₂ ℤ._-_ (eval-raise g x) (eval-zero x)) (ZP.+-identityʳ _)
+eval-raise (split g h) (true ∷ x) = cong₂ ℤ._+_ (eval-raise g x) (eval-raise h x)
+eval-raise (split g h) (false ∷ x) = cong₂ ℤ._-_ (eval-raise g x) (eval-raise h x)
