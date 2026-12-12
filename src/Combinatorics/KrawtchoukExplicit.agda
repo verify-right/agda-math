@@ -10,6 +10,7 @@
 module Combinatorics.KrawtchoukExplicit where
 
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _∸_; _≡ᵇ_)
+import Data.Nat.Properties as NP
 open import Data.Bool.Base using (if_then_else_)
 open import Data.Integer.Base as ℤ using (ℤ; +_; -_; _+_; _-_; _*_; 0ℤ; 1ℤ)
 import Data.Integer.Properties as ZP
@@ -103,3 +104,70 @@ private
   -- K(2, 3, 2) = C(3,2) − C(2,1)C(3,1) + C(2,2) = 3 − 6 + 1 = −2.
   _ : K 2 3 2 ≡ - (+ 2)
   _ = refl
+
+------------------------------------------------------------------------
+-- Swapping ones and zeros: K(m, A, B) = (−1)^B·K(A, m, B)        (`swap`).
+-- Reverse the sum in `explicit` (j ↦ B − j) and use
+-- (−1)^{B−j} = (−1)^B·(−1)^j for j ≤ B.
+
+private
+  up-cong≤ : ∀ m {f g : ℕ → ℤ} → (∀ k → k ℕ.≤ m → f k ≡ g k) → up m f ≡ up m g
+  up-cong≤ zero e = e 0 ℕ.z≤n
+  up-cong≤ (suc m) e = cong₂ _+_ (up-cong≤ m (λ k k≤m → e k (NP.m≤n⇒m≤1+n k≤m))) (e (suc m) NP.≤-refl)
+
+  -- Σ_{j ≤ m} f(j) = Σ_{j ≤ m} f(m − j).
+  up-reverse : ∀ m (f : ℕ → ℤ) → up m f ≡ up m (λ j → f (m ∸ j))
+  up-reverse zero f = refl
+  up-reverse (suc m) f = begin
+    up (suc m) f
+      ≡⟨ up-shift m f ⟩
+    f 0 + up m (λ j → f (suc j))
+      ≡⟨ cong (λ t → f 0 + t) (up-reverse m (λ j → f (suc j))) ⟩
+    f 0 + up m (λ j → f (suc (m ∸ j)))
+      ≡⟨ ZP.+-comm (f 0) _ ⟩
+    up m (λ j → f (suc (m ∸ j))) + f 0
+      ≡⟨ cong₂ _+_ (up-cong≤ m (λ j j≤m → cong f (sym (NP.+-∸-assoc 1 j≤m)))) (cong f (sym (NP.n∸n≡0 (suc m)))) ⟩
+    up (suc m) (λ j → f (suc m ∸ j)) ∎
+
+  sgn-+ : ∀ a b → sgn (a ℕ.+ b) ≡ sgn a * sgn b
+  sgn-+ zero b = sym (ZP.*-identityˡ (sgn b))
+  sgn-+ (suc a) b = trans (cong -_ (sgn-+ a b)) (ZP.neg-distribˡ-* (sgn a) (sgn b))
+
+  sgn² : ∀ a → sgn a * sgn a ≡ 1ℤ
+  sgn² zero = refl
+  sgn² (suc a) = trans (solve 1 (λ s → (:- s) :* (:- s) := s :* s) refl (sgn a)) (sgn² a)
+
+  -- (−1)^{B−j} = (−1)^B·(−1)^j for j ≤ B.
+  sgn-∸ : ∀ B j → j ℕ.≤ B → sgn (B ∸ j) ≡ sgn B * sgn j
+  sgn-∸ B j j≤B = begin
+    sgn (B ∸ j)
+      ≡⟨ sym (trans (cong (sgn (B ∸ j) *_) (sgn² j)) (ZP.*-identityʳ _)) ⟩
+    sgn (B ∸ j) * (sgn j * sgn j)
+      ≡⟨ sym (ZP.*-assoc (sgn (B ∸ j)) (sgn j) (sgn j)) ⟩
+    sgn (B ∸ j) * sgn j * sgn j
+      ≡⟨ cong (_* sgn j) (sym (sgn-+ (B ∸ j) j)) ⟩
+    sgn (B ∸ j ℕ.+ j) * sgn j
+      ≡⟨ cong (λ k → sgn k * sgn j) (NP.m∸n+n≡m j≤B) ⟩
+    sgn B * sgn j ∎
+
+swap : ∀ A m B → K m A B ≡ sgn B * K A m B
+swap A m B = begin
+  K m A B
+    ≡⟨ explicit m A B ⟩
+  up B (λ j → sgn j * (+ choose m j * + choose A (B ∸ j)))
+    ≡⟨ up-reverse B _ ⟩
+  up B (λ j → sgn (B ∸ j) * (+ choose m (B ∸ j) * + choose A (B ∸ (B ∸ j))))
+    ≡⟨ up-cong≤ B term ⟩
+  up B (λ j → sgn B * (sgn j * (+ choose A j * + choose m (B ∸ j))))
+    ≡⟨ up-*ˡ B (sgn B) _ ⟩
+  sgn B * E A m B
+    ≡⟨ cong (sgn B *_) (sym (explicit A m B)) ⟩
+  sgn B * K A m B ∎
+  where
+  up-*ˡ : ∀ k a (f : ℕ → ℤ) → up k (λ j → a * f j) ≡ a * up k f
+  up-*ˡ zero a f = refl
+  up-*ˡ (suc k) a f = trans (cong (_+ a * f (suc k)) (up-*ˡ k a f)) (sym (ZP.*-distribˡ-+ a (up k f) _))
+  term : ∀ j → j ℕ.≤ B → sgn (B ∸ j) * (+ choose m (B ∸ j) * + choose A (B ∸ (B ∸ j)))
+                          ≡ sgn B * (sgn j * (+ choose A j * + choose m (B ∸ j)))
+  term j j≤B = trans (cong₂ (λ s k → s * (+ choose m (B ∸ j) * + choose A k)) (sgn-∸ B j j≤B) (NP.m∸[m∸n]≡n j≤B))
+    (solve 4 (λ b s x y → (b :* s) :* (x :* y) := b :* (s :* (y :* x))) refl (sgn B) (sgn j) (+ choose m (B ∸ j)) (+ choose A j))
