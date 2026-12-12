@@ -11,13 +11,14 @@ module Combinatorics.KrawtchoukExplicit where
 
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _∸_; _≡ᵇ_)
 import Data.Nat.Properties as NP
+import Data.Sum.Base
 open import Data.Bool.Base using (if_then_else_)
 open import Data.Integer.Base as ℤ using (ℤ; +_; -_; _+_; _-_; _*_; 0ℤ; 1ℤ)
 import Data.Integer.Properties as ZP
 open import Relation.Binary.PropositionalEquality
 open import Probability.FixedWeight using (choose)
 open import Probability.Krawtchouk using (K; K-empty; K-zero; K-out; K-in)
-open import Ring.IntegerSolver ZP.+-*-commutativeRing using (solve; _:=_; _:+_; _:*_; _:-_; :-_)
+open import Ring.IntegerSolver ZP.+-*-commutativeRing using (solve; _:=_; _:+_; _:*_; _:-_; :-_; con)
 open ≡-Reasoning
 
 -- K(0, m, B) = C(m, B).
@@ -171,3 +172,90 @@ swap A m B = begin
                           ≡ sgn B * (sgn j * (+ choose A j * + choose m (B ∸ j)))
   term j j≤B = trans (cong₂ (λ s k → s * (+ choose m (B ∸ j) * + choose A k)) (sgn-∸ B j j≤B) (NP.m∸[m∸n]≡n j≤B))
     (solve 4 (λ b s x y → (b :* s) :* (x :* y) := b :* (s :* (y :* x))) refl (sgn B) (sgn j) (+ choose m (B ∸ j)) (+ choose A j))
+
+------------------------------------------------------------------------
+-- Row sums: Σ_{B ≤ A+m} K(A, m, B) = 2ᵐ·[A = 0]   (`row-sum-zero`, `row-sum-suc`),
+-- the value of (1 − z)^A (1 + z)^m at z = 1. K(A, m, B) = 0 for B > A + m
+-- (`K-vanish`), and for A + 1 the sum telescopes by `K-in`.
+
+private
+  choose-above : ∀ n k → n ℕ.< k → choose n k ≡ 0
+  choose-above zero (suc k) _ = refl
+  choose-above (suc n) (suc k) (ℕ.s≤s n<k) = cong₂ ℕ._+_ (choose-above n k n<k) (choose-above n (suc k) (NP.m<n⇒m<1+n n<k))
+
+  up-zero≤ : ∀ m (f : ℕ → ℤ) → (∀ k → k ℕ.≤ m → f k ≡ 0ℤ) → up m f ≡ 0ℤ
+  up-zero≤ zero f z = z 0 ℕ.z≤n
+  up-zero≤ (suc m) f z = trans (cong₂ _+_ (up-zero≤ m f (λ k k≤m → z k (NP.m≤n⇒m≤1+n k≤m))) (z (suc m) NP.≤-refl)) refl
+
+K-vanish : ∀ A m B → A ℕ.+ m ℕ.< B → K A m B ≡ 0ℤ
+K-vanish A m B lt = trans (explicit A m B) (up-zero≤ B _ term)
+  where
+  term : ∀ j → j ℕ.≤ B → sgn j * (+ choose A j * + choose m (B ∸ j)) ≡ 0ℤ
+  term j j≤B with NP.≤-<-connex j A
+  ... | Data.Sum.Base.inj₂ A<j = trans (cong (λ c → sgn j * (+ c * + choose m (B ∸ j))) (choose-above A j A<j)) (ZP.*-zeroʳ (sgn j))
+  ... | Data.Sum.Base.inj₁ j≤A = trans (cong (λ c → sgn j * (+ choose A j * + c)) (choose-above m (B ∸ j) m<)) (trans (cong (sgn j *_) (ZP.*-zeroʳ (+ choose A j))) (ZP.*-zeroʳ (sgn j)))
+    where
+    m< : m ℕ.< B ∸ j
+    m< = NP.+-cancelˡ-< j m (B ∸ j) (subst (j ℕ.+ m ℕ.<_) (sym (NP.m+[n∸m]≡n j≤B)) (NP.≤-<-trans (NP.+-monoˡ-≤ m j≤A) lt))
+
+private
+  -- Σ_{j ≤ m} f(j+1) = Σ_{j ≤ m} f(j) + f(m+1) − f(0).
+  tele : ∀ m (f : ℕ → ℤ) → up m (λ j → f (suc j)) ≡ up m f + f (suc m) - f 0
+  tele m f = begin
+    up m (λ j → f (suc j))
+      ≡⟨ solve 2 (λ a t → t := a :+ t :- a) refl (f 0) _ ⟩
+    f 0 + up m (λ j → f (suc j)) - f 0
+      ≡⟨ cong (_- f 0) (sym (up-shift m f)) ⟩
+    up m f + f (suc m) - f 0 ∎
+
+  up-- : ∀ m (f g : ℕ → ℤ) → up m (λ k → f k - g k) ≡ up m f - up m g
+  up-- zero f g = refl
+  up-- (suc m) f g = trans (cong (_+ (f (suc m) - g (suc m))) (up-- m f g))
+    (solve 4 (λ a b c d → (a :- b) :+ (c :- d) := (a :+ c) :- (b :+ d)) refl (up m f) (up m g) _ _)
+
+-- Σ_{B ≤ m} C(m, B) = 2ᵐ.
+binomial-sum : ∀ m → up m (λ B → + choose m B) ≡ + (2 ℕ.^ m)
+binomial-sum zero = refl
+binomial-sum (suc m) = begin
+  up (suc m) (λ B → + choose (suc m) B)
+    ≡⟨ up-shift m _ ⟩
+  1ℤ + up m (λ B → + (choose m B ℕ.+ choose m (suc B)))
+    ≡⟨ cong (λ t → 1ℤ + t) (trans (up-cong m (λ B → ZP.pos-+ (choose m B) (choose m (suc B)))) (up-+ m _ _)) ⟩
+  1ℤ + (S + up m (λ B → + choose m (suc B)))
+    ≡⟨ cong (λ t → 1ℤ + (S + t)) (tele m (λ B → + choose m B)) ⟩
+  1ℤ + (S + (S + + choose m (suc m) - 1ℤ))
+    ≡⟨ cong (λ c → 1ℤ + (S + (S + + c - 1ℤ))) (choose-above m (suc m) (NP.n<1+n m)) ⟩
+  1ℤ + (S + (S + 0ℤ - 1ℤ))
+    ≡⟨ cong (λ t → 1ℤ + (S + (t - 1ℤ))) (ZP.+-identityʳ S) ⟩
+  1ℤ + (S + (S - 1ℤ))
+    ≡⟨ solve 2 (λ o s → o :+ (s :+ (s :- o)) := s :+ s) refl 1ℤ S ⟩
+  S + S
+    ≡⟨ cong (λ t → t + t) (binomial-sum m) ⟩
+  + (2 ℕ.^ m) + + (2 ℕ.^ m)
+    ≡⟨ sym (ZP.pos-+ (2 ℕ.^ m) (2 ℕ.^ m)) ⟩
+  + (2 ℕ.^ m ℕ.+ 2 ℕ.^ m)
+    ≡⟨ cong +_ (cong (2 ℕ.^ m ℕ.+_) (sym (NP.+-identityʳ (2 ℕ.^ m)))) ⟩
+  + (2 ℕ.^ suc m) ∎
+  where S = up m (λ B → + choose m B)
+
+row-sum-zero : ∀ m → up m (K 0 m) ≡ + (2 ℕ.^ m)
+row-sum-zero m = trans (up-cong m (K-ones-zero m)) (binomial-sum m)
+
+row-sum-suc : ∀ A m → up (suc A ℕ.+ m) (K (suc A) m) ≡ 0ℤ
+row-sum-suc A m = begin
+  up (suc (A ℕ.+ m)) (K (suc A) m)
+    ≡⟨ up-shift (A ℕ.+ m) _ ⟩
+  K (suc A) m 0 + up (A ℕ.+ m) (λ B → K (suc A) m (suc B))
+    ≡⟨ cong₂ _+_ (K-zero (suc A) m) (trans (up-cong (A ℕ.+ m) (K-in A m)) (up-- (A ℕ.+ m) _ _)) ⟩
+  1ℤ + (up (A ℕ.+ m) (λ B → K A m (suc B)) - S)
+    ≡⟨ cong (λ t → 1ℤ + (t - S)) (tele (A ℕ.+ m) (K A m)) ⟩
+  1ℤ + (S + K A m (suc (A ℕ.+ m)) - K A m 0 - S)
+    ≡⟨ cong₂ (λ u v → 1ℤ + (S + u - v - S)) (K-vanish A m (suc (A ℕ.+ m)) NP.≤-refl) (K-zero A m) ⟩
+  1ℤ + (S + 0ℤ - 1ℤ - S)
+    ≡⟨ cong (λ t → 1ℤ + (t - 1ℤ - S)) (ZP.+-identityʳ S) ⟩
+  1ℤ + (S - 1ℤ - S)
+    ≡⟨ solve 2 (λ o s → o :+ (s :- o :- s) := s :- s) refl 1ℤ S ⟩
+  S - S
+    ≡⟨ ZP.+-inverseʳ S ⟩
+  0ℤ ∎
+  where S = up (A ℕ.+ m) (K A m)
