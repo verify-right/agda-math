@@ -13,7 +13,8 @@
 -- laws of W₂ follow from those of the ghost ring; the identities above
 -- hold in every commutative ring, because P_p has integer coefficients.
 -- Both operations are commutative (`⊕-comm`, from the symmetry of P_p;
--- `⊗-comm`), and (0, 0) is the zero (`⊕-identityʳ`, since P_p(x, 0) = 0).
+-- `⊗-comm`), (0, 0) is the zero (`⊕-identityʳ`, since P_p(x, 0) = 0) and
+-- (1, 0) the unit (`⊗-identityˡ`).
 -- Multiplying by p, the carry satisfies the cocycle identity
 -- p·(P(a, b) + P(a + b, c)) = p·(P(b, c) + P(a, b + c)) (`cocycle-p`); in a
 -- ring without p-torsion this gives the cocycle itself and associativity
@@ -100,6 +101,19 @@ open import Algebra.SaitoCarry R prime using (carry-zeroʳ)
   where
   -0≈0 : 0# ≈ - 0#
   -0≈0 = sym (trans (sym (+-identityˡ (- 0#))) (-‿inverseʳ 0#))
+
+-- (1, 0) is the unit of ⊗.
+⊗-identityˡ : ∀ a → proj₁ ((1# , 0#) ⊗ a) ≈ proj₁ a × proj₂ ((1# , 0#) ⊗ a) ≈ proj₂ a
+⊗-identityˡ (a₀ , a₁) = *-identityˡ a₀ , (begin
+  1# ^ p * a₁ + a₀ ^ p * 0# + p · (0# * a₁)
+    ≈⟨ +-cong (+-cong (*-congʳ (one-pow p)) (zeroʳ _)) (trans (scale _) (trans (*-congˡ (zeroˡ a₁)) (zeroʳ P̂))) ⟩
+  1# * a₁ + 0# + 0#
+    ≈⟨ trans (+-identityʳ _) (trans (+-identityʳ _) (*-identityˡ a₁)) ⟩
+  a₁ ∎)
+  where
+  one-pow : ∀ k → 1# ^ k ≈ 1#
+  one-pow ℕ.zero = refl
+  one-pow (suc k) = trans (*-identityˡ _) (one-pow k)
 
 ------------------------------------------------------------------------
 -- The carry cocycle, and associativity without p-torsion.
