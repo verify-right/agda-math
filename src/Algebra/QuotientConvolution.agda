@@ -104,3 +104,19 @@ push-+ f g a = trans (sum-cong-≋ {N} (λ z → distribˡ _ (f z) (g z))) (sum-
 
 push-* : ∀ r f a → push (λ z → r * f z) a ≈ r * push f a
 push-* r f a = trans (sum-cong-≋ {N} (λ z → solve 3 (λ x y w → x :* (y :* w) := y :* (x :* w)) refl _ r (f z))) (Σ-scaleˡ {N} r _)
+
+private
+  ≟-sym : ∀ {n} (x y : Fin n) → does (x ≟ y) ≡ does (y ≟ x)
+  ≟-sym x y with x ≟ y | y ≟ x
+  ... | yes _ | yes _ = PE.refl
+  ... | no _ | no _ = PE.refl
+  ... | yes e | no ne = ⊥-elim (ne (PE.sym e)) where open import Data.Empty using (⊥-elim)
+  ... | no ne | yes e = ⊥-elim (ne (PE.sym e)) where open import Data.Empty using (⊥-elim)
+
+-- The pushforward of the point mass at z is the point mass at π z.
+push-point : ∀ z a → push (λ w → [ does (w ≟ z) ]) a ≈ [ does (π z ≟ a) ]
+push-point z a = begin
+  sum (λ w → [ does (π w ≟ a) ] * [ does (w ≟ z) ])
+    ≈⟨ sum-cong-≋ {N} (λ w → trans (*-comm _ _) (*-congʳ (reflexive (PE.cong [_] (≟-sym w z))))) ⟩
+  sum (λ w → [ does (z ≟ w) ] * [ does (π w ≟ a) ]) ≈⟨ point z (λ w → [ does (π w ≟ a) ]) ⟩
+  [ does (π z ≟ a) ] ∎
