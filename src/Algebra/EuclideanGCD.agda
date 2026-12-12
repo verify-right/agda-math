@@ -53,6 +53,10 @@ x ∣ y = Σ[ k ∈ Carrier ] y ≈ k * x
 ∣-resp : ∀ {x y y′} → y ≈ y′ → x ∣ y → x ∣ y′
 ∣-resp y≈y′ (k , y≈kx) = k , trans (sym y≈y′) y≈kx
 
+∣-trans : ∀ {x y z} → x ∣ y → y ∣ z → x ∣ z
+∣-trans {x} {y} {z} (k , y≈) (l , z≈) =
+  l * k , trans z≈ (trans (*-cong refl y≈) (sym (*-assoc l k x)))
+
 -- Divisibility is closed under linear combinations.
 ∣-linear : ∀ {x y z} s t → x ∣ y → x ∣ z → x ∣ (s * y + t * z)
 ∣-linear {x} {y} {z} s t (k , y≈) (l , z≈) = s * k + t * l , (begin
