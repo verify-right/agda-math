@@ -101,3 +101,98 @@ cayley-hamilton (a +ω b) =
   solve 4 (λ T N a b →
       a :* b :+ b :* a :+ T :* (b :* b) :+ (:- (a :+ a :+ T :* b)) :* b :+ con (+ 0)
     := con (+ 0)) refl t n a b
+
+------------------------------------------------------------------------
+-- R[ω] is a commutative ring (componentwise laws by the solver)
+
+infix 8 ⊖_
+⊖_ : Q → Q
+⊖ (a +ω b) = (- a) +ω (- b)
+
+zeroQ oneQ : Q
+zeroQ = 0# +ω 0#
+oneQ  = 1# +ω 0#
+
+open import Algebra.Structures _≋_ using (IsCommutativeRing)
+import Relation.Binary.Structures as RS
+
+private
+  ≋-isEquivalence : RS.IsEquivalence _≋_
+  ≋-isEquivalence = record
+    { refl  = refl , refl
+    ; sym   = λ (p , q) → sym p , sym q
+    ; trans = λ (p , q) (p′ , q′) → trans p p′ , trans q q′ }
+  open RS.IsEquivalence ≋-isEquivalence using () renaming (trans to ≋-trans)
+
+  ⊕-cong : ∀ {x y u v} → x ≋ y → u ≋ v → (x ⊕ u) ≋ (y ⊕ v)
+  ⊕-cong (p , q) (p′ , q′) = +-cong p p′ , +-cong q q′
+
+  ⊗-cong : ∀ {x y u v} → x ≋ y → u ≋ v → (x ⊗ u) ≋ (y ⊗ v)
+  ⊗-cong (p , q) (p′ , q′) =
+    +-cong (*-cong p p′) (-‿cong (*-cong refl (*-cong q q′))) ,
+    +-cong (+-cong (*-cong p q′) (*-cong q p′)) (*-cong refl (*-cong q q′))
+
+  ⊖-cong : ∀ {x y} → x ≋ y → (⊖ x) ≋ (⊖ y)
+  ⊖-cong (p , q) = -‿cong p , -‿cong q
+
+  ⊗-assoc : ∀ x y z → ((x ⊗ y) ⊗ z) ≋ (x ⊗ (y ⊗ z))
+  ⊗-assoc (a +ω b) (a′ +ω b′) (a″ +ω b″) =
+    solve 8 (λ T N a b a′ b′ a″ b″ →
+        (a :* a′ :- N :* (b :* b′)) :* a″ :- N :* ((a :* b′ :+ b :* a′ :+ T :* (b :* b′)) :* b″)
+      := a :* (a′ :* a″ :- N :* (b′ :* b″)) :- N :* (b :* (a′ :* b″ :+ b′ :* a″ :+ T :* (b′ :* b″))))
+      refl t n a b a′ b′ a″ b″ ,
+    solve 8 (λ T N a b a′ b′ a″ b″ →
+        (a :* a′ :- N :* (b :* b′)) :* b″ :+ (a :* b′ :+ b :* a′ :+ T :* (b :* b′)) :* a″
+          :+ T :* ((a :* b′ :+ b :* a′ :+ T :* (b :* b′)) :* b″)
+      := a :* (a′ :* b″ :+ b′ :* a″ :+ T :* (b′ :* b″)) :+ b :* (a′ :* a″ :- N :* (b′ :* b″))
+          :+ T :* (b :* (a′ :* b″ :+ b′ :* a″ :+ T :* (b′ :* b″))))
+      refl t n a b a′ b′ a″ b″
+
+  ⊗-comm : ∀ x y → (x ⊗ y) ≋ (y ⊗ x)
+  ⊗-comm (a +ω b) (a′ +ω b′) =
+    solve 6 (λ T N a b a′ b′ → a :* a′ :- N :* (b :* b′) := a′ :* a :- N :* (b′ :* b))
+      refl t n a b a′ b′ ,
+    solve 6 (λ T N a b a′ b′ → a :* b′ :+ b :* a′ :+ T :* (b :* b′)
+                             := a′ :* b :+ b′ :* a :+ T :* (b′ :* b)) refl t n a b a′ b′
+
+  ⊗-identityˡ : ∀ x → (oneQ ⊗ x) ≋ x
+  ⊗-identityˡ (a +ω b) =
+    solve 4 (λ T N a b → con (+ 1) :* a :- N :* (con (+ 0) :* b) := a) refl t n a b ,
+    solve 4 (λ T N a b → con (+ 1) :* b :+ con (+ 0) :* a :+ T :* (con (+ 0) :* b) := b) refl t n a b
+
+  ⊗-distribˡ : ∀ x y z → (x ⊗ (y ⊕ z)) ≋ ((x ⊗ y) ⊕ (x ⊗ z))
+  ⊗-distribˡ (a +ω b) (a′ +ω b′) (a″ +ω b″) =
+    solve 8 (λ T N a b a′ b′ a″ b″ →
+        a :* (a′ :+ a″) :- N :* (b :* (b′ :+ b″))
+      := (a :* a′ :- N :* (b :* b′)) :+ (a :* a″ :- N :* (b :* b″)))
+      refl t n a b a′ b′ a″ b″ ,
+    solve 8 (λ T N a b a′ b′ a″ b″ →
+        a :* (b′ :+ b″) :+ b :* (a′ :+ a″) :+ T :* (b :* (b′ :+ b″))
+      := (a :* b′ :+ b :* a′ :+ T :* (b :* b′)) :+ (a :* b″ :+ b :* a″ :+ T :* (b :* b″)))
+      refl t n a b a′ b′ a″ b″
+
+order-isCommutativeRing : IsCommutativeRing _⊕_ _⊗_ ⊖_ zeroQ oneQ
+order-isCommutativeRing = record
+  { isRing = record
+    { +-isAbelianGroup = record
+      { isGroup = record
+        { isMonoid = record
+          { isSemigroup = record
+            { isMagma = record { isEquivalence = ≋-isEquivalence ; ∙-cong = ⊕-cong }
+            ; assoc = λ { (a +ω b) (a′ +ω b′) (a″ +ω b″) → +-assoc a a′ a″ , +-assoc b b′ b″ } }
+          ; identity = (λ { (a +ω b) → +-identityˡ a , +-identityˡ b })
+                     , (λ { (a +ω b) → +-identityʳ a , +-identityʳ b }) }
+        ; inverse = (λ { (a +ω b) → -‿inverseˡ a , -‿inverseˡ b })
+                  , (λ { (a +ω b) → -‿inverseʳ a , -‿inverseʳ b })
+        ; ⁻¹-cong = ⊖-cong }
+      ; comm = λ { (a +ω b) (a′ +ω b′) → +-comm a a′ , +-comm b b′ } }
+    ; *-cong = ⊗-cong
+    ; *-assoc = ⊗-assoc
+    ; *-identity = ⊗-identityˡ , (λ x → ≋-trans (⊗-comm x oneQ) (⊗-identityˡ x))
+    ; distrib = ⊗-distribˡ
+              , (λ x y z → ≋-trans (⊗-comm (y ⊕ z) x)
+                   (≋-trans (⊗-distribˡ x y z) (⊕-cong (⊗-comm x y) (⊗-comm x z)))) }
+  ; *-comm = ⊗-comm }
+
+orderRing : CommutativeRing c ℓ
+orderRing = record { isCommutativeRing = order-isCommutativeRing }
