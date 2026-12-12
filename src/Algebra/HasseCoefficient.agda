@@ -94,26 +94,27 @@ coeff-monomial-top : ∀ n → coeff (monomial n) n ≈ 1#
 coeff-monomial-top zero = refl
 coeff-monomial-top (suc n) = coeff-monomial-top n
 
--- In characteristic p (prime), D⁽ᵏ⁾(Xᵖ) = 0 for 0 < k < p, given p ∣ C(p, k)
--- (`Algebra.Frobenius.prime-divides`).
-module Characteristic {p} (char : p × 1# ≈ 0#)
-  (divides : ∀ k → 0 ℕ.< k → k ℕ.< p → Σ ℕ λ t → p C k ≡ t ℕ.* p) where
+-- In characteristic p, D⁽ᵏ⁾(X^N) = 0 for 0 < k < N whenever p ∣ C(N, k):
+-- N = p prime (`Algebra.Frobenius.prime-divides`) or N = pᵉ
+-- (`NumberTheory.PrimePowerBinomial.prime-power-divides`).
+module Characteristic {p} (char : p × 1# ≈ 0#) {N}
+  (divides : ∀ k → 0 ℕ.< k → k ℕ.< N → Σ ℕ λ t → N C k ≡ t ℕ.* p) where
 
   open import Algebra.Properties.Semiring.Mult semiring using (×-assocˡ)
 
   -- Generic step: given which case the coefficient of X^(i+k) is in.
   private
-    vanish : ∀ k i → (Σ ℕ λ t → p C k ≡ t ℕ.* p) → (i ℕ.+ k ≡ p ⊎ coeff (monomial p) (i ℕ.+ k) ≈ 0#) →
-      ((i ℕ.+ k) C k) × coeff (monomial p) (i ℕ.+ k) ≈ 0#
+    vanish : ∀ k i → (Σ ℕ λ t → N C k ≡ t ℕ.* p) → (i ℕ.+ k ≡ N ⊎ coeff (monomial N) (i ℕ.+ k) ≈ 0#) →
+      ((i ℕ.+ k) C k) × coeff (monomial N) (i ℕ.+ k) ≈ 0#
     vanish k i _ (inj₂ z) = trans (×-congʳ ((i ℕ.+ k) C k) z) (×-zero ((i ℕ.+ k) C k))
     vanish k i (t , d) (inj₁ e) = begin
-      ((i ℕ.+ k) C k) × coeff (monomial p) (i ℕ.+ k) ≈⟨ reflexive (P.cong (λ n → (n C k) × coeff (monomial p) n) e) ⟩
-      (p C k) × coeff (monomial p) p ≈⟨ ×-congʳ (p C k) (coeff-monomial-top p) ⟩
-      (p C k) × 1# ≈⟨ ×-congˡ d ⟩
+      ((i ℕ.+ k) C k) × coeff (monomial N) (i ℕ.+ k) ≈⟨ reflexive (P.cong (λ n → (n C k) × coeff (monomial N) n) e) ⟩
+      (N C k) × coeff (monomial N) N ≈⟨ ×-congʳ (N C k) (coeff-monomial-top N) ⟩
+      (N C k) × 1# ≈⟨ ×-congˡ d ⟩
       (t ℕ.* p) × 1# ≈⟨ sym (×-assocˡ 1# t p) ⟩
       t × (p × 1#) ≈⟨ ×-congʳ t char ⟩
       t × 0# ≈⟨ ×-zero t ⟩
       0# ∎
 
-  hasse-power : ∀ k → 0 ℕ.< k → k ℕ.< p → ∀ i → coeff (hasse k (monomial p)) i ≈ 0#
-  hasse-power k 0<k k<p i = trans (hasse-coeff k (monomial p) i) (vanish k i (divides k 0<k k<p) (coeff-monomial p (i ℕ.+ k)))
+  hasse-power : ∀ k → 0 ℕ.< k → k ℕ.< N → ∀ i → coeff (hasse k (monomial N)) i ≈ 0#
+  hasse-power k 0<k k<p i = trans (hasse-coeff k (monomial N) i) (vanish k i (divides k 0<k k<p) (coeff-monomial N (i ℕ.+ k)))
