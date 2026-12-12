@@ -6,8 +6,8 @@
 -- The product is associative (`⊗-assoc`): + distributes over min on both
 -- sides (`min-+ˡ`, `min-+ʳ`), and minima over two indices commute
 -- (`min-swap`). Read as path weights, (A ⊗ B)(i, j) is the least weight
--- of a two-step walk i → k → j, so iterated products give shortest walks
--- of fixed length (the basis of min-plus APSP algorithms).
+-- of a two-step walk i → k → j, and iterated products give shortest walks
+-- of fixed length (`power-walks`), the basis of min-plus APSP algorithms.
 -- Reference: R. Williams, "Faster all-pairs shortest paths via circuit
 -- complexity", SIAM J. Comput. 47 (2018) (min-plus products and APSP);
 -- Lean counterpart: anthropics/formal-math, 3sum-apsp,
@@ -68,6 +68,40 @@ _⊗_ : ∀ {n} → Matrix n → Matrix n → Matrix n
     ≡⟨ min-cong (λ k → trans (min-cong (λ l → +-assoc (A i k) (B k l) (C l j))) (sym (min-+ˡ (A i k) (λ l → B k l + C l j)))) ⟩
   min (λ k → A i k + min (λ l → B k l + C l j)) ∎
   where open ≡-Reasoning
+
+------------------------------------------------------------------------
+-- Powers are shortest walks of fixed length:
+--   A^(k+1)(i, j) = min over v ∈ V^k of A(i, v₁) + A(v₁, v₂) + ⋯ + A(v_k, j)   (`power-walks`).
+
+open import Data.Vec.Base using (Vec; []; _∷_)
+
+-- A^(k+1), by A^(k+2) = A ⊗ A^(k+1).
+power : ∀ {n} → Matrix n → ℕ → Matrix n
+power A zero = A
+power A (suc k) = A ⊗ power A k
+
+-- Weight of the walk i → v₁ → ⋯ → v_k → j.
+weight : ∀ {n k} → Matrix n → Fin (suc n) → Vec (Fin (suc n)) k → Fin (suc n) → ℕ
+weight A i [] j = A i j
+weight A i (a ∷ v) j = A i a + weight A a v j
+
+-- Minimum over all intermediate-vertex sequences of length k.
+minV : ∀ {n} k → (Vec (Fin (suc n)) k → ℕ) → ℕ
+minV zero f = f []
+minV (suc k) f = min (λ a → minV k (λ v → f (a ∷ v)))
+
+private
+  minV-cong : ∀ {n} k {f g : Vec (Fin (suc n)) k → ℕ} → (∀ v → f v ≡ g v) → minV k f ≡ minV k g
+  minV-cong zero e = e []
+  minV-cong (suc k) e = min-cong (λ a → minV-cong k (λ v → e (a ∷ v)))
+
+  minV-+ˡ : ∀ {n} k c (f : Vec (Fin (suc n)) k → ℕ) → c + minV k f ≡ minV k (λ v → c + f v)
+  minV-+ˡ zero c f = refl
+  minV-+ˡ (suc k) c f = trans (min-+ˡ c (λ a → minV k (λ v → f (a ∷ v)))) (min-cong (λ a → minV-+ˡ k c (λ v → f (a ∷ v))))
+
+power-walks : ∀ {n} (A : Matrix n) k i j → power A k i j ≡ minV k (λ v → weight A i v j)
+power-walks A zero i j = refl
+power-walks A (suc k) i j = min-cong (λ a → trans (cong (A i a +_) (power-walks A k a j)) (minV-+ˡ k (A i a) (λ v → weight A a v j)))
 
 private
   -- A 2-vertex example: edge weights 0→1 = 3, 1→0 = 1, loops 0.
