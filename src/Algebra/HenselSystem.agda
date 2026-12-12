@@ -30,8 +30,7 @@
 --   lean/OAI/NumberTheory/Transcendence/Deep/RZ/Hensel.lean
 --   (one Jacobian lifting step).
 -- Reference: D. Eisenbud, Commutative Algebra with a View Toward Algebraic
---   Geometry, GTM 150, Springer, 1995, Theorem 7.3 (Hensel's lemma) and
---   Exercise 7.26 (multivariate form with the Jacobian).
+--   Geometry, GTM 150, Springer, 1995, Chapter 7 (Hensel's lemma).
 open import Algebra.Structures using (IsCommutativeRing)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 module Algebra.HenselSystem {A : Set}
