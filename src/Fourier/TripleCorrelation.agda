@@ -7,7 +7,7 @@
 --   s · Σ_{x,y} f(x)·g(y)·h(x ∘ y) = Σ_k T f(k)·T g(k)·Ľ h(k)   (`triple`),
 -- where T f(k) = Σ_x K(k, x) f(x) and Ľ h(k) = Σ_z L(z, k) h(z).
 -- Proof: the left sum is ⟨h, f * g⟩ (`triple-convolution`); invert f * g
--- and apply the convolution theorem. With f = g = h = (−1)^F on 𝔽₂ⁿ and
+-- and apply Plancherel (`plancherel`) and the convolution theorem. With f = g = h = (−1)^F on 𝔽₂ⁿ and
 -- the Walsh characters (L = K, s = 2ⁿ) this is the identity behind the
 -- Blum–Luby–Rubinfeld linearity test: Pr[F(x)+F(y) = F(x+y)] = ½ + ½Σ F̂³.
 -- References: M. Blum, M. Luby, R. Rubinfeld, Self-testing/correcting with
@@ -59,24 +59,24 @@ module _ {n} (op : Fin n → Fin n → Fin n) where
     (character : ∀ k x y → K k (op x y) ≈ K k x * K k y)
     (O : OrthogonalPair n s K L) where
 
+    -- Plancherel: s·Σ_z h(z)·u(z) = Σ_k T u(k)·Ľ h(k).
+    plancherel : ∀ (u h : Fin n → Carrier) →
+      s * sum n (λ z → h z * u z) ≈ sum n (λ k → transform K u k * sum n (λ z → L z k * h z))
+    plancherel u h = begin
+      s * sum n (λ z → h z * u z)
+        ≈⟨ trans (sym (sum-mulˡ n s _)) (sum-cong n _ _ (λ z →
+             trans (solve 3 (λ a b d → a :* (b :* d) := b :* (a :* d)) refl s (h z) (u z))
+                   (*-congˡ (sym (unnormalized-inversion O u z))))) ⟩
+      sum n (λ z → h z * sum n (λ k → L z k * transform K u k))
+        ≈⟨ sum-cong n _ _ (λ z → trans (sym (sum-mulˡ n (h z) _)) (sum-cong n _ _ (λ k →
+             solve 3 (λ a b t → a :* (b :* t) := t :* (b :* a)) refl (h z) (L z k) _))) ⟩
+      sum n (λ z → sum n (λ k → transform K u k * (L z k * h z)))
+        ≈⟨ trans (sum-swap n n _) (sum-cong n _ _ (λ k → sum-mulˡ n _ _)) ⟩
+      sum n (λ k → transform K u k * sum n (λ z → L z k * h z)) ∎
+
     triple : ∀ (f g h : Fin n → Carrier) →
       s * sum n (λ x → sum n (λ y → f x * g y * h (op x y)))
         ≈ sum n (λ k → transform K f k * transform K g k * sum n (λ z → L z k * h z))
-    triple f g h = begin
-      s * sum n (λ x → sum n (λ y → f x * g y * h (op x y)))
-        ≈⟨ *-congˡ (sym (triple-convolution f g h)) ⟩
-      s * sum n (λ z → h z * c z)
-        ≈⟨ trans (sym (sum-mulˡ n s _)) (sum-cong n _ _ (λ z →
-             trans (solve 3 (λ a b d → a :* (b :* d) := b :* (a :* d)) refl s (h z) (c z))
-                   (*-congˡ (sym (unnormalized-inversion O c z))))) ⟩
-      sum n (λ z → h z * sum n (λ k → L z k * transform K c k))
-        ≈⟨ sum-cong n _ _ (λ z → trans (sym (sum-mulˡ n (h z) _)) (sum-cong n _ _ (λ k →
-             trans (*-congˡ (*-congˡ (convolution-hom op K character f g k)))
-                   (solve 3 (λ a b t → a :* (b :* t) := t :* (b :* a)) refl (h z) (L z k) _)))) ⟩
-      sum n (λ z → sum n (λ k → transform K f k * transform K g k * (L z k * h z)))
-        ≈⟨ sum-swap n n _ ⟩
-      sum n (λ k → sum n (λ z → transform K f k * transform K g k * (L z k * h z)))
-        ≈⟨ sum-cong n _ _ (λ k → sum-mulˡ n _ _) ⟩
-      sum n (λ k → transform K f k * transform K g k * sum n (λ z → L z k * h z)) ∎
-      where
-      c = convolution op f g
+    triple f g h = trans (*-congˡ (sym (triple-convolution f g h)))
+      (trans (plancherel (convolution op f g) h)
+        (sum-cong n _ _ (λ k → *-congʳ (convolution-hom op K character f g k))))
