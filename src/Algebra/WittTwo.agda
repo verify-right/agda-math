@@ -17,7 +17,9 @@
 -- Multiplying by p, the carry satisfies the cocycle identity
 -- p·(P(a, b) + P(a + b, c)) = p·(P(b, c) + P(a, b + c)) (`cocycle-p`); in a
 -- ring without p-torsion this gives the cocycle itself and associativity
--- of ⊕ (`TorsionFree.⊕-assoc`). The identity without that hypothesis is
+-- of ⊕ (`TorsionFree.⊕-assoc`); the ghost map is then injective
+-- (`ghost-injective`), which gives associativity of ⊗ and distributivity
+-- (`⊗-assoc`, `⊗-distrib`). The identities without that hypothesis are
 -- not formalized here.
 -- Reference: J. Rabinoff, "The theory of Witt vectors", arXiv:1409.7445
 -- (ghost components, length-two formulas).
@@ -163,3 +165,29 @@ module TorsionFree (torsion-free : ∀ x → p · x ≈ 0# → x ≈ 0#) where
     a₁ + b₁ + c₁ - (carry b₀ c₀ + carry a₀ (b₀ + c₀))
       ≈⟨ solve 5 (λ x y z u v → x :+ y :+ z :- (u :+ v) := x :+ (y :+ z :- u) :- v) refl a₁ b₁ c₁ (carry b₀ c₀) (carry a₀ (b₀ + c₀)) ⟩
     a₁ + (b₁ + c₁ - carry b₀ c₀) - carry a₀ (b₀ + c₀) ∎)
+
+  -- The ghost map is injective on pairs with equal first coordinate.
+  ghost-injective : ∀ a b → proj₁ a ≈ proj₁ b → ghost a ≈ ghost b → proj₂ a ≈ proj₂ b
+  ghost-injective (a₀ , a₁) (b₀ , b₁) e₀ e = cancel (torsion-free _ (begin
+    p · (a₁ - b₁)         ≈⟨ trans (scale _) (solve 3 (λ k x y → k :* (x :- y) := k :* x :- k :* y) refl P̂ a₁ b₁) ⟩
+    P̂ * a₁ - P̂ * b₁       ≈⟨ solve 4 (λ u v x y → u :- v := (x :+ u) :- (y :+ v) :+ (y :- x)) refl (P̂ * a₁) (P̂ * b₁) (a₀ ^ p) (b₀ ^ p) ⟩
+    (a₀ ^ p + P̂ * a₁) - (b₀ ^ p + P̂ * b₁) + (b₀ ^ p - a₀ ^ p)
+      ≈⟨ +-cong (+-cong (trans (+-congˡ (sym (scale a₁))) (trans e (+-congˡ (scale b₁)))) refl)
+                (+-congʳ (Algebra.Properties.Semiring.Exp.^-congˡ semiring p (sym e₀))) ⟩
+    (b₀ ^ p + P̂ * b₁) - (b₀ ^ p + P̂ * b₁) + (a₀ ^ p - a₀ ^ p)
+      ≈⟨ trans (+-cong (-‿inverseʳ _) (-‿inverseʳ _)) (+-identityˡ 0#) ⟩
+    0# ∎))
+    where
+    import Algebra.Properties.Semiring.Exp
+    cancel : ∀ {x y} → x - y ≈ 0# → x ≈ y
+    cancel {x} {y} e′ = trans (solve 2 (λ x y → x := (x :- y) :+ y) refl x y) (trans (+-congʳ e′) (+-identityˡ y))
+
+  ⊗-assoc : ∀ a b c → proj₂ ((a ⊗ b) ⊗ c) ≈ proj₂ (a ⊗ (b ⊗ c))
+  ⊗-assoc a b c = ghost-injective ((a ⊗ b) ⊗ c) (a ⊗ (b ⊗ c)) (*-assoc _ _ _)
+    (trans (ghost-mul (a ⊗ b) c) (trans (*-congʳ (ghost-mul a b))
+      (trans (*-assoc _ _ _) (sym (trans (ghost-mul a (b ⊗ c)) (*-congˡ (ghost-mul b c)))))))
+
+  ⊗-distrib : ∀ a b c → proj₂ (a ⊗ (b ⊕ c)) ≈ proj₂ ((a ⊗ b) ⊕ (a ⊗ c))
+  ⊗-distrib a b c = ghost-injective (a ⊗ (b ⊕ c)) ((a ⊗ b) ⊕ (a ⊗ c)) (distribˡ _ _ _)
+    (trans (ghost-mul a (b ⊕ c)) (trans (*-congˡ (ghost-add b c))
+      (trans (distribˡ _ _ _) (sym (trans (ghost-add (a ⊗ b) (a ⊗ c)) (+-cong (ghost-mul a b) (ghost-mul a c)))))))
