@@ -11,6 +11,9 @@
 -- Only balls around codewords need the bound V, and codewords lie in U
 -- (`code-⊆`), so V may use properties of the words of U.
 -- `Codes.GilbertVarshamov` is the instance U = 𝔽₂ⁿ, Close = distance ≤ e.
+-- Related: agda-coding-theory `Coding.GilbertConstruction` and
+-- `Coding.GeneralizedGilbert` build linear codes for translation-invariant
+-- error sets; the scan here is non-linear and needs no group structure.
 -- Reference: E. N. Gilbert, "A comparison of signalling alphabets", Bell
 -- System Tech. J. 31 (1952), 504–522.
 open import Relation.Binary.Core using (Rel)
