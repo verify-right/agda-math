@@ -52,7 +52,7 @@ open import Relation.Nullary using (yes; no; does; ¬_)
 import Relation.Nullary
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂)
 import Relation.Binary.PropositionalEquality as P
-open import Counting.Finite using (vectors; to; from; size; strictlyInverseʳ; does-⇔)
+open import Counting.Finite using (vectors; to; from; size; strictlyInverseˡ; strictlyInverseʳ; does-⇔)
 
 Ring : CommutativeRing _ _
 Ring = record { isCommutativeRing = isRing }
@@ -168,6 +168,18 @@ module Box (k D : ℕ) where
 
   Supported : SPoly k → Set
   Supported = All (λ t → InBox (proj₂ t))
+
+  -- Exponent vectors with every entry ≤ D lie in the box.
+  inBox : ∀ γ → (∀ i → Vec.lookup γ i ℕ.≤ D) → InBox γ
+  inBox γ h = from B v , trans (cong (Vec.map toℕ) (strictlyInverseˡ B v)) eq
+    where
+    fit : ∀ {n} (γ : Exp n) → (∀ i → Vec.lookup γ i ℕ.≤ D) → Σ (Vec (Fin (suc D)) n) λ v → Vec.map toℕ v ≡ γ
+    fit [] h = [] , refl
+    fit (e ∷ γ) h with fit γ (λ i → h (Fin.suc i))
+    ... | v , eq = Fin.fromℕ< (ℕ.s≤s (h Fin.zero)) ∷ v , cong₂ _∷_ (toℕ-fromℕ< (ℕ.s≤s (h Fin.zero))) eq
+      where open import Data.Fin.Properties using (toℕ-fromℕ<)
+    v = proj₁ (fit γ h)
+    eq = proj₂ (fit γ h)
 
   _≟ᵉ_ : (α γ : Exp k) → Relation.Nullary.Dec (α ≡ γ)
   _≟ᵉ_ = ≡-dec ℕP._≟_

@@ -27,6 +27,8 @@ module Certificate.FieldEquations {A : Set}
   where
 
 open import Algebra.Bundles using (CommutativeRing)
+open import Certificate.Degree
+open import Data.Fin.Properties using () renaming (_≟_ to _≟ᶠ_)
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _<_; _≤_; _∸_; z≤n; s≤s)
 import Data.Nat.Properties as ℕP
 open import Data.Fin.Base using (Fin)
@@ -177,12 +179,12 @@ module Field (Q : ℕ) where
     α = set j γ r
     γ′ = set j γ (r ℕ.+ 1)
 
-    private
-      top : α +ᵉ single j Q ≡ γ
-      top = trans (set-single j γ r Q) (trans (cong (set j γ) (sym e)) (set-get j γ))
-      low : α +ᵉ single j 1 ≡ γ′
-      low = set-single j γ r 1
+    top : α +ᵉ single j Q ≡ γ
+    top = trans (set-single j γ r Q) (trans (cong (set j γ) (sym e)) (set-get j γ))
+    low : α +ᵉ single j 1 ≡ γ′
+    low = set-single j γ r 1
 
+    private
       rhs : SPoly k
       rhs = (c , γ′) ∷ scale c (shift α (fieldEq j))
 
@@ -243,6 +245,19 @@ module Field (Q : ℕ) where
 
   module Reduction (2≤Q : 2 ≤ Q) where
 
+    -- One reduction step stays within any bound d of the term.
+    step-within : ∀ {k} {d : Deg k} c (γ : Exp k) j r (e : get j γ ≡ r ℕ.+ Q) → γ ≼ d →
+      (set j γ (r ℕ.+ 1) ≼ d) × Within d (scale c (shift (set j γ r) (fieldEq j)))
+    step-within {d = d} c γ j r e h = γ′≼ , (subst (_≼ d) (sym S.top) h ∷ subst (_≼ d) (sym S.low) γ′≼ ∷ [])
+      where
+      module S = Step c γ j r e
+      r+1≤ : r ℕ.+ 1 ≤ get j γ
+      r+1≤ = subst (r ℕ.+ 1 ≤_) (sym e) (ℕP.+-monoʳ-≤ r (ℕP.≤-trans (s≤s z≤n) 2≤Q))
+      γ′≼ : set j γ (r ℕ.+ 1) ≼ d
+      γ′≼ i with i ≟ᶠ j
+      ... | yes refl = subst (_≤ d j) (sym (get-set j γ (r ℕ.+ 1))) (ℕP.≤-trans r+1≤ (h j))
+      ... | no ne = subst (_≤ d i) (sym (get-set-other i j γ (r ℕ.+ 1) ne)) (h i)
+
     record VarResult {k} (c : A) (γ : Exp k) (j : Fin k) : Set where
       field
         exponent : Exp k
@@ -250,10 +265,12 @@ module Field (Q : ℕ) where
         equiv : ((c , γ) ∷ []) ≃ (((c , exponent) ∷ []) ++ quotient witness)
         below : get j exponent < Q
         others : ∀ i → i P.≢ j → get i exponent ≡ get i γ
+        exponent-within : ∀ d → γ ≼ d → exponent ≼ d
+        rows-within : ∀ d → γ ≼ d → Within d (quotient witness)
 
     reduceVar : ∀ {k} (fuel : ℕ) c (γ : Exp k) j → get j γ ≤ fuel → VarResult c γ j
     reduceVar fuel c γ j bound with get j γ ℕP.<? Q
-    ... | yes lt = record { exponent = γ ; witness = [] ; equiv = ≃-sym-id ; below = lt ; others = λ i _ → refl }
+    ... | yes lt = record { exponent = γ ; witness = [] ; equiv = ≃-sym-id ; below = lt ; others = λ i _ → refl ; exponent-within = λ d h → h ; rows-within = λ d h → [] }
       where
       ≃-sym-id : ((c , γ) ∷ []) ≃ (((c , γ) ∷ []) ++ quotient [])
       ≃-sym-id = ≃-≡ (sym (Data.List.Properties.++-identityʳ ((c , γ) ∷ [])))
@@ -266,6 +283,8 @@ module Field (Q : ℕ) where
       ; equiv = chain
       ; below = VarResult.below next
       ; others = λ i ne → trans (VarResult.others next i ne) (get-set-other i j γ (r ℕ.+ 1) ne)
+      ; exponent-within = λ d h → VarResult.exponent-within next d (proj₁ (step-within c γ j r e h))
+      ; rows-within = λ d h → within-++ (proj₂ (step-within c γ j r e h)) (VarResult.rows-within next d (proj₁ (step-within c γ j r e h)))
       }
       where
       r = get j γ ∸ Q
@@ -308,10 +327,12 @@ module Field (Q : ℕ) where
         equiv : ((c , γ) ∷ []) ≃ (((c , exponent) ∷ []) ++ quotient witness)
         below : ∀ i → i ∈ js → get i exponent < Q
         others : ∀ i → ¬ i ∈ js → get i exponent ≡ get i γ
+        exponent-within : ∀ d → γ ≼ d → exponent ≼ d
+        rows-within : ∀ d → γ ≼ d → Within d (quotient witness)
 
     reduceVars : ∀ {k} c (γ : Exp k) js → TermResult c γ js
     reduceVars c γ [] = record { exponent = γ ; witness = [] ; equiv = ≃-≡ (sym (Data.List.Properties.++-identityʳ ((c , γ) ∷ [])))
-                               ; below = λ i () ; others = λ i _ → refl }
+                               ; below = λ i () ; others = λ i _ → refl ; exponent-within = λ d h → h ; rows-within = λ d h → [] }
       where import Data.List.Properties
     reduceVars {k} c γ (j ∷ js) = record
       { exponent = TermResult.exponent rest
@@ -319,6 +340,9 @@ module Field (Q : ℕ) where
       ; equiv = chain
       ; below = below′
       ; others = λ i ni → trans (TermResult.others rest i (λ m → ni (there m))) (VarResult.others v i (λ e → ni (here e)))
+      ; exponent-within = λ d h → TermResult.exponent-within rest d (VarResult.exponent-within v d h)
+      ; rows-within = λ d h → subst (Within d) (sym (quotient-++ (VarResult.witness v) (TermResult.witness rest)))
+          (within-++ (VarResult.rows-within v d h) (TermResult.rows-within rest d (VarResult.exponent-within v d h)))
       }
       where
       v = reduceVar (get j γ) c γ j ℕP.≤-refl
@@ -354,9 +378,11 @@ module Field (Q : ℕ) where
         witness : Witness k
         equiv : p ≃ (reduced ++ quotient witness)
         is-reduced : Reduced reduced
+        reduced-within : ∀ d → Within d p → Within d reduced
+        rows-within : ∀ d → Within d p → Within d (quotient witness)
 
     reduce : ∀ {k} (p : SPoly k) → Result p
-    reduce [] = record { reduced = [] ; witness = [] ; equiv = ≃-refl ; is-reduced = [] }
+    reduce [] = record { reduced = [] ; witness = [] ; equiv = ≃-refl ; is-reduced = [] ; reduced-within = λ d h → [] ; rows-within = λ d h → [] }
     reduce {k} ((c , γ) ∷ p) = record
       { reduced = (c , TermResult.exponent t) ∷ Result.reduced rest
       ; witness = TermResult.witness t List.++ Result.witness rest
@@ -364,6 +390,9 @@ module Field (Q : ℕ) where
           (≃-trans (≃-middle ((c , TermResult.exponent t) ∷ []) (quotient (TermResult.witness t)) (Result.reduced rest) (quotient (Result.witness rest)))
             (≃-++ (≃-refl {p = (c , TermResult.exponent t) ∷ Result.reduced rest}) (≃-≡ (sym (quotient-++ (TermResult.witness t) (Result.witness rest))))))
       ; is-reduced = all-lookup (TermResult.exponent t) (λ i → TermResult.below t i (∈-allFin i)) ∷ Result.is-reduced rest
+      ; reduced-within = λ { d (h ∷ hp) → TermResult.exponent-within t d h ∷ Result.reduced-within rest d hp }
+      ; rows-within = λ { d (h ∷ hp) → subst (Within d) (sym (quotient-++ (TermResult.witness t) (Result.witness rest)))
+          (within-++ (TermResult.rows-within t d h) (Result.rows-within rest d hp)) }
       }
       where
       t = reduceVars c γ (List.allFin k)

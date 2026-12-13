@@ -40,18 +40,14 @@ open import Data.Product.Base using (_,_; proj₂)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Relation.Nullary using (Dec; yes; no; does)
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst)
+import Certificate.Degree as D
+open D using (Deg; _≼_; within-++) public
 open import Certificate.Macaulay isField using (Exp; _+ᵉ_; SPoly; shift; scale)
 open import Certificate.GridInterpolation isField inverse
   using (mulS; constS; varS; unitExp; sumS; prodS; factorS; δ₁; δ; module Grid)
 
-Deg : ℕ → Set
-Deg k = Fin k → ℕ
-
-_≼_ : ∀ {k} → Exp k → Deg k → Set
-γ ≼ d = ∀ i → lookup γ i ≤ d i
-
 Within : ∀ {k} → Deg k → SPoly k → Set
-Within d = All (λ t → proj₂ t ≼ d)
+Within = D.Within
 
 ----------------------------------------------------------------------
 -- Closure properties
@@ -65,9 +61,6 @@ Within d = All (λ t → proj₂ t ≼ d)
 within-mono : ∀ {k} {d d′ : Deg k} {p} → (∀ i → d i ≤ d′ i) → Within d p → Within d′ p
 within-mono le [] = []
 within-mono {d = d} {d′} le (_∷_ {x = t} h hs) = ≼-mono {γ = proj₂ t} {d} {d′} le h ∷ within-mono le hs
-
-within-++ : ∀ {k} {d : Deg k} {p r} → Within d p → Within d r → Within d (p ++ r)
-within-++ = ++⁺
 
 within-scale : ∀ {k} {d : Deg k} {p} g → Within d p → Within d (scale g p)
 within-scale g [] = []
@@ -165,5 +158,5 @@ mul-if m false = ℕP.*-zeroʳ m
   (within-prodS (λ j → δ₁-within j (lookup p j)))
 
 -- Interpolation coefficients have individual degree ≤ q − 1.
-interpolate-within : ∀ k f → Within {k} (λ _ → q ∸ 1) (Grid.interpolate k f)
-interpolate-within k f = within-sumS (λ i → within-scale (f (Grid.point k i)) (δ-within (Grid.point k i)))
+interpolate-within : ∀ k {f} → Within {k = k} (λ _ → q ∸ 1) (Grid.interpolate k f)
+interpolate-within k {f} = within-sumS (λ i → within-scale (f (Grid.point k i)) (δ-within (Grid.point k i)))

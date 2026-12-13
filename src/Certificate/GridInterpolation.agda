@@ -280,6 +280,10 @@ module Grid (k : ℕ) where
     coefficient : Fin s → SPoly k
     coefficient r = interpolate (λ x → coeffAt r x (nonzero? x))
 
+    -- The coefficient is the interpolant of a function on the grid.
+    coefficient-interpolates : ∀ r → Σ (Vec (Fin q) k → Fin q) λ f → coefficient r ≡ interpolate f
+    coefficient-interpolates r = (λ x → coeffAt r x (nonzero? x)) , refl
+
     private
       if-mul : ∀ (b : Data.Bool.Base.Bool) u v → (if b then u else 0#) * v ≡ (if b then 1# else 0#) * (u * v)
       if-mul Data.Bool.Base.true u v = sym (*-identityˡ _)

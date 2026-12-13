@@ -43,6 +43,7 @@ module Certificate.FiniteNullstellensatz {q : ℕ}
 
 open import Algebra.FiniteField.Frobenius isField inverse 1≢0 using (frobenius)
 open import Data.Nat.Base as ℕ using (zero; suc; _≤_; s≤s; z≤n)
+import Data.Nat.Properties as ℕP
 import Data.Fin.Base as F
 open import Data.Vec.Base as Vec using (Vec; []; _∷_; lookup)
 open import Data.List.Base as List using (List; []; _∷_; _++_)
@@ -54,6 +55,7 @@ import Relation.Binary.PropositionalEquality as P
 open import Certificate.Macaulay isField using (Ring; Exp; mono; SPoly; evalS; scale; eval-scale; eval-++)
 open import Certificate.FieldEquations isField using (coeffS; _≈_; coeffs; at; coeff-++; coeff-scale; module Field)
 open import Certificate.GridInterpolation isField inverse using (mulS; eval-mulS; sumS; eval-sumS; module Grid)
+open import Certificate.DegreeBounds isField inverse using (Deg; Within; within-++; within-scale; within-sumS; within-mono; within-mulS; interpolate-within)
 open import Certificate.ReducedUniqueness isField inverse 1≢0 using (vanishing⇒zero)
 open Field q using (fieldEq; Witness; quotient; quotient-zero; _≃_; module Reduction)
 open CommutativeRing Ring using (_+_; _*_; -_; 0#; 1#; *-identityˡ; zeroʳ; +-identityʳ)
@@ -101,7 +103,7 @@ Counterexample′ {k} F G = Grid.Consequence.Counterexample k F G
 
 module _ {k s} (F : Fin s → SPoly k) (G : SPoly k) where
   open Grid k using (module Consequence)
-  open Consequence F G using (Counterexample; coefficient; decide-consequence)
+  open Consequence F G using (Counterexample; coefficient; decide-consequence; coefficient-interpolates)
 
   -- Σᵣ Aᵣ·Fᵣ.
   combination : (Fin s → SPoly k) → SPoly k
@@ -113,11 +115,15 @@ module _ {k s} (F : Fin s → SPoly k) (G : SPoly k) where
       witness : Witness k
       identity : G ≈ (combination coefficients ++ quotient witness)
       values : ∀ x → evalS G x ≡ sum (λ r → evalS (coefficients r) x * evalS (F r) x)
+      -- Degree control: the quotient rows stay within any bound d that
+      -- contains G and every product Aᵣ·Fᵣ.
+      witness-within : ∀ d → Within d G → (∀ r → Within d (mulS (coefficients r) (F r))) → Within d (quotient witness)
 
   -- From a pointwise certificate to a polynomial identity.
   lift-certificate : (A : Fin s → SPoly k) →
     (∀ x → sum (λ r → evalS (A r) x * evalS (F r) x) ≡ evalS G x) → Certificate
-  lift-certificate A pointwise = record { coefficients = A ; witness = W ; identity = coeffs identity′ ; values = λ x → sym (pointwise x) }
+  lift-certificate A pointwise = record { coefficients = A ; witness = W ; identity = coeffs identity′ ; values = λ x → sym (pointwise x)
+    ; witness-within = λ d hG hC → Result.rows-within R d (within-++ hG (within-scale (- 1#) (within-sumS hC))) }
     where
     C = combination A
     H = G ++ scale (- 1#) C
@@ -171,3 +177,28 @@ module _ {k s} (F : Fin s → SPoly k) (G : SPoly k) where
       Σ (Vec (Fin q) k) Counterexample ⊎ Certificate
     map-right (inj₁ c) = inj₁ c
     map-right (inj₂ p) = inj₂ (lift-certificate coefficient p)
+
+  -- Degree bounds. If every Fᵣ is within dF and G is within dG, `decide`
+  -- yields coefficients of individual degree ≤ q − 1 and quotient rows
+  -- x^α·(Xⱼ^q − Xⱼ) within D i = max (dG i) (q − 1 + dF i), the bound of
+  -- the Macaulay box that contains the whole certificate.
+  Bound : Deg k → Deg k → Deg k
+  Bound dF dG i = dG i ℕ.⊔ ((q ℕ.∸ 1) ℕ.+ dF i)
+
+  record Bounded (D : Deg k) (c : Certificate) : Set where
+    field
+      coefficients-within : ∀ r → Within (λ _ → q ℕ.∸ 1) (Certificate.coefficients c r)
+      rows-within : Within D (quotient (Certificate.witness c))
+
+  decide-bounded : ∀ (dF dG : Deg k) → (∀ r → Within dF (F r)) → Within dG G →
+    Σ (Vec (Fin q) k) Counterexample ⊎ Σ Certificate (Bounded (Bound dF dG))
+  decide-bounded dF dG hF hG with decide-consequence
+  ... | inj₁ c = inj₁ c
+  ... | inj₂ p = inj₂ (cert , record { coefficients-within = coeff-within ; rows-within = rows })
+    where
+    cert = lift-certificate coefficient p
+    coeff-within : ∀ r → Within (λ _ → q ℕ.∸ 1) (coefficient r)
+    coeff-within r = subst (Within (λ _ → q ℕ.∸ 1)) (sym (proj₂ (coefficient-interpolates r))) (interpolate-within k {proj₁ (coefficient-interpolates r)})
+    prod : ∀ r → Within (Bound dF dG) (mulS (coefficient r) (F r))
+    prod r = within-mono (λ i → ℕP.≤-trans (ℕP.≤-refl) (ℕP.m≤n⊔m (dG i) _)) (within-mulS (coeff-within r) (hF r))
+    rows = Certificate.witness-within cert (Bound dF dG) (within-mono (λ i → ℕP.m≤m⊔n (dG i) _) hG) prod
