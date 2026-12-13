@@ -2,18 +2,32 @@
 -- Gao decoding of evaluation codes, evaluation side.
 --
 -- Let x₁, …, x_n be distinct points of a field, m = Π(X − xᵢ), and let a be
--- the interpolant of a received word y (a(xᵢ) = y(xᵢ)). The code
--- consists of the evaluations of the polynomials f with deg f < k₀. The
--- Hamming distance of f from y is the number of points where f(xᵢ) ≠ y(xᵢ).
+-- the interpolant of a received word y (a(xᵢ) = y(xᵢ); the interpolant is
+-- a parameter). The code consists of the evaluations of the polynomials f
+-- with deg f < k₀. The Hamming distance of f from y is the number of
+-- points where f(xᵢ) ≠ y(xᵢ) (`Word.distance`).
 --
--- Completeness (`complete`): if deg f < k₀, the distance of f from y is at
--- most e and n ≥ k₀ + 2e, then the Euclidean run of
--- `Algebra.Polynomial.RationalReconstruction.reconstruct` on (m, a) with
--- k = k₀ + e returns (r, t) with r = f·t. The error locator
--- E = Π_{f(xᵢ) ≠ y(xᵢ)} (X − xᵢ) has degree ≤ e and satisfies m ∣ E·(a − f),
--- since E·(a − f) vanishes at every xᵢ; `decode` then gives the identity.
+-- * `complete`: if deg f < k₀, the distance is ≤ e and n ≥ k₀ + 2e, then
+--   any result (r, t) of the early-stopped Euclid run
+--   `RationalReconstruction.reconstruct` on (m, a) with k = k₀ + e satisfies
+--   r = f·t. The error locator E = Π_{f(xᵢ) ≠ y(xᵢ)} (X − xᵢ) has degree ≤ e
+--   and m ∣ E·(a − f), because E·(a − f) vanishes at every xᵢ.
+-- * `Gao.gao`: divide r by t and accept the quotient if it has degree < k₀
+--   and distance ≤ e. `gao-sound`: an accepted word is such a codeword.
+--   `gao-complete`: every codeword within distance e is returned.
+-- * `unique-codeword`: if n ≥ k₀ + 2e, at most one codeword lies within
+--   distance e of y, since two of them agree with y, hence with each other,
+--   on at least n − 2e ≥ k₀ points. `gao-agrees` combines both.
+-- * `Erasures`: puncturing the erased positions reduces errors and erasures
+--   to the same theorems on the remaining points; the radius is
+--   k₀ + 2e + |erasures| ≤ n (`erasure-complete`, `erasure-unique`).
+-- The Euclidean run enters only through the record `Result`, so the proofs
+-- hold for any run and do not normalise it; `GaoRun` instantiates it.
+-- Not covered: Lagrange interpolation of y (the interpolant is assumed).
 -- Reference: S. Gao, A new algorithm for decoding Reed–Solomon codes, in
---   Communications, Information and Network Security, Kluwer, 2003, 55–68.
+--   Communications, Information and Network Security, Kluwer, 2003, 55–68;
+--   R. M. Roth, Introduction to Coding Theory, Cambridge University Press,
+--   2006, Section 5.2 (decoding radius with errors and erasures).
 open import Algebra.Structures using (IsCommutativeRing)
 open import Data.Product.Base using (∃)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
@@ -341,3 +355,58 @@ unique-codeword {y} {xs} {k₀} {e} {f} {g} dist Bf Bg df dg le = go (view (f +�
     total≤ = ℕP.≤-trans (count-cover y f g xs) (ℕP.+-mono-≤ df (ℕP.+-mono-≤ dg ra))
     k₀≤d : k₀ ≤ d
     k₀≤d = ℕP.+-cancelˡ-≤ e _ _ (ℕP.+-cancelˡ-≤ e _ _ (ℕP.≤-trans (ℕP.≤-reflexive (sym (comm3 k₀ e))) (ℕP.≤-trans le total≤)))
+
+-- A returned word is the unique codeword within distance e.
+gao-agrees : ∀ {y xs a k₀ e le R z f} → AllPairs _≢_ xs → Gao.gao y xs a k₀ e le R ≡ just z →
+  Below f k₀ → Word.distance y f xs ≤ e → z ≈ₚ f
+gao-agrees {y} {xs} {a} {k₀} {e} {le} {R} dist eq Bf df with Gao.gao-sound y xs a k₀ e le R eq
+... | Bz , dz = unique-codeword {y} {xs} {k₀} {e} dist Bz Bf dz df le
+
+------------------------------------------------------------------------
+-- Errors and erasures by puncturing
+--
+-- Erased positions (a decidable set Er, known to the receiver) carry no
+-- information. Delete them from the point list and decode the punctured
+-- word: the code restricted to the remaining points has length
+-- n − |Er ∩ xs|, so Gao's bound k₀ + 2e ≤ length (keep xs) reads
+-- k₀ + 2e + |erased| ≤ n, the errors-and-erasures radius.
+
+module Erasures (Er : A → Set) (Er? : ∀ x → Dec (Er x)) where
+  private open import Data.List.Properties using (filter-accept; filter-reject)
+
+  keep : List A → List A
+  keep xs = filter (λ x → ¬? (Er? x)) xs
+
+  erased : List A → List A
+  erased xs = filter Er? xs
+
+  split-step : ∀ x xs → Dec (Er x) →
+    length (keep xs) ℕ.+ length (erased xs) ≡ length xs →
+    length (keep (x ∷ xs)) ℕ.+ length (erased (x ∷ xs)) ≡ length (x ∷ xs)
+  split-step x xs (yes e) ih = trans (cong₂ ℕ._+_ (cong length (filter-reject (λ z → ¬? (Er? z)) (λ n → n e))) (len-acc Er? xs e))
+    (trans (ℕP.+-suc _ _) (cong suc ih))
+  split-step x xs (no ne) ih = trans (cong₂ ℕ._+_ (len-acc (λ z → ¬? (Er? z)) xs ne) (cong length (filter-reject Er? ne)))
+    (cong suc ih)
+
+  length-split : ∀ xs → length (keep xs) ℕ.+ length (erased xs) ≡ length xs
+  length-split [] = refl
+  length-split (x ∷ xs) = split-step x xs (Er? x) (length-split xs)
+
+  -- Errors and erasures: the punctured decoder succeeds when
+  -- (errors off the erased set) ≤ e and k₀ + 2e + |erased| ≤ n.
+  radius : ∀ {k₀ e xs} → k₀ ℕ.+ e ℕ.+ e ℕ.+ length (erased xs) ≤ length xs → k₀ ℕ.+ e ℕ.+ e ≤ length (keep xs)
+  radius {k₀} {e} {xs} le = ℕP.+-cancelʳ-≤ (length (erased xs)) _ _
+    (subst (k₀ ℕ.+ e ℕ.+ e ℕ.+ length (erased xs) ≤_) (sym (length-split xs)) le)
+
+  erasure-complete : ∀ {y xs a k₀ e f} (le : k₀ ℕ.+ e ℕ.+ e ℕ.+ length (erased xs) ≤ length xs) →
+    (R : Result (vanishing (keep xs)) a (length (keep xs)) (k₀ ℕ.+ e)) →
+    AllPairs _≢_ xs → (∀ {x} → x ∈ keep xs → eval a x ≡ y x) → Below f k₀ → Word.distance y f (keep xs) ≤ e →
+    Σ Poly λ q → Gao.gao y (keep xs) a k₀ e (radius {k₀} {e} {xs} le) R ≡ just q × q ≈ₚ f
+  erasure-complete {y} {xs} {a} {k₀} {e} le R dist ia Bf d≤ =
+    Gao.gao-complete y (keep xs) a k₀ e (radius {k₀} {e} {xs} le) R (AllPairsP.filter⁺ (λ x → ¬? (Er? x)) dist) ia Bf d≤
+
+  -- At most one codeword is consistent with the unerased positions within e errors.
+  erasure-unique : ∀ {y xs k₀ e f g} → k₀ ℕ.+ e ℕ.+ e ℕ.+ length (erased xs) ≤ length xs → AllPairs _≢_ xs →
+    Below f k₀ → Below g k₀ → Word.distance y f (keep xs) ≤ e → Word.distance y g (keep xs) ≤ e → f ≈ₚ g
+  erasure-unique {y} {xs} {k₀} {e} le dist Bf Bg df dg =
+    unique-codeword {y} {keep xs} {k₀} {e} (AllPairsP.filter⁺ (λ x → ¬? (Er? x)) dist) Bf Bg df dg (radius {k₀} {e} {xs} le)
