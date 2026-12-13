@@ -29,7 +29,7 @@ inverse₂ 0F ne = ⊥-elim (ne refl)
 inverse₂ 1F _ = 1F , refl
 
 open import Certificate.Macaulay (CommutativeRing.isCommutativeRing 𝔽₂) using (SPoly)
-open import Semantics.InvariantCertificate (CommutativeRing.isCommutativeRing 𝔽₂) inverse₂ (λ ()) (λ { 0F → refl ; 1F → refl })
+open import Semantics.InvariantCertificate (CommutativeRing.isCommutativeRing 𝔽₂) inverse₂ (λ ())
 
 swap : Fin 2 → SPoly 2
 swap 0F = (1F , 0 ∷ 1 ∷ []) ∷ []

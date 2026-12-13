@@ -30,7 +30,6 @@ inverse₂ 1F _ = 1F , refl
 
 open import Certificate.Macaulay (CommutativeRing.isCommutativeRing 𝔽₂) using (SPoly)
 open import Certificate.FiniteNullstellensatz (CommutativeRing.isCommutativeRing 𝔽₂) inverse₂ (λ ())
-  (λ { 0F → refl ; 1F → refl })
 
 xy-1 x x-1 : SPoly 2
 xy-1 = (1F , 1 ∷ 1 ∷ []) ∷ (1F , 0 ∷ 0 ∷ []) ∷ []

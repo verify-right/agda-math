@@ -18,8 +18,7 @@
 -- Hence H ≈ quotient W, which is the identity above.
 -- Each Aᵣ·Fᵣ is a list of shifted, scaled copies of Fᵣ (`mulS`), i.e. a
 -- row combination of a Macaulay matrix (`Certificate.Macaulay`).
--- Assumption: x^q = x on 𝔽_q (`frobenius`). It holds in every finite field;
--- here it is a hypothesis, decidable by checking the q elements.
+-- The reduction uses x^q = x, proved in `Algebra.FiniteField.Frobenius`.
 -- The construction enumerates all qᵏ points; it shows completeness, not
 -- an efficient certificate search.
 -- Reference: N. Alon, Combinatorial Nullstellensatz, Combin. Probab.
@@ -40,10 +39,9 @@ module Certificate.FiniteNullstellensatz {q : ℕ}
   (isField : IsCommutativeRing _≡_ _⊕_ _⊗_ ⊖_ 𝟘 𝟙)
   (inverse : ∀ x → x ≢ 𝟘 → ∃ λ y → x ⊗ y ≡ 𝟙)
   (1≢0 : 𝟙 ≢ 𝟘)
-  -- x^q = x, with x^q written as a product of q copies of x.
-  (frobenius : ∀ x → Data.List.Base.foldr _⊗_ 𝟙 (Data.List.Base.replicate q x) ≡ x)
   where
 
+open import Algebra.FiniteField.Frobenius isField inverse 1≢0 using (frobenius)
 open import Data.Nat.Base as ℕ using (zero; suc; _≤_; s≤s; z≤n)
 import Data.Fin.Base as F
 open import Data.Vec.Base as Vec using (Vec; []; _∷_; lookup)

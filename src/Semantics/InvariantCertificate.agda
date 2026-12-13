@@ -19,13 +19,11 @@ open import Data.Nat.Base using (ℕ)
 open import Data.Fin.Base using (Fin)
 open import Data.Product.Base using (∃)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
-import Data.List.Base
 module Semantics.InvariantCertificate {q : ℕ}
   {_⊕_ _⊗_ : Fin q → Fin q → Fin q} {⊖_ : Fin q → Fin q} {𝟘 𝟙 : Fin q}
   (isField : IsCommutativeRing _≡_ _⊕_ _⊗_ ⊖_ 𝟘 𝟙)
   (inverse : ∀ x → x ≢ 𝟘 → ∃ λ y → x ⊗ y ≡ 𝟙)
   (1≢0 : 𝟙 ≢ 𝟘)
-  (frobenius : ∀ x → Data.List.Base.foldr _⊗_ 𝟙 (Data.List.Base.replicate q x) ≡ x)
   where
 
 open import Data.Vec.Base using (Vec)
@@ -33,7 +31,7 @@ open import Data.Product.Base using (Σ; _,_)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (trans; sym)
 open import Certificate.Macaulay isField using (SPoly; evalS)
-open import Certificate.FiniteNullstellensatz isField inverse 1≢0 frobenius as N using (Certificate; decide; sound)
+open import Certificate.FiniteNullstellensatz isField inverse 1≢0 as N using (Certificate; decide; sound)
 open import Semantics.PolynomialInvariant isField inverse using (module System)
 
 module Certified {k s} (T : Fin k → SPoly k) (x₀ : Vec (Fin q) k) (I : Fin s → SPoly k) (P : SPoly k) where
