@@ -97,6 +97,10 @@ private
       go F.zero (y ∷ ys) = trans (cong (y ^ m *_) (ones ys)) (CommutativeRing.*-identityʳ Ring _)
       go (F.suc i) (y ∷ ys) = trans (*-identityˡ _) (go i ys)
 
+-- A point where every Fᵣ vanishes and G does not.
+Counterexample′ : ∀ {k s} (F : Fin s → SPoly k) (G : SPoly k) → Vec (Fin q) k → Set
+Counterexample′ {k} F G = Grid.Consequence.Counterexample k F G
+
 module _ {k s} (F : Fin s → SPoly k) (G : SPoly k) where
   open Grid k using (module Consequence)
   open Consequence F G using (Counterexample; coefficient; decide-consequence)
@@ -110,11 +114,12 @@ module _ {k s} (F : Fin s → SPoly k) (G : SPoly k) where
       coefficients : Fin s → SPoly k
       witness : Witness k
       identity : G ≈ (combination coefficients ++ quotient witness)
+      values : ∀ x → evalS G x ≡ sum (λ r → evalS (coefficients r) x * evalS (F r) x)
 
   -- From a pointwise certificate to a polynomial identity.
   lift-certificate : (A : Fin s → SPoly k) →
     (∀ x → sum (λ r → evalS (A r) x * evalS (F r) x) ≡ evalS G x) → Certificate
-  lift-certificate A pointwise = record { coefficients = A ; witness = W ; identity = coeffs identity′ }
+  lift-certificate A pointwise = record { coefficients = A ; witness = W ; identity = coeffs identity′ ; values = λ x → sym (pointwise x) }
     where
     C = combination A
     H = G ++ scale (- 1#) C
@@ -153,6 +158,12 @@ module _ {k s} (F : Fin s → SPoly k) (G : SPoly k) where
       coeffS C γ + coeffS (quotient W) γ
         ≡⟨ sym (coeff-++ C (quotient W) γ) ⟩
       coeffS (C ++ quotient W) γ ∎
+
+  -- A certificate forces G to vanish at every common zero of the Fᵣ.
+  sound : (c : Certificate) → ∀ x → (∀ r → evalS (F r) x ≡ 0#) → evalS G x ≡ 0#
+  sound c x z = trans (Certificate.values c x)
+    (trans (sum-cong-≋ {s} (λ r → trans (cong (evalS (Certificate.coefficients c r) x *_) (z r)) (zeroʳ _))) (zeros s))
+    where open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Ring) using () renaming (sum-replicate-zero to zeros)
 
   -- Counterexample, or a coefficient-level certificate.
   decide : Σ (Vec (Fin q) k) Counterexample ⊎ Certificate
