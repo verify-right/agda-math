@@ -40,7 +40,7 @@ import Data.Nat.Properties as ℕP
 open import Data.List.Base using ([]; _∷_; map; _++_; filter; length)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻; ∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open import Data.List.Membership.Propositional using (find; lose)
-open import Data.List.Relation.Unary.Any using (here; there; any?)
+open import Data.List.Relation.Unary.Any using (Any; here; there; any?)
 open import Data.Vec.Base as Vec using (Vec)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum.Base using (_⊎_; inj₁; inj₂)
@@ -101,16 +101,10 @@ in-range {suc d} p | inj₂ q = let lo , hi = in-range {d} q in lo , ℕP.m≤n�
 ------------------------------------------------------------------------
 -- The decision.
 
-irreducible? : ∀ f d → Degree f (suc d) → Dec (Irreducible f d)
-irreducible? f d D with any? (λ (c : Candidate) → divides? (monic (proj₂ c)) f (monic-degree (proj₂ c))) (candidates d)
-... | yes found = no reducible
-  where
-  reducible : ¬ Irreducible f d
-  reducible I with find found
-  ... | (e , v) , mem , m∣f with in-range {d} mem | Irreducible.divisors I m∣f (monic-degree v)
-  ...   | 1≤e , _ | inj₁ refl = ℕP.<-irrefl refl 1≤e
-  ...   | _ , e≤d | inj₂ refl = ℕP.<-irrefl refl e≤d
-... | no none = yes record { f-degree = D ; divisors = divisors }
+-- No monic candidate divides f: f is irreducible.
+none-irreducible : ∀ f d → Degree f (suc d) →
+  ¬ Any (λ (c : Candidate) → monic (proj₂ c) ∣ f) (candidates d) → Irreducible f d
+none-irreducible f d D none = record { f-degree = D ; divisors = divisors }
   where
   divisors : ∀ {g e} → g ∣ f → Degree g e → e ≡ 0 ⊎ e ≡ suc d
   divisors {g} {e} (divides u eu) E with e ℕP.≟ 0 | e ℕP.≟ suc d
@@ -135,6 +129,17 @@ irreducible? f d D with any? (λ (c : Candidate) → divides? (monic (proj₂ c)
       u *ₚ (c · m)   ≈⟨ *-· u c m ⟩
       c · (u *ₚ m)   ≈⟨ ≈-sym (·-* c u m) ⟩
       (c · u) *ₚ m   ∎)
+
+irreducible? : ∀ f d → Degree f (suc d) → Dec (Irreducible f d)
+irreducible? f d D with any? (λ (c : Candidate) → divides? (monic (proj₂ c)) f (monic-degree (proj₂ c))) (candidates d)
+... | yes found = no reducible
+  where
+  reducible : ¬ Irreducible f d
+  reducible I with find found
+  ... | (e , v) , mem , m∣f with in-range {d} mem | Irreducible.divisors I m∣f (monic-degree v)
+  ...   | 1≤e , _ | inj₁ refl = ℕP.<-irrefl refl 1≤e
+  ...   | _ , e≤d | inj₂ refl = ℕP.<-irrefl refl e≤d
+... | no none = yes (none-irreducible f d D none)
 
 ------------------------------------------------------------------------
 -- Counting monic irreducible polynomials.
