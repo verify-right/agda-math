@@ -48,7 +48,7 @@ import Algebra.Polynomial.CanonicalQuotient isField _≟_ inverse as CQ
 import Algebra.Polynomial.Base as PBase
 open CommutativeRing Ring using (+-identityʳ; +-identityˡ)
 open import Algebra.Polynomial.IrreducibleFactor isField _≟_ inverse 1≢0 elements complete
-open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _≤_; _<_; z≤n; s≤s; _∸_)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _≤_; _<_; z≤n; s≤s; _∸_; ≢-nonZero⁻¹)
 import Data.Nat.Properties as ℕP
 open import Data.List.Base as L using ([]; _∷_; map; length; replicate)
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
@@ -130,8 +130,12 @@ module Factor {n e : ℕ} (g : Poly) (I : Irreducible g e) where
   open import Algebra.Properties.Semiring.Exp semiringₖ using (_^_; ^-assocʳ; ^-homo-*)
   import Algebra.Properties.Semiring.Mult semiringₖ as MultK
   import Algebra.Frobenius K as Frob
-  open import Data.Nat.Primality using (prime[2])
+  open import Data.Nat.Primality using (prime[2]; prime⇒nonZero)
   import Data.Nat.Primality
+  open import Data.Nat.Divisibility using (∣⇒≤) renaming (_∣_ to _∣ℕ_)
+  open import Data.Nat.GCD using (gcd; gcd[m,n]∣m; gcd[m,n]∣n; gcd[m,n]≢0)
+  open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
+  open import Data.Sum.Base using (inj₂)
 
   char-2 : 2 MultK.× 1ₖ ≡ 0ₖ
   char-2 = trans (cong (1ₖ +ₖ_) (CommutativeRing.+-identityʳ K 1ₖ))
@@ -174,24 +178,75 @@ module Factor {n e : ℕ} (g : Poly) (I : Irreducible g e) where
     import Algebra.Properties.Ring (CommutativeRing.ring K) as RingK
     import Order.Period *-monoidₖ as Ord
 
-    sum : Elem → ℕ → Elem
-    sum x k = PK.eval (map ι (Φ k)) x
+    -- Φₖ(x), kept opaque so that proofs use only its recursion.
+    opaque
+      sum : Elem → ℕ → Elem
+      sum x k = PK.eval (map ι (Φ k)) x
+
+      sum-zero : ∀ x → sum x 0 ≡ 0ₖ
+      sum-zero x = refl
+
+      sum-suc : ∀ x k → sum x (suc k) ≡ 1ₖ +ₖ (x *ₖ sum x k)
+      sum-suc x k = refl
+
+      sum-α : ∀ k → sum α k ≡ norm (Φ k)
+      sum-α k = evaluate (Φ k)
 
     Φ-zero : sum α n ≡ 0ₖ
-    Φ-zero = trans (evaluate (Φ n)) (CQ.norm-unique g D
+    Φ-zero = trans (sum-α n) (CQ.norm-unique g D
       (mod-trans (≈⇒≈[] (_∣_.equation g∣Φ)) (multiple-zero (_∣_.quotient g∣Φ))))
 
     -- (α − 1)·Φₖ(α) = αᵏ − 1.
     geometric : ∀ k → (α +ₖ (−ₖ 1ₖ)) *ₖ sum α k ≡ α ^ k +ₖ (−ₖ 1ₖ)
-    geometric zero = trans (KR.zeroʳ (α +ₖ (−ₖ 1ₖ))) (sym (KR.-‿inverseʳ 1ₖ))
-    geometric (suc k) =
+    geometric zero = trans (cong ((α +ₖ (−ₖ 1ₖ)) *ₖ_) (sum-zero α)) (trans (KR.zeroʳ (α +ₖ (−ₖ 1ₖ))) (sym (KR.-‿inverseʳ 1ₖ)))
+    geometric (suc k) = trans (cong ((α +ₖ (−ₖ 1ₖ)) *ₖ_) (sum-suc α k)) (
       trans (KR.distribˡ (α +ₖ (−ₖ 1ₖ)) 1ₖ (α *ₖ sum α k))
       (trans (cong₂ _+ₖ_ (KR.*-identityʳ (α +ₖ (−ₖ 1ₖ))) (trans (sym (KR.*-assoc (α +ₖ (−ₖ 1ₖ)) α (sum α k))) (trans (cong (_*ₖ sum α k) (KR.*-comm (α +ₖ (−ₖ 1ₖ)) α))
         (trans (KR.*-assoc α (α +ₖ (−ₖ 1ₖ)) (sum α k)) (cong (α *ₖ_) (geometric k))))))
       (trans (cong ((α +ₖ (−ₖ 1ₖ)) +ₖ_) (trans (KR.distribˡ α (α ^ k) (−ₖ 1ₖ)) (cong (α *ₖ (α ^ k) +ₖ_) (trans (sym (RingK.-‿distribʳ-* α 1ₖ)) (cong −ₖ_ (KR.*-identityʳ α))))))
-        (solve 3 (λ a q o → (a :+ (:- o)) :+ (q :+ (:- a)) := q :+ (:- o)) refl α (α *ₖ (α ^ k)) 1ₖ)))
+        (solve 3 (λ a q o → (a :+ (:- o)) :+ (q :+ (:- a)) := q :+ (:- o)) refl α (α *ₖ (α ^ k)) 1ₖ))))
 
     αⁿ : α ^ n ≡ 1ₖ
     αⁿ = trans (sym (KR.+-identityʳ (α ^ n))) (trans (cong (α ^ n +ₖ_) (sym (KR.-‿inverseˡ 1ₖ)))
       (trans (sym (KR.+-assoc (α ^ n) (−ₖ 1ₖ) 1ₖ)) (trans (cong (_+ₖ 1ₖ) (trans (sym (geometric n)) (trans (cong ((α +ₖ (−ₖ 1ₖ)) *ₖ_) Φ-zero) (KR.zeroʳ (α +ₖ (−ₖ 1ₖ))))))
         (KR.+-identityˡ 1ₖ))))
+
+    -- Φₙ(1) = n·1 = 1 for odd n.
+    two : 1ₖ +ₖ 1ₖ ≡ 0ₖ
+    two = trans (sym (ι-+ 1# 1#)) (trans (cong ι char2) ι-0)
+
+    alternate : ∀ k → sum 1ₖ (suc (suc k)) ≡ sum 1ₖ k
+    alternate k = trans (sum-suc 1ₖ (suc k)) (trans (cong (λ v → 1ₖ +ₖ (1ₖ *ₖ v)) (sum-suc 1ₖ k))
+      (trans (cong (1ₖ +ₖ_) (trans (KR.*-identityˡ (1ₖ +ₖ (1ₖ *ₖ sum 1ₖ k))) (cong (1ₖ +ₖ_) (KR.*-identityˡ (sum 1ₖ k)))))
+      (trans (sym (KR.+-assoc 1ₖ 1ₖ (sum 1ₖ k))) (trans (cong (_+ₖ sum 1ₖ k) two) (KR.+-identityˡ (sum 1ₖ k))))))
+
+    odd-sum : ∀ j → sum 1ₖ (suc (2 ℕ.* j)) ≡ 1ₖ
+    odd-sum zero = trans (sum-suc 1ₖ 0) (trans (cong (λ v → 1ₖ +ₖ (1ₖ *ₖ v)) (sum-zero 1ₖ))
+      (trans (cong (1ₖ +ₖ_) (KR.zeroʳ 1ₖ)) (KR.+-identityʳ 1ₖ)))
+    odd-sum (suc j) = trans (cong (λ k → sum 1ₖ (suc k)) (ℕP.*-suc 2 j))
+      (trans (alternate (suc (2 ℕ.* j))) (odd-sum j))
+
+    α≢1 : α ≢ 1ₖ
+    α≢1 eq = 1ₖ≢0ₖ (trans (sym (trans (cong (sum 1ₖ) odd) (odd-sum m)))
+      (trans (cong (λ x → sum x n) (sym eq)) Φ-zero))
+
+    -- α has multiplicative order n.
+    pow : ∀ k → α ^ k ≡ α Ord.^ k
+    pow zero = refl
+    pow (suc k) = cong (α *ₖ_) (pow k)
+
+    period-n : Ord.Period α n
+    period-n = trans (sym (pow n)) αⁿ
+
+    order : ∀ r → 0 < r → r < n → ¬ Ord.Period α r
+    order r 0<r r<n = Ord.prime-power-minimal α n prime 0
+      (subst (Ord.Period α) (sym (ℕP.*-identityʳ n)) period-n)
+      (λ p → α≢1 (trans (sym (KR.*-identityʳ α)) p)) r 0<r (subst (r <_) (sym (ℕP.*-identityʳ n)) r<n)
+
+    -- Every period is a multiple of n.
+    multiple : ∀ k → Ord.Period α k → n ∣ℕ k
+    multiple k pk with ℕP.<-cmp (gcd k n) n
+    ... | tri≈ _ eq _ = subst (_∣ℕ k) eq (gcd[m,n]∣m k n)
+    ... | tri> _ _ gt = ⊥-elim (ℕP.<⇒≱ gt (∣⇒≤ ⦃ prime⇒nonZero prime ⦄ (gcd[m,n]∣n k n)))
+    ... | tri< lt _ _ = ⊥-elim (order (gcd k n) (ℕP.n≢0⇒n>0 (gcd[m,n]≢0 k n (inj₂ (≢-nonZero⁻¹ n ⦃ prime⇒nonZero prime ⦄))))
+          lt (Ord.period-gcd α k n pk period-n))
