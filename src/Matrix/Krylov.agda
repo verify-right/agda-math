@@ -301,3 +301,91 @@ krylov = go n 0 refl (λ d ())
       ... | inj₁ lt = below-i e₀ lt x₀ a₀
       ... | inj₂ refl = none x₀ a₀
     next (suc k′) e = go k′ (suc i) (trans (sym (ℕP.+-suc i k′)) e) step
+
+------------------------------------------------------------------------
+-- Consequences of minimality
+
+private
+  apply-arg : ∀ s {w w′ : Row n} → w ≐ w′ → ∀ r → apply s w r ≡ apply s w′ r
+  apply-arg [] e r = refl
+  apply-arg (c ∷ s) e r = cong₂ _+_ (cong (c *_) (e r)) (dot-cong′ (A r) (apply-arg s e))
+
+  ann-multiple : ∀ s {p} → Ann p → Ann (s *ₚ p)
+  ann-multiple s {p} ann r = trans (apply-* s p v r) (trans (apply-arg s ann r) (apply-0 s r))
+
+  below-tab : ∀ {k} (c : Row k) → Below (tabulate c) k
+  below-tab c = below λ j le → coeff-tab-ge c j le
+
+  tab-coeffs : ∀ {r k} → Below r k → r ≈ₚ tabulate {n = k} (λ i → coeff r (toℕ i))
+  tab-coeffs {r} {k} B = coeffs go
+    where
+    go : ∀ j → coeff r j ≡ coeff (tabulate {n = k} (λ i → coeff r (toℕ i))) j
+    go j with ℕP.<-cmp j k
+    ... | tri< lt _ _ = trans (cong (coeff r) (sym (toℕ-fromℕ<′ lt))) (sym (coeff-tab-lt (λ i → coeff r (toℕ i)) j lt))
+    ... | tri≈ _ refl _ = trans (vanish B j ℕP.≤-refl) (sym (coeff-tab-ge _ j ℕP.≤-refl))
+    ... | tri> _ _ gt = trans (vanish B j (ℕP.<⇒≤ gt)) (sym (coeff-tab-ge _ j (ℕP.<⇒≤ gt)))
+
+module Properties (K : Annihilator) where
+  open Annihilator K
+
+  p : Poly
+  p = xpow L +ₚ tabulate coefficients
+
+  p-monic : coeff p L ≡ 1#
+  p-monic = trans (coeff-+ (xpow L) (tabulate coefficients) L) (trans (cong₂ _+_ (coeff-xpow-self L) (coeff-tab-ge coefficients L ℕP.≤-refl)) (+-identityʳ _))
+
+  p-degree : Degree p L
+  p-degree = degree-at (λ h → nontrivial (trans (sym p-monic) h)) λ j gt →
+    trans (coeff-+ (xpow L) (tabulate coefficients) j) (trans (cong₂ _+_ (coeff-xpow-other L j (λ eq → ℕP.<-irrefl (sym eq) gt)) (coeff-tab-ge coefficients j (ℕP.<⇒≤ gt))) (+-identityʳ _))
+
+  -- v, Av, …, A^(L−1)v are linearly independent.
+  independent : ∀ (c : Row L) → (∀ r → sum {L} (λ j → c j * kry (toℕ j) r) ≡ 0#) → ∀ i → c i ≡ 0#
+  independent c z i = trans (sym (coeff-tab-at c i)) (at (minimal (tabulate c) (below-tab c) (λ r → trans (apply-tab L c r) (z r))) (toℕ i))
+
+  -- Every annihilator is a multiple of p.
+  annihilator-divides : ∀ q → Ann q → Σ Poly λ s → q ≈ₚ s *ₚ p
+  annihilator-divides q ann with div q p p-degree
+  ... | s , r , eq , B = s , ≈-trans eq (≈-trans (+-congʳ-≈ r≈0) (+-identityʳₚ _))
+    where
+    +-congʳ-≈ : ∀ {r} → r ≈ₚ [] → s *ₚ p +ₚ r ≈ₚ s *ₚ p +ₚ []
+    +-congʳ-≈ e = +-cong ≈-refl e
+    r≈0 : r ≈ₚ []
+    r≈0 = minimal r B (λ x → neg-zero (trans (sym (apply-+ (s *ₚ p) r v x)) (trans (sym (apply-cong v eq x)) (ann x))) (ann-multiple s annihilates x))
+      where
+      neg-zero : ∀ {x} → apply (s *ₚ p) v x + apply r v x ≡ 0# → apply (s *ₚ p) v x ≡ 0# → apply r v x ≡ 0#
+      neg-zero {x} h z = trans (sym (+-identityˡ _)) (trans (cong (λ t → t + apply r v x) (sym z)) h)
+
+  -- Every Krylov vector lies in the span of the first L.
+  span-contains : ∀ k → Σ (Row L) λ c → ∀ r → kry k r ≡ sum {L} (λ j → c j * kry (toℕ j) r)
+  span-contains k with div (xpow k) p p-degree
+  ... | s , r , eq , B = (λ i → coeff r (toℕ i)) , λ x →
+    trans (sym (apply-xpow k x)) (trans (apply-cong v eq x) (trans (apply-+ (s *ₚ p) r v x)
+      (trans (cong (λ t → t + apply r v x) (ann-multiple s annihilates x)) (trans (+-identityˡ _)
+        (trans (apply-cong v (tab-coeffs B) x) (apply-tab L (λ i → coeff r (toℕ i)) x))))))
+
+  -- The span is invariant under A: A·kry i = kry (i + 1).
+  invariant : ∀ (i : Fin L) → Σ (Row L) λ c → ∀ r → dot (A r) (kry (toℕ i)) ≡ sum {L} (λ j → c j * kry (toℕ j) r)
+  invariant i = span-contains (suc (toℕ i))
+
+  -- p is the only monic annihilator of degree L.
+  unique : ∀ p′ → Degree p′ L → coeff p′ L ≡ 1# → Ann p′ → p′ ≈ₚ p
+  unique p′ D one ann = coeffs λ j → diff j (at d≈0 j)
+    where
+    m1 = - 1#
+    d : Poly
+    d = p′ +ₚ (m1 · p)
+    coeff-d : ∀ j → coeff d j ≡ coeff p′ j + m1 * coeff p j
+    coeff-d j = trans (coeff-+ p′ (m1 · p) j) (cong (λ t → coeff p′ j + t) (coeff-· m1 p j))
+    small : Below d L
+    small = below λ j le → trans (coeff-d j) (high j (ℕP.m≤n⇒m<n∨m≡n le))
+      where
+      high : ∀ j → (L < j) ⊎ (L ≡ j) → coeff p′ j + m1 * coeff p j ≡ 0#
+      high j (inj₁ lt) = trans (cong₂ _+_ (above D j lt) (cong (m1 *_) (above p-degree j lt))) (trans (cong (_+ m1 * 0#) refl) (trans (cong (λ t → 0# + t) (zeroʳ m1)) (+-identityˡ 0#)))
+      high j (inj₂ refl) = trans (cong₂ _+_ one (cong (m1 *_) p-monic)) (trans (cong (λ t → 1# + t) (CommutativeRing.*-identityʳ Ring m1)) (CommutativeRing.-‿inverseʳ Ring 1#))
+    ann-d : Ann d
+    ann-d r = trans (apply-+ p′ (m1 · p) v r) (trans (cong₂ _+_ (ann r) (trans (apply-· m1 p v r) (cong (m1 *_) (annihilates r)))) (trans (cong (λ t → 0# + t) (zeroʳ m1)) (+-identityˡ 0#)))
+    d≈0 : d ≈ₚ []
+    d≈0 = minimal d small ann-d
+    diff : ∀ j → coeff d j ≡ 0# → coeff p′ j ≡ coeff p j
+    diff j z = trans (solve 2 (λ a b → a := (a :+ (:- (con (+ 1)) :* b)) :+ b) refl (coeff p′ j) (coeff p j))
+      (trans (cong (λ t → t + coeff p j) (trans (sym (coeff-d j)) z)) (+-identityˡ _))
