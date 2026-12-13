@@ -71,14 +71,14 @@ private
   dot-neg {suc n} x y = trans (cong (_+_ (x F.zero * - y F.zero)) (dot-neg (λ j → x (F.suc j)) (λ j → y (F.suc j))))
     (solve 3 (λ a b s → a :* (:- b) :+ (:- s) := :- (a :* b :+ s)) refl (x F.zero) (y F.zero) (sum (λ j → x (F.suc j) * y (F.suc j))))
 
-  -- Σₗ (Iᵢₗ + π·Wᵢₗ)·tₗ = tᵢ + π·Σₗ Wᵢₗ·tₗ.
-  near-identity : ∀ {n} (π : A) (W : Matrix n n) (t : Fin n → A) i →
-    sum (λ l → (I i l + π * W i l) * t l) ≡ t i + π * sum (λ l → W i l * t l)
-  near-identity {n} π W t i = begin
-    sum (λ l → (I i l + π * W i l) * t l)               ≡⟨ sum-cong-≋ {n} (λ l → solve 4 (λ e p w x → (e :+ p :* w) :* x := e :* x :+ p :* (w :* x)) refl (I i l) π (W i l) (t l)) ⟩
-    sum (λ l → I i l * t l + π * (W i l * t l))         ≡⟨ ∑-distrib-+ (λ l → I i l * t l) (λ l → π * (W i l * t l)) ⟩
-    sum (λ l → I i l * t l) + sum (λ l → π * (W i l * t l)) ≡⟨ cong₂ _+_ (delta-left i t) (sym (*-distribˡ-sum π (λ l → W i l * t l))) ⟩
-    t i + π * sum (λ l → W i l * t l)                   ∎
+-- Σₗ (Iᵢₗ + π·Wᵢₗ)·tₗ = tᵢ + π·Σₗ Wᵢₗ·tₗ.
+near-identity : ∀ {n} (π : A) (W : Matrix n n) (t : Fin n → A) i →
+  sum (λ l → (I i l + π * W i l) * t l) ≡ t i + π * sum (λ l → W i l * t l)
+near-identity {n} π W t i = begin
+  sum (λ l → (I i l + π * W i l) * t l)               ≡⟨ sum-cong-≋ {n} (λ l → solve 4 (λ e p w x → (e :+ p :* w) :* x := e :* x :+ p :* (w :* x)) refl (I i l) π (W i l) (t l)) ⟩
+  sum (λ l → I i l * t l + π * (W i l * t l))         ≡⟨ ∑-distrib-+ (λ l → I i l * t l) (λ l → π * (W i l * t l)) ⟩
+  sum (λ l → I i l * t l) + sum (λ l → π * (W i l * t l)) ≡⟨ cong₂ _+_ (delta-left i t) (sym (*-distribˡ-sum π (λ l → W i l * t l))) ⟩
+  t i + π * sum (λ l → W i l * t l)                   ∎
 
 ------------------------------------------------------------------------
 -- First-order Taylor expansion

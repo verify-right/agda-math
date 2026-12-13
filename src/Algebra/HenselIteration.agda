@@ -50,7 +50,7 @@ pow : A → ℕ → A
 pow π zero = 1#
 pow π (suc e) = π * pow π e
 
-module Lifting {m k} (F : Fin m → SPoly k) (π : A) (V : Matrix k m) where
+module Jacobian {m k} (F : Fin m → SPoly k) where
 
   Jat : Vec A k → Matrix m k
   Jat a i j = jac (F i) a j
@@ -72,9 +72,9 @@ module Lifting {m k} (F : Fin m → SPoly k) (π : A) (V : Matrix k m) where
     L = sum {k} (λ l → jac P a l * lookup h l)
     R = remainderS P a h
 
-  unit-shift : ∀ π′ q′ (W : Matrix m m) a h → (∀ i l → (Jat a · V) i l ≡ I i l + π′ * W i l) →
+  unit-shift : ∀ (V : Matrix k m) π′ q′ (W : Matrix m m) a h → (∀ i l → (Jat a · V) i l ≡ I i l + π′ * W i l) →
     let q = π′ * q′ in ∀ i l → (Jat (Taylor.shift q a h) · V) i l ≡ I i l + π′ * (W i l + q′ * (drift q a h · V) i l)
-  unit-shift π′ q′ W a h unit i l = begin
+  unit-shift V π′ q′ W a h unit i l = begin
     sum {k} (λ j → Jat a′ i j * V j l)
       ≡⟨ sum-cong-≋ {k} (λ j → trans (cong (_* V j l) (jac-shift q a h i j))
            (solve 4 (λ x q d v → (x :+ q :* d) :* v := x :* v :+ q :* (d :* v)) refl (Jat a i j) q (D i j) (V j l))) ⟩
@@ -89,6 +89,9 @@ module Lifting {m k} (F : Fin m → SPoly k) (π : A) (V : Matrix k m) where
     q = π′ * q′
     a′ = Taylor.shift q a h
     D = drift q a h
+
+module Lifting {m k} (F : Fin m → SPoly k) (π : A) (V : Matrix k m) where
+  open Jacobian F public
 
   -- A zero modulo π^(e+1) with V inverting the Jacobian modulo π.
   record Approx (e : ℕ) : Set where
@@ -106,7 +109,7 @@ module Lifting {m k} (F : Fin m → SPoly k) (π : A) (V : Matrix k m) where
     ; residual = λ i _ → witness t V W i
     ; error = λ i l → W i l + pow π e * (drift q a h · V) i l
     ; root = lift t V W (root x) (unit x)
-    ; unit = unit-shift π (pow π e) W a h (unit x)
+    ; unit = unit-shift V π (pow π e) W a h (unit x)
     }
     where
     a = point x
