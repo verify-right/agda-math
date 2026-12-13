@@ -59,7 +59,7 @@ private
       (trans (sym (*-assocᴬ a b b′)) (trans (cong (_* b′) ab≡0) (zeroˡ b′)))))
     where b′ = proj₁ (inverse b b≢0)
 
-open Domain integral using (degree-*)
+open Domain integral using (degree-*; cancel)
 
 ------------------------------------------------------------------------
 -- Strict degree bounds
@@ -286,3 +286,48 @@ unique {m} {a} {n} {k} {r} {s} {t} {r′} {s′} {t′} Dm kn e e′ Br Bt Br′
   result : View c → r *ₚ t′ ≈ₚ r′ *ₚ t
   result (zero-poly z) = sub-zero (r *ₚ t′) (r′ *ₚ t) (≈-trans eqD (zero-* m z))
   result (degree e₀ E _) = ⊥-elim (ℕP.<⇒≱ (below-degree (degree-cong (≈-sym eqD) (degree-* E Dm)) BD) (ℕP.m≤n+m n e₀))
+
+------------------------------------------------------------------------
+-- Decoding by rational reconstruction (the algebraic core of Gao and
+-- Berlekamp–Welch decoding of Reed–Solomon codes)
+--
+-- Let f be the transmitted message polynomial (deg f < k₀) and a the
+-- received polynomial reduced modulo m = Π(X − αᵢ) (so a ≡ f at every
+-- error-free position). An error locator E of degree ≤ e vanishes at the
+-- error positions, i.e. m ∣ E·(a − f). If n = deg m ≥ k₀ + 2e, the
+-- early-stopped Euclid run with bound k = k₀ + e returns (r, t) with
+-- r = f·t: the message is the exact quotient r/t (`decode`).
+-- Proof: (f·E, E) solves the reconstruction problem, so by `unique`
+-- r·E = f·E·t; cancel E ≠ 0.
+-- Reference: S. Gao, A new algorithm for decoding Reed–Solomon codes, in
+--   Communications, Information and Network Security, Kluwer, 2003, 55–68;
+--   L. Welch and E. Berlekamp, Error correction for algebraic block codes,
+--   US Patent 4,633,470 (1986).
+
+decode : ∀ {m a n k₀ e f E c} → (Dm : Degree m n) → (le : k₀ ℕ.+ e ℕ.+ e ≤ n) →
+  Below f k₀ → Below E (suc e) → ¬ Zero E → E *ₚ (a +ₚ (-ₚ f)) ≈ₚ c *ₚ m →
+  Result.r (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
+  ≈ₚ f *ₚ Result.t (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
+decode {m} {a} {n} {k₀} {e} {f} {E} {c} Dm le Bf BE nz eqE = ≈-trans (cancel E nz step₂) (≈-refl)
+  where
+  k = k₀ ℕ.+ e
+  kn : k ≤ n
+  kn = ℕP.≤-trans (ℕP.m≤m+n k e) le
+  R = reconstruct m a n k Dm kn
+  r = Result.r R
+  t = Result.t R
+  e≤ : e ≤ n ℕ.∸ k
+  e≤ = ℕP.m+n≤o⇒m≤o∸n e (subst (ℕ._≤ n) (ℕP.+-comm k e) le)
+  BE′ : Below E (suc (n ℕ.∸ k))
+  BE′ = below-mono (s≤s e≤) BE
+  Bfe : Below (f *ₚ E) k
+  Bfe = prod-below k₀ e k refl Bf BE
+  eq′ : f *ₚ E ≈ₚ (-ₚ c) *ₚ m +ₚ E *ₚ a
+  eq′ = ≈-trans (P.solve 3 (λ f E a → f P.:* E P.:= E P.:* a P.:+ P.:- (E P.:* (a P.:+ P.:- f))) ≈-refl f E a)
+    (≈-trans (+-cong {E *ₚ a} {E *ₚ a} {(-ₚ (E *ₚ (a +ₚ (-ₚ f))))} {(-ₚ (c *ₚ m))} ≈-refl (neg-cong eqE))
+      (P.solve 4 (λ E a c m → E P.:* a P.:+ P.:- (c P.:* m) P.:= (P.:- c) P.:* m P.:+ E P.:* a) ≈-refl E a c m))
+  fe-t : r *ₚ E ≈ₚ (f *ₚ E) *ₚ t
+  fe-t = unique {m} {a} {n} {k} {r} {Result.s R} {t} {f *ₚ E} {(-ₚ c)} {E} Dm kn (Result.equation R) eq′
+    (Result.r-small R) (Result.t-small R) Bfe BE′
+  step₂ : E *ₚ r ≈ₚ E *ₚ (f *ₚ t)
+  step₂ = ≈-trans (*-comm E r) (≈-trans fe-t (≈-trans (*-assoc f E t) (≈-trans (*-congʳ f (*-comm E t)) (≈-trans (≈-sym (*-assoc f t E)) (≈-trans (*-comm (f *ₚ t) E) ≈-refl)))))
