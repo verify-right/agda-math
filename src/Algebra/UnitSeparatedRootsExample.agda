@@ -22,7 +22,7 @@ open import Ring.FiniteTable
 ℤ4 : CommutativeRing _ _
 ℤ4 = ring (modular 3) (from-yes (laws? (modular 3)))
 
-open import Algebra.UnitRoots ℤ4 using (UnitDiff)
+open import Algebra.UnitRoots ℤ4 using (UnitDiff; roots-bound)
 open import Algebra.UnitSeparatedRoots ℤ4 _≟_
 
 S : List (Fin 4)
@@ -42,3 +42,29 @@ zero-count = refl
 
 bound : length S * zeros (evalM f) (grid S 2) ≤ 2 * 1 * length S ^ 2
 bound = schwartz-zippel 2 f nonzero S separated
+
+-- Total degree: g(x, y) = x + y has individual degrees 1 but total degree 1,
+-- so the bound is 2·1 ≤ 1·2² instead of 2·1 ≤ 2·1·2²... (here zeros = 1).
+open import Algebra.SchwartzZippel.TotalDegree ℤ4 _≟_ UnitDiff roots-bound using (TD; total-degree)
+open import Data.Nat.Base using (suc; zero)
+
+g : MPoly 2 1
+g = poly (poly (const 0F ∷ const 1F ∷ []) ∷ poly (const 1F ∷ const 0F ∷ []) ∷ [])
+
+td-g : TD g 1
+td-g 0F = (λ _ → td-c0) , λ ()
+  where
+  td-c0 : TD (poly (const 0F ∷ const 1F ∷ [])) 1
+  td-c0 0F = (λ _ → _) , λ ()
+  td-c0 1F = (λ _ → _) , λ { (s≤s ()) }
+td-g 1F = (λ _ → td-c1) , λ { (s≤s ()) }
+  where
+  td-c1 : TD (poly (const 1F ∷ const 0F ∷ [])) 0
+  td-c1 0F = (λ _ → _) , λ ()
+  td-c1 1F = (λ ()) , λ _ → refl
+
+nonzero-g : IsZero g → ⊥
+nonzero-g (_ , (() , _) , _)
+
+total-bound : length S * zeros (evalM g) (grid S 2) ≤ 1 * length S ^ 2
+total-bound = total-degree 2 g 1 td-g nonzero-g S separated
