@@ -149,3 +149,63 @@ crt-unique {p} {q} c {x} {y} {r} {s} (divides a ea) (divides b eb) (divides a′
       (≈-trans (+-cong ea (neg-cong ea′)) (≈-sym (P.solve 3 (λ a a′ p → (a P.:+ P.:- a′) P.:* p P.:= a P.:* p P.:+ P.:- (a′ P.:* p)) ≈-refl a a′ p)))))
     (divides (b +ₚ (-ₚ b′)) (≈-trans (P.solve 4 (λ x y s _ → x P.:+ P.:- y P.:= (x P.:+ P.:- s) P.:+ P.:- (y P.:+ P.:- s)) ≈-refl x y s s)
       (≈-trans (+-cong eb (neg-cong eb′)) (≈-sym (P.solve 3 (λ b b′ q → (b P.:+ P.:- b′) P.:* q P.:= b P.:* q P.:+ P.:- (b′ P.:* q)) ≈-refl b b′ q)))))
+
+------------------------------------------------------------------------
+-- Chinese remainder for several unit-separated nodes (Hermite data)
+
+private
+  ∣-trans : ∀ {p q f} → p ∣ q → q ∣ f → p ∣ f
+  ∣-trans {p} {q} {f} (divides j eq) (divides k ef) =
+    divides (k *ₚ j) (≈-trans ef (≈-trans (*-congʳ k eq) (≈-sym (*-assoc k j p))))
+
+  cong-trans : ∀ {p x y z} → Cong p x y → Cong p y z → Cong p x z
+  cong-trans {p} {x} {y} {z} (divides a ea) (divides b eb) = divides (a +ₚ b)
+    (≈-trans (P.solve 3 (λ x y z → x P.:+ P.:- z P.:= (x P.:+ P.:- y) P.:+ (y P.:+ P.:- z)) ≈-refl x y z)
+      (≈-trans (+-cong ea eb) (≈-sym (*-distribʳ a b p))))
+
+  divides-tail : ∀ a m rs → factors rs ∣ factors ((a , m) ∷ rs)
+  divides-tail a m rs = divides (pow (lin a) m) ≈-refl
+
+  -- p ∣ q and q ∣ f: p ∣ f, restated for congruences.
+  factor-of : ∀ b n a m rs → pow (lin b) n ∣ factors rs → pow (lin b) n ∣ factors ((a , m) ∷ rs)
+  factor-of b n a m rs d = ∣-trans d (divides-tail a m rs)
+
+Hermite : Set
+Hermite = List ((A × ℕ) × Poly)
+
+nodes : Hermite → Roots
+nodes [] = []
+nodes (d ∷ ds) = proj₁ d ∷ nodes ds
+
+-- x ≡ rᵢ (mod (X − aᵢ)^mᵢ) for every datum ((aᵢ, mᵢ), rᵢ).
+Solves : Poly → Hermite → Set _
+Solves x ds = All (λ d → Cong (pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d))) x (proj₂ d)) ds
+
+private
+  shift-solves : ∀ {s x} (q : Poly) (ds : Hermite) → Cong q x s → Solves s ds →
+    All (λ d → pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d)) ∣ q) ds → Solves x ds
+  shift-solves {s} {x} q [] cx [] [] = []
+  shift-solves {s} {x} q (d ∷ ds) (divides k e) (c ∷ cs) (dv ∷ dvs) =
+    cong-trans {pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d))} {x} {s} {proj₂ d} (∣-trans {pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d))} {q} {x +ₚ (-ₚ s)} dv (divides k e)) c ∷ shift-solves q ds (divides k e) cs dvs
+
+  all-divide : ∀ ds → All (λ d → pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d)) ∣ factors (nodes ds)) ds
+  all-divide [] = []
+  all-divide (((a , m) , r) ∷ ds) = divides (factors (nodes ds)) (*-comm (pow (lin a) m) (factors (nodes ds))) ∷ mapAll (factor-of′ a m (nodes ds)) (all-divide ds)
+    where
+    factor-of′ : ∀ a m rs d → pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d)) ∣ factors rs → pow (lin (proj₁ (proj₁ d))) (proj₂ (proj₁ d)) ∣ factors ((a , m) ∷ rs)
+    factor-of′ a m rs d dv = ∣-trans dv (divides (pow (lin a) m) ≈-refl)
+    mapAll : ∀ {P Q : _ → Set _} {xs} → (∀ x → P x → Q x) → All P xs → All Q xs
+    mapAll f [] = []
+    mapAll f (px ∷ pxs) = f _ px ∷ mapAll f pxs
+
+-- Explicit solution of the Hermite congruences at unit-separated nodes.
+crt-many : ∀ ds → AllPairs UnitSep (nodes ds) → Σ Poly λ x → Solves x ds
+crt-many [] [] = [] , []
+crt-many (((a , m) , r) ∷ ds) (sep ∷ seps) = step (crt-many ds seps)
+  where
+  step : (Σ Poly λ s → Solves s ds) → Σ Poly λ x → Solves x (((a , m) , r) ∷ ds)
+  step (s , sol) = combine (crt (cop-factors a m (nodes ds) sep) r s) sol
+    where
+    combine : (Σ Poly λ x → Cong (pow (lin a) m) x r × Cong (factors (nodes ds)) x s) → Solves s ds →
+      Σ Poly λ x → Solves x (((a , m) , r) ∷ ds)
+    combine (x , cx , cs) sol′ = x , cx ∷ shift-solves (factors (nodes ds)) ds cs sol′ (all-divide ds)
