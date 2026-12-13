@@ -67,7 +67,7 @@ x ≐ y = ∀ i → x i ≡ y i
 ------------------------------------------------------------------------
 -- Linearity of dot in its second argument
 
-private
+module Dot where
   dotR+ : ∀ {k} (r x y : Row k) → dot r (λ i → x i + y i) ≡ dot r x + dot r y
   dotR+ {k} r x y = trans (sum-cong-≋ {k} (λ i → distribˡ (r i) (x i) (y i))) (∑-distrib-+ {k} _ _)
 
@@ -80,6 +80,8 @@ private
 
   dot-cong′ : ∀ {k} (r : Row k) {x y} → x ≐ y → dot r x ≡ dot r y
   dot-cong′ {k} r e = sum-cong-≋ {k} (λ i → cong (r i *_) (e i))
+
+open Dot public
 
 ------------------------------------------------------------------------
 -- The action of a polynomial on a vector
@@ -325,6 +327,21 @@ private
     ... | tri≈ _ refl _ = trans (vanish B j ℕP.≤-refl) (sym (coeff-tab-ge _ j ℕP.≤-refl))
     ... | tri> _ _ gt = trans (vanish B j (ℕP.<⇒≤ gt)) (sym (coeff-tab-ge _ j (ℕP.<⇒≤ gt)))
 
+private
+  snoc-lt : ∀ r c j → j < Data.List.Base.length r → coeff (r Data.List.Base.++ c ∷ []) j ≡ coeff r j
+  snoc-lt [] c j ()
+  snoc-lt (a ∷ r) c zero lt = refl
+  snoc-lt (a ∷ r) c (suc j) (s≤s lt) = snoc-lt r c j lt
+
+  snoc-eq : ∀ r c → coeff (r Data.List.Base.++ c ∷ []) (Data.List.Base.length r) ≡ c
+  snoc-eq [] c = refl
+  snoc-eq (a ∷ r) c = snoc-eq r c
+
+  snoc-gt : ∀ r c j → Data.List.Base.length r < j → coeff (r Data.List.Base.++ c ∷ []) j ≡ 0#
+  snoc-gt [] c zero ()
+  snoc-gt [] c (suc j) lt = refl
+  snoc-gt (a ∷ r) c (suc j) (s≤s lt) = snoc-gt r c j lt
+
 module Properties (K : Annihilator) where
   open Annihilator K
 
@@ -389,3 +406,33 @@ module Properties (K : Annihilator) where
     diff : ∀ j → coeff d j ≡ 0# → coeff p′ j ≡ coeff p j
     diff j z = trans (solve 2 (λ a b → a := (a :+ (:- (con (+ 1)) :* b)) :+ b) refl (coeff p′ j) (coeff p j))
       (trans (cong (λ t → t + coeff p j) (trans (sym (coeff-d j)) z)) (+-identityˡ _))
+
+  -- p as a list: the coefficients c₀, …, c_{L−1}, 1.
+  p-list : List (Fin q)
+  p-list = tabulate coefficients Data.List.Base.++ 1# ∷ []
+
+  p-list≈p : p-list ≈ₚ p
+  p-list≈p = coeffs go
+    where
+    len : Data.List.Base.length (tabulate coefficients) ≡ L
+    len = length-tab coefficients
+    go : ∀ j → coeff p-list j ≡ coeff p j
+    go j = trans (body (ℕP.<-cmp j L)) (sym (coeff-+ (xpow L) (tabulate coefficients) j))
+      where
+      body : _ → coeff p-list j ≡ coeff (xpow L) j + coeff (tabulate coefficients) j
+      body (tri< lt ne _) = trans (snoc-lt (tabulate coefficients) 1# j (subst (j <_) (sym len) lt))
+        (trans (sym (+-identityˡ _)) (cong (λ t → t + coeff (tabulate coefficients) j) (sym (coeff-xpow-other L j ne))))
+      body (tri≈ _ refl _) = trans (subst (λ m → coeff p-list m ≡ 1#) len (snoc-eq (tabulate coefficients) 1#))
+        (trans (sym (+-identityʳ _)) (cong₂ _+_ (sym (coeff-xpow-self j)) (sym (coeff-tab-ge coefficients j ℕP.≤-refl))))
+      body (tri> _ ne gt) = trans (snoc-gt (tabulate coefficients) 1# j (subst (_< j) (sym len) gt))
+        (trans (sym (+-identityˡ _)) (cong₂ _+_ (sym (coeff-xpow-other L j ne)) (sym (coeff-tab-ge coefficients j (ℕP.<⇒≤ gt)))))
+
+  p-list-annihilates : Ann p-list
+  p-list-annihilates r = trans (apply-cong v p-list≈p r) (annihilates r)
+
+-- Coefficients of tabulated polynomials.
+coeff-tab-lt′ : ∀ {d} (x : Row d) j (lt : j < d) → coeff (tabulate x) j ≡ x (fromℕ< lt)
+coeff-tab-lt′ = coeff-tab-lt
+
+toℕ-fromℕ<″ : ∀ {j d} (lt : j < d) → toℕ (fromℕ< lt) ≡ j
+toℕ-fromℕ<″ = toℕ-fromℕ<′
