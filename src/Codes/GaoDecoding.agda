@@ -356,6 +356,10 @@ unique-codeword {y} {xs} {k₀} {e} {f} {g} dist Bf Bg df dg le = go (view (f +�
     k₀≤d : k₀ ≤ d
     k₀≤d = ℕP.+-cancelˡ-≤ e _ _ (ℕP.+-cancelˡ-≤ e _ _ (ℕP.≤-trans (ℕP.≤-reflexive (sym (comm3 k₀ e))) (ℕP.≤-trans le total≤)))
 
+-- The decoder with the Euclidean run of `reconstruct` (computable instance).
+module GaoRun (y : A → A) (xs : List A) (a : Poly) (k₀ e : ℕ) (le : k₀ ℕ.+ e ℕ.+ e ≤ length xs) =
+  Gao y xs a k₀ e le (reconstruct (vanishing xs) a (length xs) (k₀ ℕ.+ e) (vanishing-degree xs) (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
+
 -- A returned word is the unique codeword within distance e.
 gao-agrees : ∀ {y xs a k₀ e le R z f} → AllPairs _≢_ xs → Gao.gao y xs a k₀ e le R ≡ just z →
   Below f k₀ → Word.distance y f xs ≤ e → z ≈ₚ f
