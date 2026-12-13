@@ -113,3 +113,39 @@ product-divides : ∀ {f} rs → AllPairs UnitSep rs → Divide f rs → factors
 product-divides {f} [] [] [] = divides f (≈-sym (P.solve 1 (λ f → f P.:* P.con (+ 1) P.:= f) ≈-refl f))
 product-divides {f} ((a , m) ∷ rs) (sep ∷ seps) (d ∷ ds) =
   coprime-divides (cop-factors a m rs sep) d (product-divides rs seps ds)
+
+------------------------------------------------------------------------
+-- Chinese remainder for two coprime moduli
+
+-- x ≡ r (mod p) means p ∣ x − r.
+Cong : Poly → Poly → Poly → Set
+Cong p x r = p ∣ (x +ₚ (-ₚ r))
+
+private
+  -- 1 = u p + v q turns u p + v q − 1 into 0.
+  unit-zero : ∀ {u p v q} → u *ₚ p +ₚ v *ₚ q ≈ₚ const 𝟙 → u *ₚ p +ₚ v *ₚ q +ₚ (-ₚ const 𝟙) ≈ₚ []
+  unit-zero {u} {p} {v} {q} h = ≈-trans (+-congˡ-≈ h) (P.solve 0 (P.con (+ 1) P.:+ P.:- (P.con (+ 1)) P.:= P.con (+ 0)) ≈-refl)
+    where +-congˡ-≈ = λ e → +-cong e ≈-refl
+
+-- Explicit solution of x ≡ r (mod p), x ≡ s (mod q).
+crt : ∀ {p q} → Cop p q → ∀ r s → Σ Poly λ x → Cong p x r × Cong q x s
+crt {p} {q} c@(u , v , h) r s = x , divides ((s +ₚ (-ₚ r)) *ₚ u) first , divides ((r +ₚ (-ₚ s)) *ₚ v) second
+  where
+  x = r *ₚ (v *ₚ q) +ₚ s *ₚ (u *ₚ p)
+  δ = unit-zero {u} {p} {v} {q} h
+  first : x +ₚ (-ₚ r) ≈ₚ ((s +ₚ (-ₚ r)) *ₚ u) *ₚ p
+  first = ≈-trans (P.solve 6 (λ r s u p v q → r P.:* (v P.:* q) P.:+ s P.:* (u P.:* p) P.:+ P.:- r
+      P.:= ((s P.:+ P.:- r) P.:* u) P.:* p P.:+ r P.:* (u P.:* p P.:+ v P.:* q P.:+ P.:- (P.con (+ 1)))) ≈-refl r s u p v q)
+    (≈-trans (+-cong ≈-refl (≈-trans (*-congʳ r δ) (*-zeroʳ r))) (+-identityʳₚ _))
+  second : x +ₚ (-ₚ s) ≈ₚ ((r +ₚ (-ₚ s)) *ₚ v) *ₚ q
+  second = ≈-trans (P.solve 6 (λ r s u p v q → r P.:* (v P.:* q) P.:+ s P.:* (u P.:* p) P.:+ P.:- s
+      P.:= ((r P.:+ P.:- s) P.:* v) P.:* q P.:+ s P.:* (u P.:* p P.:+ v P.:* q P.:+ P.:- (P.con (+ 1)))) ≈-refl r s u p v q)
+    (≈-trans (+-cong ≈-refl (≈-trans (*-congʳ s δ) (*-zeroʳ s))) (+-identityʳₚ _))
+
+-- Uniqueness modulo p·q.
+crt-unique : ∀ {p q} → Cop p q → ∀ {x y r s} → Cong p x r → Cong q x s → Cong p y r → Cong q y s → Cong (p *ₚ q) x y
+crt-unique {p} {q} c {x} {y} {r} {s} (divides a ea) (divides b eb) (divides a′ ea′) (divides b′ eb′) =
+  coprime-divides c (divides (a +ₚ (-ₚ a′)) (≈-trans (P.solve 4 (λ x y r _ → x P.:+ P.:- y P.:= (x P.:+ P.:- r) P.:+ P.:- (y P.:+ P.:- r)) ≈-refl x y r r)
+      (≈-trans (+-cong ea (neg-cong ea′)) (≈-sym (P.solve 3 (λ a a′ p → (a P.:+ P.:- a′) P.:* p P.:= a P.:* p P.:+ P.:- (a′ P.:* p)) ≈-refl a a′ p)))))
+    (divides (b +ₚ (-ₚ b′)) (≈-trans (P.solve 4 (λ x y s _ → x P.:+ P.:- y P.:= (x P.:+ P.:- s) P.:+ P.:- (y P.:+ P.:- s)) ≈-refl x y s s)
+      (≈-trans (+-cong eb (neg-cong eb′)) (≈-sym (P.solve 3 (λ b b′ q → (b P.:+ P.:- b′) P.:* q P.:= b P.:* q P.:+ P.:- (b′ P.:* q)) ≈-refl b b′ q)))))
