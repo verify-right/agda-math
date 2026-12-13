@@ -41,6 +41,8 @@ import Data.List.Base
 open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (yes; no)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 
 ------------------------------------------------------------------------
 -- Scalar sequences with a monic recurrence
@@ -109,3 +111,86 @@ module Certificate (u : Row n) (ql : List (Fin q)) where
     where
     len≤n : length (Data.List.Base.tabulate (KW.Annihilator.coefficients KW.krylov)) ≤ n
     len≤n = subst (_≤ n) (sym (KW.length-tab′ (KW.Annihilator.coefficients KW.krylov))) (KW.Annihilator.L≤n KW.krylov)
+
+------------------------------------------------------------------------
+-- Synthesis from the first 2n terms
+
+module Extrapolation (u : Row n) where
+  open import Algebra.Polynomial.Base isField using (coeff; _*ₚ_; _≈ₚ_; coeffs; at; *-congˡ)
+  open import Algebra.Polynomial.RationalReconstruction isField _≟_ inverse nontrivial using (Below; below-length)
+  open import Algebra.Polynomial.LinearRecurrence isField _≟_ inverse nontrivial using (Connection; gap)
+  open import Algebra.Polynomial.RecurrenceSynthesis isField _≟_ inverse nontrivial using (from-gap; synthesize; Synthesis)
+  open import Data.List.Base using (reverse; tabulate)
+  open import Data.List.Properties using (reverse-involutive; length-reverse; length-tabulate)
+  open import Data.Fin.Base using (toℕ)
+
+  N : ℕ
+  N = n ℕ.+ n
+
+  -- The first 2n terms.
+  a : Poly
+  a = tabulate {n = N} (λ i → seq u (toℕ i))
+
+  a-coeff : ∀ k → k < N → coeff a k ≡ seq u k
+  a-coeff k lt = trans (KV.coeff-tab-lt′ (λ i → seq u (toℕ i)) k lt) (cong (seq u) (KV.toℕ-fromℕ<″ lt))
+
+  -- The list (c_d, …, c₀) of a polynomial c of length d.
+  Q : ℕ → Poly → List (Fin q)
+  Q d c = reverse (tabulate {n = suc d} (λ i → coeff c (toℕ i)))
+
+  len-Q : ∀ d c → length (Q d c) ≡ suc d
+  len-Q d c = trans (length-reverse (tabulate {n = suc d} (λ i → coeff c (toℕ i)))) (length-tabulate (λ i → coeff c (toℕ i)))
+
+  -- Coefficient d + t of c·a is the residual at t.
+  residual-coeff : ∀ d c → Below c (suc d) → ∀ t → t ℕ.+ suc d ≤ N → coeff (c *ₚ a) (d ℕ.+ t) ≡ S (seq u) (Q d c) t
+  residual-coeff d c B t fit = trans (at (*-congˡ a (KV.tab-coeffs′ B)) (d ℕ.+ t))
+    (trans (cong (λ l → coeff (l *ₚ a) (d ℕ.+ t)) (sym (reverse-involutive (tabulate {n = suc d} (λ i → coeff c (toℕ i))))))
+      (trans (SV.conv-at′ a (Q d c) d t (len-Q d c)) (SV.S-cong′ a N u a-coeff (Q d c) t (subst (λ m → t ℕ.+ m ≤ N) (sym (len-Q d c)) fit))))
+
+  -- A connection polynomial for the first 2n terms, of length d ≤ n, is
+  -- valid for the whole sequence.
+  extrapolate : ∀ {d c} → d ≤ n → Connection d N a c → ∀ t → S (seq u) (Q d c) t ≡ 0#
+  extrapolate {d} {c} dn C = Certificate.prefix-certificate u (Q d c) λ t lt →
+    trans (sym (residual-coeff d c (Connection.c-small C) t (fit t lt)))
+      (gap C (d ℕ.+ t) (ℕP.m≤m+n d t) (ℕP.+-mono-≤-< dn lt))
+    where
+    fit : ∀ t → t < n → t ℕ.+ suc d ≤ N
+    fit t lt = subst (_≤ N) (sym (ℕP.+-suc t d)) (ℕP.+-mono-≤ lt dn)
+
+  -- Conversely, a recurrence valid for the whole sequence is a connection
+  -- polynomial for the first 2n terms.
+  restrict : ∀ {d c} → d ≤ N → coeff c 0 ≡ 1# → (B : Below c (suc d)) → (∀ t → S (seq u) (Q d c) t ≡ 0#) → Connection d N a c
+  restrict {d} {c} dN c₀ B valid = from-gap c a dN c₀ B λ m dm mN →
+    subst (λ k → coeff (c *ₚ a) k ≡ 0#) (ℕP.m+[n∸m]≡n dm)
+      (trans (residual-coeff d c B (m ∸ d) (subst (_≤ N) (sym (trans (ℕP.+-suc (m ∸ d) d) (cong suc (ℕP.m∸n+n≡m dm)))) mN)) (valid (m ∸ d)))
+
+  -- The reference solver applied to the first 2n terms returns a shortest
+  -- recurrence of the infinite sequence.
+  record Extrapolated : Set where
+    field
+      len : ℕ
+      len≤n : len ≤ n
+      connection : Poly
+      correct : Connection len N a connection
+      -- The recurrence holds for every k, not only on the first 2n terms.
+      valid-forever : ∀ t → S (seq u) (Q len connection) t ≡ 0#
+      -- No shorter recurrence is valid for the infinite sequence.
+      minimal-forever : ∀ d c → d < len → coeff c 0 ≡ 1# → Below c (suc d) → (∀ t → S (seq u) (Q d c) t ≡ 0#) → ⊥
+
+  extrapolated : Extrapolated
+  extrapolated = record
+    { len = ℓ ; len≤n = ℓ≤n ; connection = Synthesis.connection S2 ; correct = Synthesis.correct S2
+    ; valid-forever = extrapolate ℓ≤n (Synthesis.correct S2)
+    ; minimal-forever = λ d c lt c₀ B valid →
+        Synthesis.minimal S2 d lt c (restrict (ℕP.≤-trans (ℕP.<⇒≤ lt) (ℕP.≤-trans ℓ≤n (ℕP.m≤m+n n n))) c₀ B valid)
+    }
+    where
+    S2 = synthesize a N
+    ℓ = Synthesis.length S2
+    module R = SV.Recurrence KV.krylov u N
+    L = KV.Annihilator.L KV.krylov
+    ℓ≤n : ℓ ≤ n
+    ℓ≤n with ℕP.<-cmp L ℓ
+    ... | tri< lt _ _ = ⊥-elim (Synthesis.minimal S2 L lt R.reversed (R.reversed-connection (ℕP.≤-trans (KV.Annihilator.L≤n KV.krylov) (ℕP.m≤m+n n n))))
+    ... | tri≈ _ eq _ = ℕP.≤-trans (ℕP.≤-reflexive (sym eq)) (KV.Annihilator.L≤n KV.krylov)
+    ... | tri> _ _ gt = ℕP.≤-trans (ℕP.<⇒≤ gt) (KV.Annihilator.L≤n KV.krylov)
