@@ -12,10 +12,11 @@
 module Matrix.KrylovSequenceExample where
 
 open import Data.Nat.Base using (ℕ)
+open import Data.List.Base using (List; _∷_; [])
 open import Data.Fin.Base using (Fin)
 open import Data.Fin.Patterns using (0F; 1F; 2F; 3F; 4F; 5F; 6F)
 open import Data.Fin.Properties using (_≟_)
-open import Data.Product.Base using (∃; _,_)
+open import Data.Product.Base using (∃; _,_; _×_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
 open import Algebra.Bundles using (CommutativeRing)
 open import Relation.Nullary.Decidable using (from-yes)
@@ -59,3 +60,28 @@ vector-annihilator-degree = refl
 
 scalar-recurrence-length : Synthesis.length (synthesize a 4) ≡ 1
 scalar-recurrence-length = refl
+
+-- The first 2n terms determine the recurrence of the infinite sequence:
+-- for n = 2 the solver returns length 1, valid for all k (`Extrapolated`).
+import Matrix.KrylovPrefix isCommutativeRing inverse (λ ()) N (vec 0F 1F) as Prefix
+
+extrapolated-length : Prefix.Extrapolation.Extrapolated.len (Prefix.Extrapolation.extrapolated (vec 0F 1F)) ≡ 1
+extrapolated-length = refl
+
+-- A different representation of the same sequence 1, 0, 0, 0: the 1 × 1
+-- zero matrix with v = u = (1).
+Z : Fin 1 → Fin 1 → Fin 7
+Z _ _ = 0F
+
+import Matrix.Krylov isCommutativeRing inverse (λ ()) Z (λ _ → 1F) as KZ
+import Matrix.KrylovSequence isCommutativeRing inverse (λ ()) Z (λ _ → 1F) as SZ
+import Matrix.KrylovSequence isCommutativeRing inverse (λ ()) N (vec 0F 1F) as SN
+
+terms : (ℕ → Fin 7) → List (Fin 7)
+terms σ = σ 0 ∷ σ 1 ∷ σ 2 ∷ σ 3 ∷ []
+
+same-terms : terms (SN.seq (vec 0F 1F)) ≡ terms (SZ.seq (λ _ → 1F))
+same-terms = refl
+
+zero-matrix-annihilator : KZ.Annihilator.L KZ.krylov ≡ 1
+zero-matrix-annihilator = refl
