@@ -14,6 +14,9 @@
 -- ρᵢ of degree < k. It maintains ρᵢ ≈ σᵢ·m + τᵢ·a and the identity
 -- deg τᵢ + deg ρᵢ₋₁ = n (`Step`), so the stopping τᵢ has degree n − deg ρᵢ₋₁ ≤ n − k.
 -- Degrees are tracked exactly (`Degree`), strict bounds by `Below`.
+-- Uniqueness (`unique`): any two solutions (r, t), (r′, t′) of the problem
+-- satisfy r·t′ = r′·t, because r·t′ − r′·t is a multiple of m of degree < n,
+-- hence zero; so the fraction r/t is determined by (m, a, k).
 -- Reference: J. von zur Gathen and J. Gerhard, Modern Computer Algebra,
 --   3rd ed., Cambridge University Press, 2013, Section 5.9 (Padé and rational
 --   function reconstruction) and Lemma 5.15 (degrees in the extended
@@ -236,3 +239,50 @@ reconstruct m a n k Dm kn = loop {m} {a} n k kn n m a′ [] (const 1#) (const 1#
   eq₀ = init-eq m a q₀ a′ (proj₁ (proj₂ (proj₂ dv)))
   D1 : Degree (const 1#) 0
   D1 = degree-at 1≢0 (λ { (suc n) _ → refl })
+
+------------------------------------------------------------------------
+-- Uniqueness: the rational function r/t is determined by (m, a, k)
+
+below-+ : ∀ {p r n} → Below p n → Below r n → Below (p +ₚ r) n
+below-+ {p} {r} Bp Br = below λ i le → trans (coeff-+ p r i) (trans (cong₂ _+_ (vanish Bp i le) (vanish Br i le)) (+-identityˡ 0#))
+
+below-neg : ∀ {p n} → Below p n → Below (-ₚ p) n
+below-neg {p} B = below λ i le → trans (coeff-neg p i) (trans (cong -_ (vanish B i le))
+  (R.solve 0 (R.:- R.con (+ 0) R.:= R.con (+ 0)) refl))
+
+-- deg p ≤ a and deg q ≤ b give deg p·q ≤ a + b.
+below-* : ∀ {p q a b} → Below p (suc a) → Below q (suc b) → Below (p *ₚ q) (suc (a ℕ.+ b))
+below-* {p} {q} {a} {b} Bp Bq with view p | view q
+... | zero-poly z | _ = below λ i _ → at (zero-* q z) i
+... | degree d D _ | zero-poly z = below λ i _ → trans (at (*-congʳ p z) i) (at (*-zeroʳ p) i)
+... | degree d D _ | degree e E _ = below-mono (s≤s (ℕP.+-mono-≤ (ℕP.≤-pred (below-degree D Bp)) (ℕP.≤-pred (below-degree E Bq))))
+  (degree-below (degree-* D E))
+
+-- A bound-k polynomial times a bound-(w+1) polynomial is below k + w.
+prod-below : ∀ k w n {x y} → k ℕ.+ w ≡ n → Below x k → Below y (suc w) → Below (x *ₚ y) n
+prod-below zero w n {x} {y} kw Bx By = below λ i _ → at (zero-* {x} y (coeffs λ j → vanish Bx j z≤n)) i
+prod-below (suc k′) w n kw Bx By = subst (Below _) kw (below-* Bx By)
+
+-- Two reconstructions of the same (m, a, k) give the same fraction: r·t′ = r′·t.
+unique : ∀ {m a n k r s t r′ s′ t′} → Degree m n → k ≤ n →
+  r ≈ₚ s *ₚ m +ₚ t *ₚ a → r′ ≈ₚ s′ *ₚ m +ₚ t′ *ₚ a →
+  Below r k → Below t (suc (n ℕ.∸ k)) → Below r′ k → Below t′ (suc (n ℕ.∸ k)) →
+  r *ₚ t′ ≈ₚ r′ *ₚ t
+unique {m} {a} {n} {k} {r} {s} {t} {r′} {s′} {t′} Dm kn e e′ Br Bt Br′ Bt′ = result (view c)
+  where
+  kw : k ℕ.+ (n ℕ.∸ k) ≡ n
+  kw = ℕP.m+[n∸m]≡n kn
+  D : Poly
+  D = r *ₚ t′ +ₚ (-ₚ (r′ *ₚ t))
+  BD : Below D n
+  BD = below-+ (prod-below k (n ℕ.∸ k) n kw Br Bt′) (below-neg (prod-below k (n ℕ.∸ k) n kw Br′ Bt))
+  c : Poly
+  c = s *ₚ t′ +ₚ (-ₚ (s′ *ₚ t))
+  eqD : D ≈ₚ c *ₚ m
+  eqD = ≈-trans (+-cong {r *ₚ t′} {(s *ₚ m +ₚ t *ₚ a) *ₚ t′} { -ₚ (r′ *ₚ t)} { -ₚ ((s′ *ₚ m +ₚ t′ *ₚ a) *ₚ t)}
+      (*-congˡ t′ e) (neg-cong (*-congˡ t e′)))
+    (P.solve 6 (λ s m t a t′ s′ → (s P.:* m P.:+ t P.:* a) P.:* t′ P.:+ P.:- ((s′ P.:* m P.:+ t′ P.:* a) P.:* t)
+        P.:= (s P.:* t′ P.:+ P.:- (s′ P.:* t)) P.:* m) ≈-refl s m t a t′ s′)
+  result : View c → r *ₚ t′ ≈ₚ r′ *ₚ t
+  result (zero-poly z) = sub-zero (r *ₚ t′) (r′ *ₚ t) (≈-trans eqD (zero-* m z))
+  result (degree e₀ E _) = ⊥-elim (ℕP.<⇒≱ (below-degree (degree-cong (≈-sym eqD) (degree-* E Dm)) BD) (ℕP.m≤n+m n e₀))
