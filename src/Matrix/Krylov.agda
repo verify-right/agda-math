@@ -436,3 +436,15 @@ coeff-tab-lt′ = coeff-tab-lt
 
 toℕ-fromℕ<″ : ∀ {j d} (lt : j < d) → toℕ (fromℕ< lt) ≡ j
 toℕ-fromℕ<″ = toℕ-fromℕ<′
+
+tab-coeffs′ : ∀ {r k} → Below r k → r ≈ₚ tabulate {n = k} (λ i → coeff r (toℕ i))
+tab-coeffs′ = tab-coeffs
+
+below-tab′ : ∀ {k} (c : Row k) → Below (tabulate c) k
+below-tab′ = below-tab
+
+coeff-tab-ge′ : ∀ {d} (x : Row d) j → d ≤ j → coeff (tabulate x) j ≡ 0#
+coeff-tab-ge′ = coeff-tab-ge
+
+length-tab′ : ∀ {k} (x : Row k) → Data.List.Base.length (tabulate x) ≡ k
+length-tab′ = length-tab

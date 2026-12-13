@@ -159,3 +159,23 @@ module Recurrence (K : Annihilator) (u : Row n) (N : ℕ) where
     const₀ = cong (λ l → coeff l 0) (reverse-++ (tabulate coefficients) (1# ∷ []))
     small : Below reversed (suc L)
     small = subst (Below reversed) (trans (length-reverse p-list) len-p) (below-length reversed)
+
+-- Lemmas used by `Matrix.KrylovPrefix`.
+W-zero′ : ∀ l → Ann l → ∀ t r → W l t r ≡ 0#
+W-zero′ = W-zero
+
+W-shift′ : ∀ l t r → W l (suc t) r ≡ dot (A r) (W l t)
+W-shift′ = W-shift
+
+W0′ : ∀ l r → apply l v r ≡ W l 0 r
+W0′ = W0
+
+S-dot′ : ∀ u l t → dot u (W l t) ≡ S (seq u) l t
+S-dot′ = S-dot
+
+S-cong′ : ∀ (a : Poly) N u → (∀ k → k < N → coeff a k ≡ seq u k) → ∀ l t → t ℕ.+ length l ≤ N → S (coeff a) l t ≡ S (seq u) l t
+S-cong′ = S-cong
+
+conv-at′ : ∀ (a : Poly) l ℓ t → length l ≡ suc ℓ → coeff (reverse l *ₚ a) (ℓ ℕ.+ t) ≡ S (coeff a) l t
+conv-at′ a [] ℓ t ()
+conv-at′ a (h ∷ l) ℓ t e = subst (λ m → coeff (reverse (h ∷ l) *ₚ a) (m ℕ.+ t) ≡ S (coeff a) (h ∷ l) t) (ℕP.suc-injective e) (lem1 a h l t)
