@@ -31,13 +31,13 @@ import Ring.IntegerSolver polyRing as P
 open import Algebra.Polynomial.Degree isField _≟_ hiding (module Domain)
 open import Algebra.Polynomial.Roots isField _≟_ using (lin; eval-lin; pow; root-factor; module Domain)
 open import Algebra.Polynomial.RationalReconstruction isField _≟_ inverse 1≢0
-  using (Below; below; vanish; below-mono; degree-below; below-degree; below-+; below-neg; reconstruct; Result; decode; div)
+  using (Below; below; vanish; below-mono; degree-below; below-degree; below-+; below-neg; reconstruct; Result; decode-with; div)
 open import Algebra.Bundles using (CommutativeRing)
 open CommutativeRing Ring using ()
   renaming (*-assoc to *-assocᴬ; *-identityʳ to *-idʳᴬ; zeroˡ to zeroˡᴬ; zeroʳ to zeroʳᴬ)
 open import Ring.IntegerSolver Ring using (solve; _:=_; _:+_; _:*_; :-_; con)
 open import Data.Integer.Base using (+_)
-open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _≤_; s≤s; z≤n)
+open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _≤_; _<_; s≤s; z≤n)
 import Data.Nat.Properties as ℕP
 open import Data.List.Base using (List; []; _∷_; length; map; filter)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -147,10 +147,9 @@ module Word (y : A → A) where
 
 complete : ∀ {xs a y f k₀ e} → AllPairs _≢_ xs → (∀ {x} → x ∈ xs → eval a x ≡ y x) → Below f k₀ →
   Word.distance y f xs ≤ e → (le : k₀ ℕ.+ e ℕ.+ e ≤ length xs) →
-  Result.r (reconstruct (vanishing xs) a (length xs) (k₀ ℕ.+ e) (vanishing-degree xs) (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
-  ≈ₚ f *ₚ Result.t (reconstruct (vanishing xs) a (length xs) (k₀ ℕ.+ e) (vanishing-degree xs) (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
-complete {xs} {a} {y} {f} {k₀} {e} dist ia Bf d≤e le =
-  decode {E = vanishing (Word.bad y f xs)} {c = proj₁ (Word.locator-divides y dist a f ia)} (vanishing-degree xs) le Bf
+  (R : Result (vanishing xs) a (length xs) (k₀ ℕ.+ e)) → Result.r R ≈ₚ f *ₚ Result.t R
+complete {xs} {a} {y} {f} {k₀} {e} dist ia Bf d≤e le R =
+  decode-with {E = vanishing (Word.bad y f xs)} {c = proj₁ (Word.locator-divides y dist a f ia)} (vanishing-degree xs) le R Bf
     (below-mono (s≤s d≤e) (degree-below (vanishing-degree (Word.bad y f xs))))
     (degree-nonzero (vanishing-degree (Word.bad y f xs))) (proj₂ (Word.locator-divides y dist a f ia))
 
@@ -167,3 +166,178 @@ quotient-unique {t} {d} {f} {q} {rem} Dt Br eq = go (view (f +ₚ (-ₚ q)))
   go : View (f +ₚ (-ₚ q)) → (f ≈ₚ q) × (rem ≈ₚ [])
   go (zero-poly z) = sub-zero f q z , ≈-trans (≈-sym eqd) (zero-* {f +ₚ (-ₚ q)} t z)
   go (degree e₀ E _) = ⊥-elim (ℕP.<⇒≱ (below-degree (degree-cong eqd (degree-* E Dt)) Br) (ℕP.m≤n+m d e₀))
+
+------------------------------------------------------------------------
+-- The decoder: divide, then accept only a codeword within distance e
+
+guard : ∀ {P X : Set} → Dec P → Maybe X → Maybe X
+guard (yes _) m = m
+guard (no _) _ = nothing
+
+guard-yes : ∀ {P X : Set} (d : Dec P) → P → (m : Maybe X) → guard d m ≡ m
+guard-yes (yes _) _ m = refl
+guard-yes (no ¬p) p m = ⊥-elim (¬p p)
+
+guard-just : ∀ {P X : Set} (d : Dec P) {m : Maybe X} {z} → guard d m ≡ just z → P × m ≡ just z
+guard-just (yes p) eq = p , eq
+
+below? : ∀ p n → Dec (Below p n)
+below? p n = go (view p)
+  where
+  go : View p → Dec (Below p n)
+  go (zero-poly z) = yes (below λ i _ → at z i)
+  go (degree d D _) with d ℕP.<? n
+  ... | yes lt = yes (below-mono lt (degree-below D))
+  ... | no ¬lt = no (λ B → ¬lt (below-degree D B))
+
+below-≈ : ∀ {p q n} → p ≈ₚ q → Below p n → Below q n
+below-≈ e B = below λ i le → trans (sym (at e i)) (vanish B i le)
+
+module Decoder (y : A → A) (xs : List A) (k₀ e : ℕ) where
+  open Word y
+
+  distance-≈ : ∀ {f g} → f ≈ₚ g → distance f xs ≡ distance g xs
+  distance-≈ {f} {g} eq = cong length (ListP.filter-≐ (P? f) (P? g)
+    ((λ pf eg → pf (trans (eval-cong _ eq) eg)) , (λ pg ef → pg (trans (sym (eval-cong _ eq)) ef))) xs)
+
+  -- Accept q if it is a codeword (deg < k₀) within distance e of y.
+  check : Poly → Maybe Poly
+  check q = guard (below? q k₀) (guard (distance q xs ℕP.≤? e) (just q))
+
+  finishFrom : Poly → Poly → Maybe Poly
+  finishFrom q rem = guard (rem ≈? []) (check q)
+
+  -- r/t if t divides r, accepted by `check`.
+  finish : ∀ {t d} → Poly → Degree t d → Maybe Poly
+  finish {t} r Dt = finishFrom (proj₁ (div r t Dt)) (proj₁ (proj₂ (div r t Dt)))
+
+  finishFrom-sound : ∀ {q rem z} → finishFrom q rem ≡ just z → (rem ≈ₚ []) × Below z k₀ × distance z xs ≤ e × z ≡ q
+  finishFrom-sound {q} {rem} eq with guard-just (rem ≈? []) eq
+  ... | rem0 , ck with guard-just (below? q k₀) ck
+  ...   | bq , ck′ with guard-just (distance q xs ℕP.≤? e) ck′
+  ...     | dq , refl = rem0 , bq , dq , refl
+
+  finish-sound : ∀ {t d r z} (Dt : Degree t d) → finish r Dt ≡ just z → (proj₁ (proj₂ (div r t Dt)) ≈ₚ []) × Below z k₀ × distance z xs ≤ e × z ≡ proj₁ (div r t Dt)
+  finish-sound {t} {d} {r} Dt eq = finishFrom-sound {proj₁ (div r t Dt)} {proj₁ (proj₂ (div r t Dt))} eq
+
+  finishFrom-complete : ∀ {f q rem} → f ≈ₚ q → rem ≈ₚ [] → Below f k₀ → distance f xs ≤ e → finishFrom q rem ≡ just q
+  finishFrom-complete {f} {q} {rem} fq r0 Bf d≤ = trans (guard-yes (rem ≈? []) r0 (check q))
+    (trans (guard-yes (below? q k₀) (below-≈ fq Bf) _) (guard-yes (distance q xs ℕP.≤? e) (subst (_≤ e) (distance-≈ fq) d≤) (just q)))
+
+  -- If r = f·t then `finish` returns f.
+  finish-complete : ∀ {t d r f} (Dt : Degree t d) → r ≈ₚ f *ₚ t → Below f k₀ → distance f xs ≤ e →
+    Σ Poly λ q → finish r Dt ≡ just q × q ≈ₚ f
+  finish-complete {t} {d} {r} {f} Dt rft Bf d≤ = q , finishFrom-complete (proj₁ fq) (proj₂ fq) Bf d≤ , ≈-sym (proj₁ fq)
+    where
+    dv = div r t Dt
+    q = proj₁ dv
+    rem = proj₁ (proj₂ dv)
+    eqdiv : r ≈ₚ q *ₚ t +ₚ rem
+    eqdiv = proj₁ (proj₂ (proj₂ dv))
+    fq : (f ≈ₚ q) × (rem ≈ₚ [])
+    fq = quotient-unique Dt (proj₂ (proj₂ (proj₂ dv))) (≈-trans (≈-sym rft) eqdiv)
+
+------------------------------------------------------------------------
+-- Gao's decoder on the points xs
+
+module Gao (y : A → A) (xs : List A) (a : Poly) (k₀ e : ℕ) (le : k₀ ℕ.+ e ℕ.+ e ≤ length xs)
+  (R : Result (vanishing xs) a (length xs) (k₀ ℕ.+ e)) where
+  open Word y
+  open Decoder y xs k₀ e
+
+  gao-from : View (Result.t R) → Maybe Poly
+  gao-from (zero-poly _) = nothing
+  gao-from (degree d D _) = finish (Result.r R) D
+
+  -- The decoder output: a codeword within distance e of y, if the
+  -- Euclidean run finds one.
+  gao : Maybe Poly
+  gao = gao-from (view (Result.t R))
+
+  -- Soundness: whatever is returned has degree < k₀ and is within distance e.
+  gao-from-sound : ∀ {z} (V : View (Result.t R)) → gao-from V ≡ just z → Below z k₀ × distance z xs ≤ e
+  gao-from-sound (degree d D _) eq = proj₁ (proj₂ (fs)) , proj₁ (proj₂ (proj₂ fs))
+    where fs = finish-sound {Result.t R} {d} {Result.r R} D eq
+
+  gao-sound : ∀ {z} → gao ≡ just z → Below z k₀ × distance z xs ≤ e
+  gao-sound = gao-from-sound (view (Result.t R))
+
+  -- Completeness: a codeword f within distance e is returned.
+  gao-from-complete : ∀ {f} (V : View (Result.t R)) → Result.r R ≈ₚ f *ₚ Result.t R → Below f k₀ → distance f xs ≤ e →
+    Σ Poly λ q → gao-from V ≡ just q × q ≈ₚ f
+  gao-from-complete (zero-poly z) rft Bf d≤ = ⊥-elim (Result.t-nonzero R z)
+  gao-from-complete {f} (degree d D _) rft Bf d≤ = finish-complete {r = Result.r R} {f = f} D rft Bf d≤
+
+  gao-complete : ∀ {f} → AllPairs _≢_ xs → (∀ {x} → x ∈ xs → eval a x ≡ y x) → Below f k₀ → distance f xs ≤ e →
+    Σ Poly λ q → gao ≡ just q × q ≈ₚ f
+  gao-complete {f} dist ia Bf d≤ = gao-from-complete (view (Result.t R)) (complete {xs} {a} {y} {f} {k₀} {e} dist ia Bf d≤ le R) Bf d≤
+
+
+------------------------------------------------------------------------
+-- Unique decoding: at most one codeword within distance e when n ≥ k₀ + 2e
+
+private
+  open import Data.List.Properties using (filter-accept; filter-reject)
+  open import Data.Nat.Tactic.RingSolver using (solve-∀)
+
+  len-mono : ∀ {P : A → Set} (P? : ∀ x → Dec (P x)) x xs → length (filter P? xs) ≤ length (filter P? (x ∷ xs))
+  len-mono P? x xs with P? x
+  ... | yes _ = ℕP.n≤1+n _
+  ... | no _ = ℕP.≤-refl
+
+  len-acc : ∀ {P : A → Set} (P? : ∀ x → Dec (P x)) {x} xs → P x → length (filter P? (x ∷ xs)) ≡ suc (length (filter P? xs))
+  len-acc P? xs p = cong length (filter-accept P? p)
+
+  bump : ∀ n b b′ a bx b′x ax → n ≤ b ℕ.+ (b′ ℕ.+ a) → b ≤ bx → b′ ≤ b′x → a ≤ ax →
+    (suc b ≤ bx ⊎ suc b′ ≤ b′x ⊎ suc a ≤ ax) → suc n ≤ bx ℕ.+ (b′x ℕ.+ ax)
+  bump n b b′ a bx b′x ax ih hb hb′ ha (inj₁ s) = ℕP.≤-trans (s≤s ih) (ℕP.+-mono-≤ s (ℕP.+-mono-≤ hb′ ha))
+  bump n b b′ a bx b′x ax ih hb hb′ ha (inj₂ (inj₁ s)) =
+    ℕP.≤-trans (s≤s ih) (ℕP.≤-trans (ℕP.≤-reflexive (sym (ℕP.+-suc b (b′ ℕ.+ a)))) (ℕP.+-mono-≤ hb (ℕP.+-mono-≤ s ha)))
+  bump n b b′ a bx b′x ax ih hb hb′ ha (inj₂ (inj₂ s)) =
+    ℕP.≤-trans (s≤s ih) (ℕP.≤-trans (ℕP.≤-reflexive (trans (sym (ℕP.+-suc b (b′ ℕ.+ a))) (cong (b ℕ.+_) (sym (ℕP.+-suc b′ a)))))
+      (ℕP.+-mono-≤ hb (ℕP.+-mono-≤ hb′ s)))
+
+  CoverLen : ∀ y f g → List A → Set
+  CoverLen y f g xs = length xs ≤
+    length (Word.bad y f xs) ℕ.+ (length (Word.bad y g xs) ℕ.+ length (filter (λ x → eval f x ≟ eval g x) xs))
+
+  cover-step : ∀ y f g x xs → CoverLen y f g xs → Dec (eval f x ≡ y x) → Dec (eval g x ≡ y x) → CoverLen y f g (x ∷ xs)
+  cover-step y f g x xs ih (no nf) _ = bump _ _ _ _ _ _ _ ih (ℕP.≤-trans (ℕP.n≤1+n _) s1)
+      (len-mono (Word.P? y g) x xs) (len-mono (λ z → eval f z ≟ eval g z) x xs) (inj₁ s1)
+    where s1 = ℕP.≤-reflexive (sym (len-acc (Word.P? y f) xs nf))
+  cover-step y f g x xs ih (yes ef) (no ng) = bump _ _ _ _ _ _ _ ih (len-mono (Word.P? y f) x xs)
+      (ℕP.≤-trans (ℕP.n≤1+n _) s2) (len-mono (λ z → eval f z ≟ eval g z) x xs) (inj₂ (inj₁ s2))
+    where s2 = ℕP.≤-reflexive (sym (len-acc (Word.P? y g) xs ng))
+  cover-step y f g x xs ih (yes ef) (yes eg) = bump _ _ _ _ _ _ _ ih (len-mono (Word.P? y f) x xs)
+      (len-mono (Word.P? y g) x xs) (ℕP.≤-trans (ℕP.n≤1+n _) s3) (inj₂ (inj₂ s3))
+    where s3 = ℕP.≤-reflexive (sym (len-acc (λ z → eval f z ≟ eval g z) xs (trans ef (sym eg))))
+
+  -- Every point is bad for f, bad for g, or a point where f and g agree.
+  count-cover : ∀ y f g xs → CoverLen y f g xs
+  count-cover y f g [] = z≤n
+  count-cover y f g (x ∷ xs) = cover-step y f g x xs (count-cover y f g xs) (eval f x ≟ y x) (eval g x ≟ y x)
+
+  comm3 : ∀ k e → k ℕ.+ e ℕ.+ e ≡ e ℕ.+ (e ℕ.+ k)
+  comm3 = solve-∀
+
+unique-codeword : ∀ {y xs k₀ e f g} → AllPairs _≢_ xs → Below f k₀ → Below g k₀ →
+  Word.distance y f xs ≤ e → Word.distance y g xs ≤ e → k₀ ℕ.+ e ℕ.+ e ≤ length xs → f ≈ₚ g
+unique-codeword {y} {xs} {k₀} {e} {f} {g} dist Bf Bg df dg le = go (view (f +ₚ (-ₚ g)))
+  where
+  agree : List A
+  agree = filter (λ x → eval f x ≟ eval g x) xs
+  go : View (f +ₚ (-ₚ g)) → f ≈ₚ g
+  go (zero-poly z) = sub-zero f g z
+  go (degree d D _) = ⊥-elim (ℕP.<⇒≱ d<k₀ k₀≤d)
+    where
+    d<k₀ : d ℕ.< k₀
+    d<k₀ = below-degree D (below-+ Bf (below-neg Bg))
+    roots : All (λ x → eval (f +ₚ (-ₚ g)) x ≡ 0#) agree
+    roots = All.tabulate λ {x} m → trans (eval-+ f (-ₚ g) x) (trans (cong (_+_ (eval f x)) (eval-neg g x))
+      (trans (cong (_+ _) (proj₂ (∈-filter⁻ (λ z → eval f z ≟ eval g z) {xs = xs} m))) (solve 1 (λ u → u :+ :- u := con (+ 0)) refl (eval g x))))
+    ra : length agree ≤ d
+    ra = roots-bound agree D (AllPairsP.filter⁺ (λ z → eval f z ≟ eval g z) dist) roots
+    total≤ : length xs ≤ e ℕ.+ (e ℕ.+ d)
+    total≤ = ℕP.≤-trans (count-cover y f g xs) (ℕP.+-mono-≤ df (ℕP.+-mono-≤ dg ra))
+    k₀≤d : k₀ ≤ d
+    k₀≤d = ℕP.+-cancelˡ-≤ e _ _ (ℕP.+-cancelˡ-≤ e _ _ (ℕP.≤-trans (ℕP.≤-reflexive (sym (comm3 k₀ e))) (ℕP.≤-trans le total≤)))

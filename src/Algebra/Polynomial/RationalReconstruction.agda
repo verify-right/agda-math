@@ -304,16 +304,14 @@ unique {m} {a} {n} {k} {r} {s} {t} {r′} {s′} {t′} Dm kn e e′ Br Bt Br′
 --   L. Welch and E. Berlekamp, Error correction for algebraic block codes,
 --   US Patent 4,633,470 (1986).
 
-decode : ∀ {m a n k₀ e f E c} → (Dm : Degree m n) → (le : k₀ ℕ.+ e ℕ.+ e ≤ n) →
-  Below f k₀ → Below E (suc e) → ¬ Zero E → E *ₚ (a +ₚ (-ₚ f)) ≈ₚ c *ₚ m →
-  Result.r (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
-  ≈ₚ f *ₚ Result.t (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
-decode {m} {a} {n} {k₀} {e} {f} {E} {c} Dm le Bf BE nz eqE = ≈-trans (cancel E nz step₂) (≈-refl)
+decode-with : ∀ {m a n k₀ e f E c} → Degree m n → (le : k₀ ℕ.+ e ℕ.+ e ≤ n) →
+  (R : Result m a n (k₀ ℕ.+ e)) → Below f k₀ → Below E (suc e) → ¬ Zero E → E *ₚ (a +ₚ (-ₚ f)) ≈ₚ c *ₚ m →
+  Result.r R ≈ₚ f *ₚ Result.t R
+decode-with {m} {a} {n} {k₀} {e} {f} {E} {c} Dm le R Bf BE nz eqE = ≈-trans (cancel E nz step₂) (≈-refl)
   where
   k = k₀ ℕ.+ e
   kn : k ≤ n
   kn = ℕP.≤-trans (ℕP.m≤m+n k e) le
-  R = reconstruct m a n k Dm kn
   r = Result.r R
   t = Result.t R
   e≤ : e ≤ n ℕ.∸ k
@@ -331,3 +329,9 @@ decode {m} {a} {n} {k₀} {e} {f} {E} {c} Dm le Bf BE nz eqE = ≈-trans (cancel
     (Result.r-small R) (Result.t-small R) Bfe BE′
   step₂ : E *ₚ r ≈ₚ E *ₚ (f *ₚ t)
   step₂ = ≈-trans (*-comm E r) (≈-trans fe-t (≈-trans (*-assoc f E t) (≈-trans (*-congʳ f (*-comm E t)) (≈-trans (≈-sym (*-assoc f t E)) (≈-trans (*-comm (f *ₚ t) E) ≈-refl)))))
+
+decode : ∀ {m a n k₀ e f E c} → (Dm : Degree m n) → (le : k₀ ℕ.+ e ℕ.+ e ≤ n) →
+  Below f k₀ → Below E (suc e) → ¬ Zero E → E *ₚ (a +ₚ (-ₚ f)) ≈ₚ c *ₚ m →
+  Result.r (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
+  ≈ₚ f *ₚ Result.t (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le))
+decode {m} {a} {n} {k₀} {e} {f} {E} {c} Dm le Bf BE nz eqE = decode-with {m} {a} {n} {k₀} {e} {f} {E} {c} Dm le (reconstruct m a n (k₀ ℕ.+ e) Dm (ℕP.≤-trans (ℕP.m≤m+n (k₀ ℕ.+ e) e) le)) Bf BE nz eqE
