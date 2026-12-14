@@ -1066,3 +1066,18 @@ All checked with patched Agda 2.10.0; commits on `tmp` (see `git log`).
   agreement with the executable maps; (3) the transposed boundary D₁ᵀ and
   rank-nullity arithmetic; (4) the Boolean `Coding.Vector` code with checks
   D₁, D₂ᵀ and `Rank.Generic.rank≡elimination`.
+
+## Hypergraph-product dimension, generic part (2026-12-14, branch `minor-inverse`)
+
+- `LinearAlgebra.KernelDimension.kernel-nullity`: if H·E = 0, D·E = I_r and
+  E·D·x = x on ker H, then nullity H = r (L = S·E and R = D·K inverse; rank
+  monotonicity; no counting).
+- `LinearAlgebra.TensorKernelNullity.nullity-stacked`: for the stacked map
+  [I_p ⊗ A ; Bᵀ ⊗ I_n] on column-vectorized C, nullity = ν(Bᵀ)·ν(A). Uses
+  `Matrix.KroneckerVec.kronecker-mulVec-vec` (Roth) and `TensorKernel`.
+  `nullity-swap`: block order does not matter.
+- `LinearAlgebra.HypergraphDimension`: ∂₂, ∂₁, rank-∂₂, rank-∂₁,
+  `hypergraph-dimension`, `dimension-∸` (arithmetic with truncated subtraction).
+- Check (patched Agda 2.10.0, -M8G): each module 6-8 s. An example for
+  `TensorKernel` is still missing (see above).
+- Consumer: agda-qec `Coding.HypergraphProduct.Dimension`.
