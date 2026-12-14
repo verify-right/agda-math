@@ -176,6 +176,13 @@ private
     at (yes refl) = trans (cong (_* d⁻¹) (adjugate-diagonal M i)) inv
     at (no i≢l) = trans (cong (_* d⁻¹) (adjugate-off M i l i≢l)) (zeroˡ d⁻¹)
 
+-- A square matrix with nonzero determinant has a right inverse (the adjugate
+-- scaled by the inverse of the determinant).
+right-inverse : ∀ {k} (M : Matrix k k) → det M ≢ 0# →
+  Σ (Matrix k k) λ N → ∀ i l → (M ∙ N) i l ≡ Id k i l
+right-inverse M nz = (λ j l → adj M j l * proj₁ inv) , adj-inverse M (proj₁ inv) (proj₂ inv)
+  where inv = inverse (det M) nz
+
 -- An invertible k × k matrix has a nonzero r × r minor for every r ≤ k,
 -- with rows 0, …, r − 1: if M·N = I_k, the first r rows of M times the
 -- first r columns of N give I_r, and `inverse-minor` picks the columns.
