@@ -38,6 +38,8 @@ open import LinearAlgebra.KernelBasis isField inverse nontrivial
   using (K; Coord; kernel-generators; coordinates-of-generators)
 open import LinearAlgebra.TensorKernel isField inverse nontrivial
 open import LinearAlgebra.KernelDimension isField inverse nontrivial using (kernel-nullity)
+open import LinearAlgebra.RankMono isField inverse nontrivial using (nullity-mono)
+open import Data.Nat.Properties using (≤-antisym)
 import Matrix.Kronecker (CommutativeRing.commutativeSemiring Field) as KR
 import Matrix.KroneckerVec (CommutativeRing.commutativeSemiring Field) as KV
 open CommutativeRing Field using (0#; 1#; zeroˡ; zeroʳ) renaming (_*_ to _⋆_)
@@ -61,6 +63,20 @@ stack-top {a} {b} U V x ker i =
 stack-bottom : ∀ {a b c} (U : Matrix a c) (V : Matrix b c) x → Kernel (stack U V) x → Kernel V x
 stack-bottom {a} {b} U V x ker i =
   trans (cong (λ s → dot ([ U , V ] s) x) (sym (splitAt-↑ʳ a b i))) (ker (a ↑ʳ i))
+
+stack-kernel : ∀ {a b c} (U : Matrix a c) (V : Matrix b c) x → Kernel U x → Kernel V x → Kernel (stack U V) x
+stack-kernel {a} U V x ku kv i = go (splitAt a i)
+  where
+  go : ∀ s → dot ([ U , V ] s) x ≡ 0#
+  go (inj₁ j) = ku j
+  go (inj₂ j) = kv j
+
+-- The order of the blocks does not change the nullity.
+nullity-swap : ∀ {a b c} (U : Matrix a c) (V : Matrix b c) →
+  Solve.nullity (stack U V) ≡ Solve.nullity (stack V U)
+nullity-swap U V = ≤-antisym
+  (nullity-mono (stack U V) (stack V U) (λ x k → stack-kernel V U x (stack-bottom U V x k) (stack-top U V x k)))
+  (nullity-mono (stack V U) (stack U V) (λ x k → stack-kernel U V x (stack-bottom V U x k) (stack-top V U x k)))
 
 ------------------------------------------------------------------------
 -- Kronecker facts
