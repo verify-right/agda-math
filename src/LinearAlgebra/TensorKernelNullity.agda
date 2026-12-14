@@ -98,6 +98,16 @@ private
   zero-⊗ˡ X Z z = KR.by-pairs {M = X KR.⊗ Z} {N = λ _ _ → 0#}
     (λ i j k l → trans (KR.entry X Z i j k l) (trans (cong (_⋆ _) (z i j)) (zeroˡ _)))
 
+-- The Kronecker identity is a unit for the product.
+I-∙ : ∀ {a b} (X : Matrix a b) → (KR.I {a} ∙ X) ≈ X
+I-∙ X = ≈-trans (∙-congˡ X (λ i j → sym (Id≋I _ i j))) (Id-left X)
+
+I-sym : ∀ k → (KR.I {k} KR.ᵀ) ≈ KR.I {k}
+I-sym k i j = trans (sym (Id≋I k j i)) (trans (Id-sym k i j) (Id≋I k i j))
+
+∙-Iᵀ : ∀ {a b} (X : Matrix a b) → (X ∙ (KR.I {b} KR.ᵀ)) ≈ X
+∙-Iᵀ {b = b} X = ≈-trans (∙-congʳ X (λ i j → trans (sym (Id≋I b j i)) (Id-sym b i j))) (Id-right X)
+
 module _ {m n p q′} (A : Matrix m n) (B : Matrix p q′) where
   private
     νA = Solve.nullity A
