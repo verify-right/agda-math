@@ -56,3 +56,56 @@ module _ {m n p q′} (A : Matrix m n) (B : Matrix p q′) where
 
   rank-∂₁ : Solve.rank ∂₁ + νB * νAᵀ ≡ q′ * m
   rank-∂₁ = trans (cong₂ _+_ (rank-transpose ∂₁ᵀ) (sym nullity-∂₁ᵀ)) (Solve.rank-nullity ∂₁ᵀ)
+
+------------------------------------------------------------------------
+-- Arithmetic of the dimension formula
+
+open import Relation.Binary.PropositionalEquality using (cong)
+open import Data.Nat.Properties using (+-cancelʳ-≡)
+open import Data.Nat.Tactic.RingSolver using (solve-∀)
+
+-- With a = rank A, b = rank B, n = a + ν(A), m = a + ν(Aᵀ), q = b + ν(B),
+-- p = b + ν(Bᵀ), the number of qubits n·q + m·p splits as
+-- (n − a)(q − b) + (m − a)(p − b) + rank ∂₁ + rank ∂₂. Subtraction is avoided.
+dimension-balance : ∀ (a b νA νAᵀ νB νT r₁ r₂ : ℕ.ℕ) →
+  r₂ + νT * νA ≡ (b + νT) * (a + νA) →
+  r₁ + νB * νAᵀ ≡ (b + νB) * (a + νAᵀ) →
+  (νA * νB + νAᵀ * νT) + r₁ + r₂ ≡ (a + νA) * (b + νB) + (a + νAᵀ) * (b + νT)
+dimension-balance a b νA νAᵀ νB νT r₁ r₂ h₂ h₁ =
+  +-cancelʳ-≡ (νB * νAᵀ + νT * νA) _ _
+    (trans (solve-∀-left a b νA νAᵀ νB νT r₁ r₂)
+    (trans (cong₂ (λ x y → (νA * νB + νAᵀ * νT) + (x + y)) h₁ h₂)
+           (solve-∀-right a b νA νAᵀ νB νT)))
+  where
+  solve-∀-left : ∀ (a b νA νAᵀ νB νT r₁ r₂ : ℕ.ℕ) →
+    ((νA * νB + νAᵀ * νT) + r₁ + r₂) + (νB * νAᵀ + νT * νA) ≡
+    (νA * νB + νAᵀ * νT) + ((r₁ + νB * νAᵀ) + (r₂ + νT * νA))
+  solve-∀-left = solve-∀
+  solve-∀-right : ∀ (a b νA νAᵀ νB νT : ℕ.ℕ) →
+    (νA * νB + νAᵀ * νT) + ((b + νB) * (a + νAᵀ) + (b + νT) * (a + νA)) ≡
+    ((a + νA) * (b + νB) + (a + νAᵀ) * (b + νT)) + (νB * νAᵀ + νT * νA)
+  solve-∀-right = solve-∀
+
+dimension-formula : ∀ (n m p q a b νA νAᵀ νB νT r₁ r₂ : ℕ.ℕ) →
+  a + νA ≡ n → a + νAᵀ ≡ m → b + νB ≡ q → b + νT ≡ p →
+  r₂ + νT * νA ≡ p * n → r₁ + νB * νAᵀ ≡ q * m →
+  (νA * νB + νAᵀ * νT) + r₁ + r₂ ≡ n * q + m * p
+dimension-formula _ _ _ _ a b νA νAᵀ νB νT r₁ r₂ refl refl refl refl h₂ h₁ =
+  dimension-balance a b νA νAᵀ νB νT r₁ r₂ h₂ h₁
+
+-- (n − a)(q − b) + (m − a)(p − b) + rank ∂₁ + rank ∂₂ = n·q + m·p,
+-- where the factors are the nullities of A, Aᵀ, B, Bᵀ.
+module _ {m n p q′} (A : Matrix m n) (B : Matrix p q′) where
+  open import Relation.Binary.PropositionalEquality using (subst)
+
+  hypergraph-dimension :
+    (Solve.nullity A * Solve.nullity ((B ᵀ) ᵀ) + Solve.nullity (A ᵀ) * Solve.nullity (B ᵀ))
+      + Solve.rank (∂₁ A B) + Solve.rank (∂₂ A B) ≡ n * q′ + m * p
+  hypergraph-dimension = dimension-formula n m p q′ (Solve.rank A) (Solve.rank B)
+    (Solve.nullity A) (Solve.nullity (A ᵀ)) (Solve.nullity ((B ᵀ) ᵀ)) (Solve.nullity (B ᵀ))
+    (Solve.rank (∂₁ A B)) (Solve.rank (∂₂ A B))
+    (Solve.rank-nullity A)
+    (subst (λ r → r + Solve.nullity (A ᵀ) ≡ m) (rank-transpose A) (Solve.rank-nullity (A ᵀ)))
+    (Solve.rank-nullity B)
+    (subst (λ r → r + Solve.nullity (B ᵀ) ≡ p) (rank-transpose B) (Solve.rank-nullity (B ᵀ)))
+    (rank-∂₂ A B) (rank-∂₁ A B)
