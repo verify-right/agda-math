@@ -56,18 +56,17 @@ _ᵀ : ∀ {m n} → Matrix m n → Matrix n m
 Id : ∀ k → Matrix k k
 Id k i j = if does (i ≟ j) then 1# else 0#
 
-private
-  -- Σ_j δ_lj·x_j = x_l and Σ_j r_j·δ_jl = r_l.
-  dot-row : ∀ {n} (l : Fin n) (x : Row n) → dot (Id n l) x ≡ x l
-  dot-row {suc n} Fin.zero x = trans (cong₂ _+_ (*-identityˡ _) (trans (sum-cong-≋ {n} (λ j → zeroˡ _)) (zeros n))) (+-identityʳ _)
-  dot-row {suc n} (Fin.suc l) x = trans (cong₂ _+_ (zeroˡ _) (dot-row l (tail x))) (+-identityˡ _)
+-- Σ_j δ_lj·x_j = x_l and Σ_j r_j·δ_jl = r_l.
+dot-row : ∀ {n} (l : Fin n) (x : Row n) → dot (Id n l) x ≡ x l
+dot-row {suc n} Fin.zero x = trans (cong₂ _+_ (*-identityˡ _) (trans (sum-cong-≋ {n} (λ j → zeroˡ _)) (zeros n))) (+-identityʳ _)
+dot-row {suc n} (Fin.suc l) x = trans (cong₂ _+_ (zeroˡ _) (dot-row l (tail x))) (+-identityˡ _)
 
-  dot-col : ∀ {n} (r : Row n) (l : Fin n) → dot r (λ j → Id n j l) ≡ r l
-  dot-col {suc n} r Fin.zero = trans (cong₂ _+_ (*-identityʳ _) (trans (sum-cong-≋ {n} (λ j → zeroʳ _)) (zeros n))) (+-identityʳ _)
-  dot-col {suc n} r (Fin.suc l) = trans (cong₂ _+_ (zeroʳ _) (dot-col (tail r) l)) (+-identityˡ _)
+dot-col : ∀ {n} (r : Row n) (l : Fin n) → dot r (λ j → Id n j l) ≡ r l
+dot-col {suc n} r Fin.zero = trans (cong₂ _+_ (*-identityʳ _) (trans (sum-cong-≋ {n} (λ j → zeroʳ _)) (zeros n))) (+-identityʳ _)
+dot-col {suc n} r (Fin.suc l) = trans (cong₂ _+_ (zeroʳ _) (dot-col (tail r) l)) (+-identityˡ _)
 
-  dot-sym : ∀ {n} (r x : Row n) → dot r x ≡ dot x r
-  dot-sym r x = sum-cong-≋ (λ j → *-comm (r j) (x j))
+dot-sym : ∀ {n} (r x : Row n) → dot r x ≡ dot x r
+dot-sym r x = sum-cong-≋ (λ j → *-comm (r j) (x j))
 
 ------------------------------------------------------------------------
 -- Basic rank facts
