@@ -109,3 +109,27 @@ module _ {m n p q′} (A : Matrix m n) (B : Matrix p q′) where
     (Solve.rank-nullity B)
     (subst (λ r → r + Solve.nullity (B ᵀ) ≡ p) (rank-transpose B) (Solve.rank-nullity (B ᵀ)))
     (rank-∂₂ A B) (rank-∂₁ A B)
+
+-- The same with truncated subtraction: the number of qubits p·m + q·n
+-- minus the two boundary ranks.
+open import Data.Nat.Base using (_∸_)
+open import Data.Nat.Properties using (m+n∸n≡m; *-comm)
+open import Relation.Binary.PropositionalEquality using (cong)
+
+private
+  shuffle : ∀ (p m q n : ℕ.ℕ) → p * m + q * n ≡ n * q + m * p
+  shuffle = solve-∀
+  reassoc : ∀ (K r₁ r₂ : ℕ.ℕ) → K + r₁ + r₂ ≡ K + (r₂ + r₁)
+  reassoc = solve-∀
+
+dimension-∸ : ∀ (n m p q a b νA νAᵀ νB νT r₁ r₂ : ℕ.ℕ) →
+  (νA * νB + νAᵀ * νT) + r₁ + r₂ ≡ n * q + m * p →
+  νA ≡ n ∸ a → νAᵀ ≡ m ∸ a → νB ≡ q ∸ b → νT ≡ p ∸ b →
+  (p * m + q * n) ∸ (r₂ + r₁) ≡ (n ∸ a) * (q ∸ b) + (m ∸ a) * (p ∸ b)
+dimension-∸ n m p q a b νA νAᵀ νB νT r₁ r₂ H eA eAᵀ eB eT =
+  trans (cong (_∸ (r₂ + r₁)) eqN)
+    (trans (m+n∸n≡m (νA * νB + νAᵀ * νT) (r₂ + r₁))
+           (cong₂ _+_ (cong₂ _*_ eA eB) (cong₂ _*_ eAᵀ eT)))
+  where
+  eqN : p * m + q * n ≡ (νA * νB + νAᵀ * νT) + (r₂ + r₁)
+  eqN = trans (shuffle p m q n) (trans (sym H) (reassoc (νA * νB + νAᵀ * νT) r₁ r₂))
