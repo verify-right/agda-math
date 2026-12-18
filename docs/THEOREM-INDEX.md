@@ -574,7 +574,7 @@ Comparison of module paths at the time of generation (identical = same text afte
 
 | Library | Same path, identical | Same path, different | Remarks |
 |---|---|---|---|
-| agda-linear-algebra | 69 | 8 | `LinearAlgebra.{Factorization,KernelBasis,RankMono,SolutionCount}`, `Matrix.{CauchyBinet,Determinant,Determinant.Sign}` there are extensions (extra exports, `Determines`), not weakenings; `Ring.IntegerSolver` there re-exports `Polynomial.IntegerSolver`. |
+| agda-linear-algebra | 69 | 8 | `LinearAlgebra.{Factorization,KernelBasis,RankMono,SolutionCount}`, `Matrix.{CauchyBinet,Determinant,Determinant.Sign}` differ there (extra exports and `Determines` in Factorization, different proofs in RankMono and SolutionCount; statements not compared in detail); `Ring.IntegerSolver` there re-exports `Polynomial.IntegerSolver`. |
 | agda-polynomial-algebra | 14 | 10 | The ten differ only by `Ring.IntegerSolver` ↦ `Polynomial.IntegerSolver`; `Algebra.EuclideanGCD`, `Ring.QuadraticOrder` and the polynomial chain Base … JetInterpolation were migrated unchanged. |
 | agda-number-theory | 1 | 0 | `NumberTheory.Valuation`. |
 | agda-tensor-geometry | 0 | 4 | `Algebra.RationalOrder`, `Matrix.{GramDeterminant,Hadamard,HadamardField}` differ only by a provenance comment (exact duplicates of agda-math 17319ac). |
