@@ -61,6 +61,29 @@
 51. Make code and proofs understandable through their structure, types and names.
 52. Remove filler, repetition, artificial terminology, promotional language and unsupported claims.
 53. Review every contribution for correctness, clarity, reproducibility and reuse.
+54. Treat mathematical proofs as maintainable functional programs. Refactor for clarity, generality, compositionality, reuse and computational efficiency. Preserve correctness throughout. (Understanding, Simplicity, DRY)
+55. Record substantial proof improvements, including the original approach, mathematical simplification, source references and measurable benefits. When improving mathematics imported from another formalization, investigate contributing the improvement upstream. (Scientific Contribution)
+56. Maintain a PROOF-IMPROVEMENTS.md in the plan repository, recording:
+- Original theorem, proof and provenance.
+- Improved mathematical argument.
+- Weaker assumptions or stronger conclusions.
+- Eliminated definitions and proof obligations.
+- Compilation time and memory before and after.
+- Potential upstream contribution.
+57. Can use Python, Rust for counterexamples and numerical experiments; restrict implementation targets to Haskell, Scala and Unison unless explicitly requested otherwise. (functional programming)
+58. Formalize corrected theorems and reusable mathematics. Prefer small executable counterexamples in Scala or Haskell. Formalize counterexamples only when they provide useful regression coverage or reusable mathematics. Check current publication revisions and known corrections before investigating errors. Keep historical reproductions separate from the core library.
+
+
+## Agents Agda optimize
+
+- Keep instantiated helper modules private unless their contents are intentionally exported. Avoid unnecessarily large public interfaces.
+- Prove generic lemmas before specializing them with expensive computed terms. Pattern-match on computed results in separate helpers rather than using `with` directly.
+- Give explicit types to local helpers and dependent arguments when inference would require normalization of expensive computations.
+- Prefer direct applications of existing lemmas, congruence and equational reasoning over solvers and `rewrite` when the resulting proof is straightforward.
+- During porting, use solvers and rewriting where they simplify the initial proof. Subsequently refactor unnecessarily expensive or difficult-to-read proofs into explicit reasoning and reusable lemmas. Measure performance improvements.
+- Use compiled examples for expensive numerical computations rather than forcing their evaluation during type-checking.
+- Distinguish proof-checking costs from interface construction, dependency loading and executable computation. Record reproducible performance problems and successful fixes in `SLOWNESS.md`.
+
 
 ## Reuse before porting
 
@@ -78,4 +101,19 @@ The purpose of `agda-math` is to extend our mathematical capabilities through ne
 
 **Defer refactoring, not reuse.** Do not reimplement existing mathematics merely to make a port self-contained.
 
-Keep new results in `agda-math` until reviewed and migrated to their appropriate libraries. Preserve an acyclic dependency graph. Do not depend on protocol-specific repositories.
+- Keep instantiated helper modules private unless their contents are intentionally exported. Avoid unnecessarily large public interfaces.
+- Prove generic lemmas before specializing them with expensive computed terms. Pattern-match on computed results in separate helpers rather than using `with` directly.
+- Give explicit types to local helpers and dependent arguments when inference would require normalization of expensive computations.
+- Prefer direct applications of existing lemmas, congruence and equational reasoning over solvers and `rewrite` when the resulting proof is straightforward.
+- During porting, use solvers and rewriting where they simplify the initial proof. Subsequently refactor unnecessarily expensive or difficult-to-read proofs into explicit reasoning and reusable lemmas. Measure performance improvements.
+- Use compiled examples for expensive numerical computations rather than forcing their evaluation during type-checking.
+- Distinguish proof-checking costs from interface construction, dependency loading and executable computation. Record reproducible performance problems and successful fixes in `SLOWNESS.md`.
+
+## Mathematical discovery and integration
+59. Develop coherent mathematical theories, not collections of isolated theorems. Identify their minimal primitives, constructions, laws, equivalences and computational interpretations.
+60. Separate exploratory formalization from library integration. Prefer small checked constructive results during discovery. Consolidate representations and proofs when their common mathematical structure becomes clear.
+61. During integration, search for existing definitions and laws across libraries. Identify the weakest sufficient interface, derive redundant operations, establish composition laws and replace specialized proofs with instances of general results.
+62. Demonstrate mathematical reuse by applying abstractions to existing proofs or implementations. Prefer generalizations that eliminate definitions, proof obligations or assumptions. Measure compilation and execution costs where relevant.
+63. Use protocol proof obligations to guide mathematical development. When a missing result is identified, formalize its reusable mathematical content in the appropriate library and return to the application. Do not accumulate infrastructure without evaluating its usefulness.
+64. Measure progress by mathematical capabilities, verified applications, eliminated duplication and stronger guarantees rather than theorem count or lines of code.
+65. Avoid with on expensive computed terms. Prove lemmas over generic arguments before specializing them. Use explicit types to constrain unification. Run large computational examples through compiled code rather than kernel normalization.
