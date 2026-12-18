@@ -1,3 +1,22 @@
+# agda-math
+
+Constructive Agda formalizations (`--safe --without-K`, no postulates) of finite and arithmetic mathematics. [`docs/THEOREM-INDEX.md`](docs/THEOREM-INDEX.md) lists every module with its statement, theorem names, source, dependencies and consumers; the sections below are tutorials for selected developments.
+
+| Subject | Main namespaces |
+|---|---|
+| Determinants, Gram matrices, Cauchy–Binet, Hadamard | `Matrix`, `Lattice.Gram*` |
+| Integer lattices: Hermite, Smith, LLL | `Integer`, `Lattice` |
+| Linear algebra over fields and rings | `LinearAlgebra`, `Matrix` |
+| Euclidean domains, quadratic orders, Gaussian and Eisenstein integers | `Algebra.EuclideanGCD`, `Ring.Quadratic*`, `NumberTheory` |
+| Valuations, Frobenius, Witt vectors, Hensel lifting | `NumberTheory`, `Algebra.Frobenius*`, `Algebra.Witt*`, `Algebra.Hensel*` |
+| Polynomials, recurrences, Schwartz–Zippel, Nullstellensatz certificates | `Algebra.Polynomial`, `Certificate` |
+| Ordered algebra, inequalities, certified numerics | `Algebra.OrderedSums`, `Certificate.IntervalSum`, `Rational` |
+| Resource accounting and cost | `Algebra.ResourceAccounting`, `Semantics.Cost` |
+| Program semantics, simulation, separation logic, CRDTs, noninterference | `Semantics`, `Distributed` |
+| Probability, counting, Fourier analysis | `Counting`, `Fourier`, `Rational` |
+| Codes, secret sharing, KEMs | `Codes`, `Secret`, `KEM`, `Negacyclic` |
+| Combinatorics, words, graphs | `Combinatorics`, `Words`, `Graph`, `Bits` |
+
 # Negacyclic multiplication matrices
 
 `Negacyclic.Matrix` represents multiplication by a fixed coefficient vector `b` as a matrix. For a commutative ring, vector length `n`, and coefficient normalizer `nf` satisfying `nf x ≈ x`, theorem `correct` states, for every `i : Fin n`,
