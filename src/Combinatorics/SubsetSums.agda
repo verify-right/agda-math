@@ -24,10 +24,11 @@ open import Data.Fin.Base using (Fin)
 open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Data.Bool.Properties using () renaming (_≟_ to _≟B_)
 open import Data.Vec.Base using (Vec; []; _∷_)
+open import Algebra.WordSum as WordSum using (IsWordSum)
 open import Data.Vec.Properties using (≡-dec; ∷-injectiveˡ; ∷-injectiveʳ)
 open import Relation.Nullary using (does; yes; no; Dec)
 import Relation.Binary.PropositionalEquality as PE
-open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
+open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum; sum-cong-≋; ∑-comm; ∑-distrib-+)
 open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum)
 
 [_] : Bool → Carrier
@@ -40,36 +41,34 @@ open import Algebra.Properties.Semiring.Sum semiring using (*-distribˡ-sum)
 _≟V_ : ∀ {m} (u v : Vec Bool m) → Dec (u PE.≡ v)
 _≟V_ = ≡-dec _≟B_
 
+private
+  words : IsWordSum setoid [] _∷_ (λ _ h → h true + h false) (λ m → ΣV {m})
+  words = record { at-nil = λ _ → refl ; at-cons = λ _ _ → refl }
+
+  module W = WordSum.PairLaws +-commutativeMonoid (λ _ → true) (λ _ → false) words
+
 ΣV-cong : ∀ {m} {f g : Vec Bool m → Carrier} → (∀ v → f v ≈ g v) → ΣV f ≈ ΣV g
-ΣV-cong {zero} e = e []
-ΣV-cong {suc m} e = +-cong (ΣV-cong (λ v → e (true ∷ v))) (ΣV-cong (λ v → e (false ∷ v)))
+ΣV-cong = W.cong _
 
 ΣV-+ : ∀ {m} (f g : Vec Bool m → Carrier) → ΣV (λ v → f v + g v) ≈ ΣV f + ΣV g
-ΣV-+ {zero} f g = refl
-ΣV-+ {suc m} f g = trans (+-cong (ΣV-+ {m} (λ v → f (true ∷ v)) (λ v → g (true ∷ v))) (ΣV-+ {m} (λ v → f (false ∷ v)) (λ v → g (false ∷ v)))) (+-interchange _ _ _ _)
-  where open import Algebra.Properties.CommutativeSemigroup +-commutativeSemigroup using () renaming (interchange to +-interchange)
+ΣV-+ = W.∙-homo _
 
 ΣV-scale : ∀ {m} a (f : Vec Bool m → Carrier) → ΣV (λ v → a * f v) ≈ a * ΣV f
-ΣV-scale {zero} a f = refl
-ΣV-scale {suc m} a f = trans (+-cong (ΣV-scale {m} a (λ v → f (true ∷ v))) (ΣV-scale {m} a (λ v → f (false ∷ v)))) (sym (distribˡ a _ _))
+ΣV-scale {m} a f = sym (W.linear (a *_) *-congˡ (distribˡ a) m f)
 
 ΣV-mono : ∀ {m} {f g : Vec Bool m → Carrier} → (∀ v → f v ≤ g v) → ΣV f ≤ ΣV g
-ΣV-mono {zero} h = h []
-ΣV-mono {suc m} h = +-mono (ΣV-mono (λ v → h (true ∷ v))) (ΣV-mono (λ v → h (false ∷ v)))
+ΣV-mono = WordSum.related setoid setoid words words _≤_
+  (λ e e′ h → ≤-trans (≤-reflexive e) (≤-trans h (≤-reflexive (sym e′)))) (λ _ h → +-mono (h true) (h false)) _
 
 ΣV-nonneg : ∀ {m} {f : Vec Bool m → Carrier} → (∀ v → 0# ≤ f v) → 0# ≤ ΣV f
-ΣV-nonneg {zero} h = h []
-ΣV-nonneg {suc m} h = ≤-trans (≤-reflexive (sym (+-identityˡ 0#))) (+-mono (ΣV-nonneg (λ v → h (true ∷ v))) (ΣV-nonneg (λ v → h (false ∷ v))))
+ΣV-nonneg {m} h = ≤-trans (≤-reflexive (sym (W.vanishes m (λ _ → refl)))) (ΣV-mono h)
 
 -- Exchanging two subset sums, and a subset sum with a Fin sum.
 ΣV-comm : ∀ {m k} (f : Vec Bool m → Vec Bool k → Carrier) → ΣV (λ u → ΣV (λ v → f u v)) ≈ ΣV (λ v → ΣV (λ u → f u v))
-ΣV-comm {zero} f = refl
-ΣV-comm {suc m} {k} f = trans (+-cong (ΣV-comm {m} {k} (λ u v → f (true ∷ u) v)) (ΣV-comm {m} {k} (λ u v → f (false ∷ u) v))) (sym (ΣV-+ {k} (λ v → ΣV (λ u → f (true ∷ u) v)) (λ v → ΣV (λ u → f (false ∷ u) v))))
+ΣV-comm {m} {k} f = sym (W.exchange (ΣV {k}) ΣV-cong (λ _ F → ΣV-+ (F true) (F false)) m f)
 
 ΣV-Σ : ∀ {m k} (f : Vec Bool m → Fin k → Carrier) → ΣV (λ u → sum {k} (f u)) ≈ sum {k} (λ i → ΣV (λ u → f u i))
-ΣV-Σ {zero} f = refl
-ΣV-Σ {suc m} {k} f = trans (+-cong (ΣV-Σ (λ v → f (true ∷ v))) (ΣV-Σ (λ v → f (false ∷ v)))) (sym (Algebra.Properties.CommutativeMonoid.Sum.∑-distrib-+ +-commutativeMonoid {k} (λ i → ΣV (λ u → f (true ∷ u) i)) (λ i → ΣV (λ u → f (false ∷ u) i))))
-  where import Algebra.Properties.CommutativeMonoid.Sum
+ΣV-Σ {m} {k} f = sym (W.exchange (sum {k}) sum-cong-≋ (λ _ F → ∑-distrib-+ (F true) (F false)) m f)
 
 private
   head-test : ∀ {m} x y (u v : Vec Bool m) → does ((x ∷ u) ≟V (y ∷ v)) PE.≡ (does (x ≟B y) Data.Bool.Base.∧ does (u ≟V v))
@@ -79,8 +78,7 @@ private
   ... | no ne | _ = PE.refl
 
   zero-sum : ∀ {m} → ΣV {m} (λ _ → 0#) ≈ 0#
-  zero-sum {zero} = refl
-  zero-sum {suc m} = trans (+-cong (zero-sum {m}) (zero-sum {m})) (+-identityˡ 0#)
+  zero-sum {m} = W.vanishes m (λ _ → refl)
 
 -- Σ_v [v = c]·h(v) = h(c).
 point : ∀ {m} (c : Vec Bool m) (h : Vec Bool m → Carrier) → ΣV (λ v → [ does (v ≟V c) ] * h v) ≈ h c

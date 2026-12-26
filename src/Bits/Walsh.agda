@@ -33,6 +33,7 @@ open import Data.Bool.Base using (Bool; true; false; _∧_; _xor_)
 open import Data.Bool.Properties using (∧-comm)
 open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.Vec.Base using (Vec; []; _∷_; zipWith)
+open import Algebra.WordSum as WordSum using (IsWordSum)
 open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (¬_)
 import Relation.Binary.PropositionalEquality as P
@@ -50,28 +51,24 @@ Bits = Vec Bool
 Σ {zero} f = f []
 Σ {suc n} f = Σ (λ x → f (false ∷ x)) + Σ (λ x → f (true ∷ x))
 
+private
+  words : IsWordSum setoid [] _∷_ (λ _ f → f false + f true) (λ n → Σ {n})
+  words = record { at-nil = λ _ → refl ; at-cons = λ _ _ → refl }
+
+  module W = WordSum.PairLaws +-commutativeMonoid (λ _ → false) (λ _ → true) words
+
 Σ-cong : ∀ {n} {f g : Bits n → Carrier} → (∀ x → f x ≈ g x) → Σ f ≈ Σ g
-Σ-cong {zero} e = e []
-Σ-cong {suc n} e = +-cong (Σ-cong (λ x → e (false ∷ x))) (Σ-cong (λ x → e (true ∷ x)))
+Σ-cong = W.cong _
 
 Σ-+ : ∀ {n} (f g : Bits n → Carrier) → Σ (λ x → f x + g x) ≈ Σ f + Σ g
-Σ-+ {zero} f g = refl
-Σ-+ {suc n} f g = trans (+-cong (Σ-+ {n} _ _) (Σ-+ {n} _ _))
-  (solve 4 (λ a b c d → (a :+ b) :+ (c :+ d) := (a :+ c) :+ (b :+ d)) refl _ _ _ _)
+Σ-+ = W.∙-homo _
 
 Σ-*ˡ : ∀ {n} a (f : Bits n → Carrier) → Σ (λ x → a * f x) ≈ a * Σ f
-Σ-*ˡ {zero} a f = refl
-Σ-*ˡ {suc n} a f = trans (+-cong (Σ-*ˡ {n} a _) (Σ-*ˡ {n} a _)) (sym (distribˡ a _ _))
+Σ-*ˡ {n} a f = sym (W.linear (a *_) *-congˡ (distribˡ a) n f)
 
 Σ-swap : ∀ {m n} (f : Bits m → Bits n → Carrier) →
   Σ (λ x → Σ (λ y → f x y)) ≈ Σ (λ y → Σ (λ x → f x y))
-Σ-swap {zero} f = refl
-Σ-swap {suc m} {n} f = begin
-  Σ (λ x → Σ (λ y → f (false ∷ x) y)) + Σ (λ x → Σ (λ y → f (true ∷ x) y))
-    ≈⟨ +-cong (Σ-swap {m} {n} _) (Σ-swap {m} {n} _) ⟩
-  Σ (λ y → Σ (λ x → f (false ∷ x) y)) + Σ (λ y → Σ (λ x → f (true ∷ x) y))
-    ≈⟨ Σ-+ {n} _ _ ⟨
-  Σ (λ y → Σ (λ x → f (false ∷ x) y) + Σ (λ x → f (true ∷ x) y))  ∎
+Σ-swap {m} {n} f = sym (W.exchange (Σ {n}) Σ-cong (λ _ F → Σ-+ (F false) (F true)) m f)
 
 ------------------------------------------------------------------------
 -- Characters

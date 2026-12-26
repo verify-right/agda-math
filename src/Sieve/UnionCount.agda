@@ -14,8 +14,9 @@ module Sieve.UnionCount where
 
 open import Data.Bool.Base using (Bool; true; false; _∨_; if_then_else_)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _*_; _^_)
-open import Data.Nat.Properties using (+-identityʳ; +-assoc; +-comm)
+open import Data.Nat.Properties using (+-0-commutativeMonoid; +-identityʳ; +-assoc; +-comm)
 open import Data.Vec.Base using (Vec; []; _∷_; zipWith)
+open import Algebra.WordSum as WordSum using (IsWordSum)
 open import Relation.Binary.PropositionalEquality
 
 Bits : ℕ → Set
@@ -25,23 +26,20 @@ Bits = Vec Bool
 Σ {zero} f = f []
 Σ {suc k} f = Σ (λ S → f (false ∷ S)) + Σ (λ S → f (true ∷ S))
 
+private
+  words : IsWordSum (setoid ℕ) [] _∷_ (λ _ f → f false + f true) (λ k → Σ {k})
+  words = record { at-nil = λ _ → refl ; at-cons = λ _ _ → refl }
+
+  module W = WordSum.PairLaws +-0-commutativeMonoid (λ _ → false) (λ _ → true) words
+
 Σ-cong : ∀ {k} {f g : Bits k → ℕ} → (∀ S → f S ≡ g S) → Σ f ≡ Σ g
-Σ-cong {zero} h = h []
-Σ-cong {suc k} h = cong₂ _+_ (Σ-cong (λ S → h (false ∷ S))) (Σ-cong (λ S → h (true ∷ S)))
+Σ-cong = W.cong _
 
 Σ-zero : ∀ {k} → Σ {k} (λ _ → 0) ≡ 0
-Σ-zero {zero} = refl
-Σ-zero {suc k} = cong₂ _+_ (Σ-zero {k}) (Σ-zero {k})
-
-private
-  swap : ∀ a b c d → (a + c) + (b + d) ≡ (a + b) + (c + d)
-  swap = solve-∀
-    where open import Data.Nat.Tactic.RingSolver
+Σ-zero {k} = W.vanishes k (λ _ → refl)
 
 Σ-+ : ∀ {k} (f g : Bits k → ℕ) → Σ (λ S → f S + g S) ≡ Σ f + Σ g
-Σ-+ {zero} f g = refl
-Σ-+ {suc k} f g = trans (cong₂ _+_ (Σ-+ {k} (λ S → f (false ∷ S)) (λ S → g (false ∷ S))) (Σ-+ {k} (λ S → f (true ∷ S)) (λ S → g (true ∷ S))))
-  (swap (Σ (λ S → f (false ∷ S))) (Σ (λ S → f (true ∷ S))) (Σ (λ S → g (false ∷ S))) (Σ (λ S → g (true ∷ S))))
+Σ-+ = W.∙-homo _
 
 _∪_ : ∀ {k} → Bits k → Bits k → Bits k
 _∪_ = zipWith _∨_
