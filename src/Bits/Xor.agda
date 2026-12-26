@@ -8,8 +8,12 @@ module Bits.Xor where
 open import Data.Bool.Base using (Bool; true; false; _xor_; _∧_; if_then_else_)
 open import Data.Bool.Properties using (xor-comm; xor-assoc; xor-same)
 open import Data.Nat.Base using (ℕ; zero; suc)
+open import Data.Product.Base using (_,_)
 open import Data.Vec.Base using (Vec; []; _∷_; zipWith)
+open import Algebra.Bundles using (CommutativeMonoid)
+open import Algebra.WordSum as WordSum using (IsWordSum)
 open import Relation.Binary.PropositionalEquality
+open import Relation.Binary.PropositionalEquality.Algebra using (isMagma)
 
 Bits : ℕ → Set
 Bits = Vec Bool
@@ -40,6 +44,16 @@ zeros {suc n} = false ∷ zeros
 ⊕-self [] = refl
 ⊕-self (a ∷ x) = cong₂ _∷_ (xor-same a) (⊕-self x)
 
+⊕-commutativeMonoid : ℕ → CommutativeMonoid _ _
+⊕-commutativeMonoid n = record
+  { isCommutativeMonoid = record
+    { isMonoid = record
+      { isSemigroup = record
+        { isMagma = isMagma (_⊕_ {n})
+        ; assoc = ⊕-assoc }
+      ; identity = ⊕-identityˡ , ⊕-identityʳ }
+    ; comm = ⊕-comm } }
+
 -- x ⊕ (x ⊕ y) = y.
 ⊕-cancelˡ : ∀ {n} (x y : Bits n) → x ⊕ (x ⊕ y) ≡ y
 ⊕-cancelˡ x y = trans (sym (⊕-assoc x x y)) (trans (cong (_⊕ y) (⊕-self x)) (⊕-identityˡ y))
@@ -51,28 +65,20 @@ zeros {suc n} = false ∷ zeros
 ⨁ {zero} f = f []
 ⨁ {suc k} f = ⨁ (λ x → f (false ∷ x)) ⊕ ⨁ (λ x → f (true ∷ x))
 
+private
+  words : ∀ {m} → IsWordSum (setoid (Bits m)) [] _∷_ (λ _ f → f false ⊕ f true) (λ k → ⨁ {k})
+  words = record { at-nil = λ _ → refl ; at-cons = λ _ _ → refl }
+
+  module W {m} = WordSum.PairLaws (⊕-commutativeMonoid m) (λ _ → false) (λ _ → true) words
+
 ⨁-cong : ∀ {k m} {f g : Bits k → Bits m} → (∀ x → f x ≡ g x) → ⨁ f ≡ ⨁ g
-⨁-cong {zero} e = e []
-⨁-cong {suc k} e = cong₂ _⊕_ (⨁-cong (λ x → e (false ∷ x))) (⨁-cong (λ x → e (true ∷ x)))
+⨁-cong = W.cong _
 
 ⨁-zeros : ∀ {k m} → ⨁ {k} {m} (λ _ → zeros) ≡ zeros
-⨁-zeros {zero} = refl
-⨁-zeros {suc k} = trans (cong₂ _⊕_ (⨁-zeros {k}) (⨁-zeros {k})) (⊕-self zeros)
-
-private
-  swap-middle : ∀ {n} (a b c d : Bits n) → (a ⊕ b) ⊕ (c ⊕ d) ≡ (a ⊕ c) ⊕ (b ⊕ d)
-  swap-middle a b c d = begin
-    (a ⊕ b) ⊕ (c ⊕ d)   ≡⟨ ⊕-assoc a b (c ⊕ d) ⟩
-    a ⊕ (b ⊕ (c ⊕ d))   ≡⟨ cong (a ⊕_) (sym (⊕-assoc b c d)) ⟩
-    a ⊕ ((b ⊕ c) ⊕ d)   ≡⟨ cong (λ t → a ⊕ (t ⊕ d)) (⊕-comm b c) ⟩
-    a ⊕ ((c ⊕ b) ⊕ d)   ≡⟨ cong (a ⊕_) (⊕-assoc c b d) ⟩
-    a ⊕ (c ⊕ (b ⊕ d))   ≡⟨ sym (⊕-assoc a c (b ⊕ d)) ⟩
-    (a ⊕ c) ⊕ (b ⊕ d)   ∎
-    where open ≡-Reasoning
+⨁-zeros {k} = W.vanishes k (λ _ → refl)
 
 ⨁-⊕ : ∀ {k m} (f g : Bits k → Bits m) → ⨁ (λ x → f x ⊕ g x) ≡ ⨁ f ⊕ ⨁ g
-⨁-⊕ {zero} f g = refl
-⨁-⊕ {suc k} f g = trans (cong₂ _⊕_ (⨁-⊕ {k} _ _) (⨁-⊕ {k} _ _)) (swap-middle _ _ _ _)
+⨁-⊕ = W.∙-homo _
 
 -- Equality test.
 _==_ : ∀ {n} → Bits n → Bits n → Bool

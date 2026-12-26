@@ -26,6 +26,7 @@ open import Data.Fin.Properties using (_≟_; suc-injective)
 open import Data.List.Base using (List; []; _∷_; length)
 open import Data.Nat.Base using (ℕ; _+_; _*_) renaming (zero to zero′; suc to suc′)
 import Data.Nat.Properties as ℕP
+import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid as ∑
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
 open import Data.Product.Base using (_×_; _,_)
 open import Relation.Nullary.Decidable.Core using (does; yes; no)
@@ -37,25 +38,16 @@ Edge n = Fin n × Fin n
 
 -- Σ over vertices.
 Σ : ∀ {n} → (Fin n → ℕ) → ℕ
-Σ {zero′} f = 0
-Σ {suc′ n} f = f zero + Σ (λ i → f (suc i))
+Σ = ∑.sum
 
 Σ-ext : ∀ {n} {f g : Fin n → ℕ} → (∀ i → f i ≡ g i) → Σ f ≡ Σ g
-Σ-ext {zero′}  e = refl
-Σ-ext {suc′ n} e = cong₂ _+_ (e zero) (Σ-ext (λ i → e (suc i)))
+Σ-ext = ∑.sum-cong-≗
 
 Σ-+ : ∀ {n} (f g : Fin n → ℕ) → Σ (λ i → f i + g i) ≡ Σ f + Σ g
-Σ-+ {zero′}  f g = refl
-Σ-+ {suc′ n} f g =
-  trans (cong (f zero + g zero +_) (Σ-+ (λ i → f (suc i)) (λ i → g (suc i))))
-        (law (f zero) (g zero) (Σ (λ i → f (suc i))) (Σ (λ i → g (suc i))))
-  where
-  law : ∀ a b c d → a + b + (c + d) ≡ a + c + (b + d)
-  law = solve-∀
+Σ-+ = ∑.∑-distrib-+
 
 Σ-zero : ∀ n → Σ {n} (λ _ → 0) ≡ 0
-Σ-zero zero′    = refl
-Σ-zero (suc′ n) = Σ-zero n
+Σ-zero = ∑.sum-replicate-zero
 
 indicator : ∀ {n} → Fin n → Fin n → ℕ
 indicator u v = if does (u ≟ v) then 1 else 0
