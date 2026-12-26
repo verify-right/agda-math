@@ -15,6 +15,7 @@ open import Data.Fin.Properties using (combine-injective; remQuot-combine; combi
 open import Data.Bool.Base using (Bool; true; false; _∧_)
 open import Data.Product.Base using (_×_; _,_; proj₁; proj₂; uncurry)
 open import Relation.Binary.PropositionalEquality hiding ([_])
+open import Algebra.Properties.Semiring.Sum ℕP.+-*-semiring using (*-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid using (sum; sum-cong-≋)
 open import Counting.FreeOrbits using ([_])
 open import Counting.SubsetInjection using (subset-injection)
@@ -36,14 +37,10 @@ size P = sum (λ x → [ P x ])
 -- Constants factor out of finite sums.
 module _ where
   sum-scaleˡ : ∀ {m} c (f : Fin m → ℕ) → sum (λ j → c * f j) ≡ c * sum f
-  sum-scaleˡ {zero} c f = sym (ℕP.*-zeroʳ c)
-  sum-scaleˡ {suc m} c f = trans (cong (c * f F.zero +_) (sum-scaleˡ c (λ j → f (F.suc j))))
-    (sym (ℕP.*-distribˡ-+ c (f F.zero) (sum (λ j → f (F.suc j)))))
+  sum-scaleˡ c f = sym (*-distribˡ-sum c f)
 
   sum-scaleʳ : ∀ {m} (f : Fin m → ℕ) c → sum (λ j → f j * c) ≡ sum f * c
-  sum-scaleʳ {zero} f c = refl
-  sum-scaleʳ {suc m} f c = trans (cong (f F.zero * c +_) (sum-scaleʳ (λ j → f (F.suc j)) c))
-    (sym (ℕP.*-distribʳ-+ c (f F.zero) (sum (λ j → f (F.suc j)))))
+  sum-scaleʳ f c = sym (*-distribʳ-sum c f)
 
 module _ {n n′} (P : Subset n) (Q : Subset n′) where
   -- P × Q as a subset of Fin (n·n′).
