@@ -23,7 +23,7 @@ module Codes.Plotkin where
 open import Data.Bool.Base using (Bool; true; false; _xor_)
 open import Data.List.Base using (List; []; _∷_; map; length)
 open import Data.Nat.ListAction using (sum)
-open import Data.List.Properties using (length-map)
+open import Data.List.Properties using (map-cong; map-∘; length-map)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.Nat.Base
@@ -69,8 +69,7 @@ dist-comm (x ∷ xs) (y ∷ ys) rewrite xor-comm x y | dist-comm xs ys = refl
 Σ C f = sum (map f C)
 
 Σ-cong : ∀ {a} {A : Set a} (C : List A) {f g : A → ℕ} → (∀ x → f x ≡ g x) → Σ C f ≡ Σ C g
-Σ-cong [] e = refl
-Σ-cong (x ∷ C) e = cong₂ _+_ (e x) (Σ-cong C e)
+Σ-cong C e = cong sum (map-cong e C)
 
 Σ-+ : ∀ {a} {A : Set a} (C : List A) (f g : A → ℕ) → Σ C (λ x → f x + g x) ≡ Σ C f + Σ C g
 Σ-+ [] f g = refl
@@ -80,8 +79,7 @@ dist-comm (x ∷ xs) (y ∷ ys) rewrite xor-comm x y | dist-comm xs ys = refl
   arith = solve-∀
 
 Σ-map : ∀ {a b} {A : Set a} {B : Set b} (C : List A) (π : A → B) (f : B → ℕ) → Σ (map π C) f ≡ Σ C (λ x → f (π x))
-Σ-map [] π f = refl
-Σ-map (x ∷ C) π f = cong (f (π x) +_) (Σ-map C π f)
+Σ-map C π f = cong sum (sym (map-∘ C))
 
 Σ-zero : ∀ {a} {A : Set a} (C : List A) → Σ C (λ _ → 0) ≡ 0
 Σ-zero [] = refl

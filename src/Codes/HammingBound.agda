@@ -23,7 +23,9 @@ module Codes.HammingBound where
 open import Data.Bool.Base using (Bool; true; false; _xor_)
 open import Data.Empty using (⊥-elim)
 open import Data.List.Base using (List; []; _∷_; _++_; map; length)
-open import Data.List.Properties using (length-++; length-map)
+open import Data.List.Properties using (map-++; length-++; length-map)
+open import Data.Nat.ListAction using (sum)
+open import Data.Nat.ListAction.Properties using (sum-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.Nat.Base
@@ -53,8 +55,7 @@ length-words (suc n) = begin
   where open ≡-Reasoning
 
 Σ-++ : ∀ {a} {A : Set a} (C D : List A) f → Σ (C ++ D) f ≡ Σ C f + Σ D f
-Σ-++ [] D f = refl
-Σ-++ (x ∷ C) D f = trans (cong (f x +_) (Σ-++ C D f)) (sym (+-assoc (f x) _ _))
+Σ-++ C D f = trans (cong sum (map-++ f C D)) (sum-++ (map f C) (map f D))
 
 -- Sum over 𝔽₂ⁿ⁺¹ splits by the first bit.
 Σ-words : ∀ n f → Σ (words (suc n)) f ≡ Σ (words n) (λ y → f (false ∷ y)) + Σ (words n) (λ y → f (true ∷ y))
