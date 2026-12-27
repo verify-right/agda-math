@@ -40,9 +40,9 @@ private
   skip₂ : ∀ x a b y → (x * a) * (b * y) ⊑ x * y
   skip₂ x a b y = ⊑-trans (skipʳ (x * a) b y) (skip x a y)
 
-  product-least : ∀ {a b c d z} → a * c ⊑ z → a * d ⊑ z → b * c ⊑ z → b * d ⊑ z → (a + b) * (c + d) ⊑ z
-  product-least {a} {b} {c} {d} ac ad bc bd = ⊑-trans (⊑-reflexive (distribʳ (c + d) a b))
-    (+-least (⊑-trans (⊑-reflexive (distribˡ a c d)) (+-least ac ad)) (⊑-trans (⊑-reflexive (distribˡ b c d)) (+-least bc bd)))
+product-least : ∀ {a b c d z} → a * c ⊑ z → a * d ⊑ z → b * c ⊑ z → b * d ⊑ z → (a + b) * (c + d) ⊑ z
+product-least {a} {b} {c} {d} ac ad bc bd = ⊑-trans (⊑-reflexive (distribʳ (c + d) a b))
+  (+-least (⊑-trans (⊑-reflexive (distribˡ a c d)) (+-least ac ad)) (⊑-trans (⊑-reflexive (distribˡ b c d)) (+-least bc bd)))
 
 module _ {n} where
 

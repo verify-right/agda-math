@@ -7,6 +7,7 @@
 --   * unit, counit, α-mono, γ-mono : the standard consequences;
 --   * closure : γ ∘ α is extensive, monotone and idempotent (a closure
 --     operator on C);
+--   * closure-∨ : closure (x ∨ y) = closure (closure x ∨ y);
 --   * compose : Galois connections compose;
 --   * Concretisation.Abstraction.invariant (needs only a monotone γ):
 --     if F♯ soundly abstracts F (F ∘ γ ≤ γ ∘ F♯) and
@@ -50,6 +51,14 @@ module Concretisation (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ �
 
     invariant : ∀ {a} → F♯ a A.≲ a → F (γ a) C.≲ γ a
     invariant F♯a≤a = C.trans (sound _) (γ-mono F♯a≤a)
+
+-- s is a least upper bound of x and y.
+record IsJoin (C : Preorder c₁ e₁ ℓ₁) (x y s : Preorder.Carrier C) : Set (c₁ ⊔ ℓ₁) where
+  private module C = Preorder C
+  field
+    left  : x C.≲ s
+    right : y C.≲ s
+    least : ∀ {z} → x C.≲ z → y C.≲ z → s C.≲ z
 
 record Galois (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ ℓ₂)
               : Set (c₁ ⊔ c₂ ⊔ ℓ₁ ⊔ ℓ₂ ⊔ e₁ ⊔ e₂) where
@@ -97,6 +106,17 @@ record Galois (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ ℓ₂)
 
   closure-idempotent : ∀ c → closure (closure c) C.≲ closure c
   closure-idempotent c = γ-mono (counit (α c))
+
+  -- If s is a join of x and y, and t a join of closure x and y, then s and t
+  -- have the same closure: x may be closed before y is added.
+  closure-∨ : ∀ {x y s t} → IsJoin C x y s → IsJoin C (closure x) y t →
+    closure s C.≲ closure t × closure t C.≲ closure s
+  closure-∨ {x} {y} {s} {t} S T =
+    closure-mono (S.least (C.trans (unit x) T.left) T.right) ,
+    C.trans (closure-mono (T.least (closure-mono S.left) (C.trans S.right (unit s)))) (closure-idempotent s)
+    where
+    module S = IsJoin S
+    module T = IsJoin T
 
   ----------------------------------------------------------------------
   -- Abstract interpretation: sound abstract post-fixed points are
