@@ -3,7 +3,7 @@
 --
 -- A walk of length ℓ from i to j follows ℓ edges of R (`Walk`). Every
 -- walk can be shortened to a simple walk, whose vertices are pairwise
--- distinct (`shortcut`): shorten the tail, then cut it at the first
+-- distinct (`shortcut`), by dropping steps (`shortcut-subwalk`): shorten the tail, then cut it at the first
 -- vertex if that vertex reappears. A simple walk visits ℓ + 1 distinct
 -- vertices of Fin n, so ℓ < n (`simple-length`). Hence j is reachable
 -- from i (reflexive-transitive closure, stdlib `Star`) exactly when a walk
@@ -70,6 +70,38 @@ shortcut {i} (step r w) with shortcut w
 ... | ℓ′ , w′ , s′ with i ∈? vertices w′
 ...   | yes p = cut w′ s′ p
 ...   | no ¬p = suc ℓ′ , step r w′ , ¬Any⇒All¬ (vertices w′) ¬p ∷ s′
+
+------------------------------------------------------------------------
+-- Subwalks: Subwalk w w′ when w′ arises from w by dropping steps. Walks and
+-- subwalks form a category (`whole`, `then`).
+
+data Subwalk {j} : ∀ {i i′ ℓ ℓ′} → Walk i j ℓ → Walk i′ j ℓ′ → Set where
+  stop : Subwalk stop stop
+  keep : ∀ {i m ℓ ℓ′} (r : R i m) {w : Walk m j ℓ} {w′ : Walk m j ℓ′} → Subwalk w w′ → Subwalk (step r w) (step r w′)
+  drop : ∀ {i i′ m ℓ ℓ′} (r : R i m) {w : Walk m j ℓ} {w′ : Walk i′ j ℓ′} → Subwalk w w′ → Subwalk (step r w) w′
+
+whole : ∀ {i j ℓ} (w : Walk i j ℓ) → Subwalk w w
+whole stop = stop
+whole (step r w) = keep r (whole w)
+
+then : ∀ {a b c j ℓ ℓ′ ℓ″} {u : Walk a j ℓ} {v : Walk b j ℓ′} {w : Walk c j ℓ″} → Subwalk u v → Subwalk v w → Subwalk u w
+then stop q = q
+then (drop r p) q = drop r (then p q)
+then (keep r p) (keep .r q) = keep r (then p q)
+then (keep r p) (drop .r q) = drop r (then p q)
+
+cut-subwalk : ∀ {i k j ℓ} (w : Walk k j ℓ) (s : Simple w) (p : i ∈ vertices w) → Subwalk w (proj₁ (proj₂ (cut w s p)))
+cut-subwalk stop s (here refl) = stop
+cut-subwalk (step r w) s (here refl) = whole (step r w)
+cut-subwalk (step r w) (_ ∷ s) (there p) = drop r (cut-subwalk w s p)
+
+-- Shortening only drops steps.
+shortcut-subwalk : ∀ {i j ℓ} (w : Walk i j ℓ) → Subwalk w (proj₁ (proj₂ (shortcut w)))
+shortcut-subwalk stop = stop
+shortcut-subwalk {i} (step r w) with shortcut w | shortcut-subwalk w
+... | ℓ′ , w′ , s′ | q with i ∈? vertices w′
+...   | yes p = drop r (then q (cut-subwalk w′ s′ p))
+...   | no ¬p = keep r q
 
 ------------------------------------------------------------------------
 -- Distinct vertices: at most n of them.
