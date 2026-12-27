@@ -60,6 +60,7 @@ open CommutativeRing Ring using (_+_; _*_; 0#; 1#; +-identityʳ; +-identityˡ; z
 open import Algebra.Properties.Semiring.Exp (CommutativeRing.semiring Ring) using (_^_; ^-homo-*)
 open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Ring) using (sum; sum-cong-≋; ∑-distrib-+; ∑-comm) renaming (sum-replicate-zero to zeros)
 open import Algebra.Properties.Semiring.Sum (CommutativeRing.semiring Ring) using (*-distribˡ-sum; *-distribʳ-sum)
+import Probability.FibreSum (CommutativeRing.commutativeSemiring Ring) as FS
 open import Ring.IntegerSolver Ring using (solve; _:=_; _:+_; _:*_; con)
 open import Data.Integer.Base using (+_)
 open P.≡-Reasoning
@@ -195,9 +196,7 @@ module Box (k D : ℕ) where
   private
     -- Σ_j [j₀ = j]·f j = f j₀.
     sum-δ : ∀ {n} (j₀ : Fin n) (f : Fin n → A) → sum (λ j → (if does (j₀ ≟ᶠ j) then 1# else 0#) * f j) ≡ f j₀
-    sum-δ {suc n} Fin.zero f = trans (cong₂ _+_ (trans (*-comm _ _) (*-identityʳ _))
-      (trans (sum-cong-≋ {n} (λ j → zeroˡ _)) (zeros n))) (+-identityʳ _)
-    sum-δ {suc n} (Fin.suc j₀) f = trans (cong₂ _+_ (zeroˡ _) (sum-δ j₀ (λ j → f (Fin.suc j)))) (+-identityˡ _)
+    sum-δ = FS.point
 
     one-term : ∀ c γ → InBox γ → ∀ x → evalBox (λ j → if does (γ ≟ᵉ col j) then c else 0#) x ≡ c * mono γ x
     one-term c γ (j₀ , e) x = begin

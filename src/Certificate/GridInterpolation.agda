@@ -56,6 +56,7 @@ open import Certificate.Macaulay isField using (Ring; Exp; mono; SPoly; evalS; s
 open CommutativeRing Ring using (_+_; _*_; -_; _-_; 0#; 1#; zeroˡ; zeroʳ; *-identityˡ; *-identityʳ; +-identityʳ; +-identityˡ; *-comm; *-assoc)
 open import Algebra.Properties.CommutativeMonoid.Sum (CommutativeRing.+-commutativeMonoid Ring) using (sum; sum-cong-≋) renaming (sum-replicate-zero to zeros)
 open import Counting.Finite using (vectors; size; to; from; strictlyInverseˡ; strictlyInverseʳ)
+import Probability.FibreSum (CommutativeRing.commutativeSemiring Ring) as FS
 open import Ring.IntegerSolver Ring using (solve; _:=_; _:+_; _:*_; :-_; con)
 open import Data.Integer.Base using (+_)
 open P.≡-Reasoning
@@ -221,9 +222,7 @@ eval-δ {k} p x = trans (eval-prodS′ (λ j → δ₁ j (lookup p j)) x) (go (�
 
 private
   sum-δ : ∀ {n} (i₀ : Fin n) (g : Fin n → Fin q) → sum (λ i → δ-if (i₀ ≟ i) * g i) ≡ g i₀
-  sum-δ {suc n} F.zero g = trans (cong₂ _+_ (*-identityˡ _)
-    (trans (sum-cong-≋ {n} (λ i → zeroˡ _)) (zeros n))) (+-identityʳ _)
-  sum-δ {suc n} (F.suc i₀) g = trans (cong₂ _+_ (zeroˡ _) (sum-δ i₀ (λ i → g (F.suc i)))) (+-identityˡ _)
+  sum-δ = FS.point
 
 module Grid (k : ℕ) where
   E = vectors q k

@@ -22,6 +22,7 @@ open import Relation.Nullary using (does; yes; no)
 open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Algebra.Properties.CommutativeMonoid.Sum +-0-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
 open import Combinatorics.IndependentDraws +-*-commutativeSemiring using (delta)
+open import Probability.FibreSum +-*-commutativeSemiring using (point-total)
 open import Counting.Finite using (does-⇔)
 
 [_] : Bool → ℕ
@@ -41,7 +42,7 @@ private
 
   -- Σ_x [a = x] = 1.
   point : ∀ {N} (a : Fin N) → sum (λ x → [ does (a ≟ x) ]) ≡ 1
-  point {N} a = trans (Σ-ext (λ x → trans (cong [_] (does-⇔ sym sym (a ≟ x) (x ≟ a))) (sym (*-identityʳ _)))) (delta a (λ _ → 1))
+  point = point-total
 
   -- An injective h : Fin k → Fin N hits each x at most once, and only
   -- where P holds: Σ_g [h g = x] ≤ [P x].

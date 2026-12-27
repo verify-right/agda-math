@@ -18,6 +18,7 @@ open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (does; yes; no)
 open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Algebra.Properties.CommutativeMonoid.Sum Data.Nat.Properties.+-0-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
+open import Probability.FibreSum Data.Nat.Properties.+-*-commutativeSemiring using (point-total)
 open import Counting.FreeOrbits using ([_])
 import Data.Nat.Properties
 import Data.Fin.Properties
@@ -33,13 +34,7 @@ private
 
   -- Σ_y [x = y] = 1.
   point : ∀ {m} (x : Fin m) → sum (λ y → [ does (x ≟ y) ]) ≡ 1
-  point {suc m} F.zero = cong suc (zeros {m} (λ y → does (F.zero ≟ F.suc y)) (λ _ → refl))
-  point {suc m} (F.suc x) = trans (cong (λ s → s) (sum-cong-≋ {m} (λ y → cong [_] (suc-eq x y)))) (point x)
-    where
-    suc-eq : ∀ {m} (a b : Fin m) → does (F.suc a ≟ F.suc b) ≡ does (a ≟ b)
-    suc-eq a b with a ≟ b
-    ... | yes _ = refl
-    ... | no _ = refl
+  point = point-total
 
 -- If any two true positions coincide, at most one position is true.
 at-most-one : ∀ {n} (f : Fin n → Bool) → (∀ i j → f i ≡ true → f j ≡ true → i ≡ j) → sum (λ i → [ f i ]) ≤ 1

@@ -27,8 +27,7 @@ open import Relation.Binary.PropositionalEquality hiding ([_])
 open import Algebra.Properties.CommutativeMonoid.Sum +-0-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
 open import Algebra.Bundles using (CommutativeSemiring)
 open import Algebra.Properties.Semiring.Sum (CommutativeSemiring.semiring +-*-commutativeSemiring) using (*-distribʳ-sum; *-distribˡ-sum)
-open import Combinatorics.IndependentDraws +-*-commutativeSemiring using (delta)
-open import Counting.Finite using (does-⇔)
+import Probability.FibreSum +-*-commutativeSemiring as FS
 open import Counting.FreeOrbits using ([_])
 import Graph.RotationPower as RP
 
@@ -71,13 +70,11 @@ power-counts-walks (suc t) u w = begin
   where
   open ≡-Reasoning
   collapse : ∀ x → sum (λ v → [ does (x ≟ v) ] * adjacency-power t v w) ≡ walks t x w
-  collapse x = trans (sum-cong-≋ {n} (λ v → cong (λ b → [ b ] * adjacency-power t v w) (does-⇔ sym sym (x ≟ v) (v ≟ x))))
-    (trans (delta x (λ v → adjacency-power t v w)) (power-counts-walks t x w))
+  collapse x = trans (FS.point x (λ v → adjacency-power t v w)) (power-counts-walks t x w)
 
 -- Chapman–Kolmogorov: A^(s+t)(u, w) = Σ_v Aˢ(u, v)·Aᵗ(v, w).
 power-+ : ∀ s t u w → adjacency-power (s + t) u w ≡ sum (λ v → adjacency-power s u v * adjacency-power t v w)
-power-+ zero t u w = sym (trans (sum-cong-≋ {n} (λ v → cong (λ b → [ b ] * adjacency-power t v w) (does-⇔ sym sym (u ≟ v) (v ≟ u))))
-  (delta u (λ v → adjacency-power t v w)))
+power-+ zero t u w = sym (FS.point u (λ v → adjacency-power t v w))
 power-+ (suc s) t u w = begin
   sum (λ x → adjacency u x * adjacency-power (s + t) x w)
     ≡⟨ sum-cong-≋ {n} (λ x → trans (cong (adjacency u x *_) (power-+ s t x w)) (*-distribˡ-sum (adjacency u x) (λ v → adjacency-power s x v * adjacency-power t v w))) ⟩
@@ -95,8 +92,8 @@ private
   ones (suc m) = cong suc (ones m)
 
   -- Σ_v [x = v] = 1.
-  indicator-total : ∀ x → sum (λ v → [ does (x ≟ v) ]) ≡ 1
-  indicator-total x = trans (sum-cong-≋ {n} (λ v → trans (cong [_] (does-⇔ sym sym (x ≟ v) (v ≟ x))) (sym (*-identityʳ _)))) (delta x (λ _ → 1))
+  indicator-total : ∀ x → sum {n} (λ v → [ does (x ≟ v) ]) ≡ 1
+  indicator-total = FS.point-total
 
 -- Each row of A sums to d, and each row of Aᵗ to dᵗ.
 adjacency-row : ∀ u → sum (adjacency u) ≡ d

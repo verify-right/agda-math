@@ -35,17 +35,17 @@ module Fourier.PairingInversion {c ℓ} (R : CommutativeRing c ℓ) {n m : ℕ}
 
 open CommutativeRing R
 open import Data.Fin.Properties using (_≟_)
-open import Data.Bool.Base using (Bool; true; false)
+open import Data.Bool.Base using (Bool; true; false; if_then_else_)
 open import Relation.Nullary using (does; yes; no)
 import Relation.Binary.PropositionalEquality as P
 open import Relation.Binary.Reasoning.Setoid setoid
+open import Probability.FibreSum commutativeSemiring using (pointʳ)
 open import Algebra.Properties.Semiring.Sum semiring using (sum; sum-cong-≋; ∑-comm; *-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Properties.Semiring.Mult semiring using (_×_)
 
 -- [b] in R.
 ind : Bool → Carrier
-ind true = 1#
-ind false = 0#
+ind b = if b then 1# else 0#
 
 module _ (orthogonal : ∀ w → sum {m} (e w) ≈ ind (does (w ≟ 𝟎)) * (m × 1#)) where
 
@@ -58,7 +58,7 @@ module _ (orthogonal : ∀ w → sum {m} (e w) ≈ ind (does (w ≟ 𝟎)) * (m 
   private
     -- Σ_v f(v)·[v + y = 0] = f(−y).
     pick : ∀ (f : Fin n → Carrier) y → sum {n} (λ v → f v * ind (does ((v ⊕ y) ≟ 𝟎))) ≈ f (⊖ y)
-    pick f y = trans (sum-cong-≋ {n} (λ v → step v ((v ⊕ y) ≟ 𝟎) (v ≟ ⊖ y))) (delta (⊖ y))
+    pick f y = trans (sum-cong-≋ {n} (λ v → step v ((v ⊕ y) ≟ 𝟎) (v ≟ ⊖ y))) (pointʳ (⊖ y) f)
       where
       step : ∀ v d d′ → f v * ind (does d) ≈ f v * ind (does {A = v ≡ ⊖ y} d′)
       step v (yes eq) (yes _) = refl
@@ -67,14 +67,6 @@ module _ (orthogonal : ∀ w → sum {m} (e w) ≈ ind (does (w ≟ 𝟎)) * (m 
       step v (no ne) (yes P.refl) = Data.Empty.⊥-elim (ne (inverse y))
         where import Data.Empty
       step v (no _) (no _) = refl
-      delta : ∀ {k} (w : Fin k) {g : Fin k → Carrier} → sum {k} (λ v → g v * ind (does (v ≟ w))) ≈ g w
-      delta {Data.Nat.Base.suc k} Data.Fin.Base.zero {g} = trans (+-cong (*-identityʳ _) (trans (sum-cong-≋ {k} (λ v → zeroʳ _)) (zero-sum k))) (+-identityʳ _)
-        where import Data.Nat.Base; import Data.Fin.Base
-              zero-sum : ∀ k → sum {k} (λ _ → 0#) ≈ 0#
-              zero-sum Data.Nat.Base.zero = refl
-              zero-sum (Data.Nat.Base.suc k) = trans (+-identityˡ _) (zero-sum k)
-      delta {Data.Nat.Base.suc k} (Data.Fin.Base.suc w) {g} = trans (+-cong (zeroʳ _) (delta w {λ v → g (Data.Fin.Base.suc v)})) (+-identityˡ _)
-        where import Data.Nat.Base; import Data.Fin.Base
 
   inversion : ∀ f y → G (F f) y ≈ f (⊖ y) * (m × 1#)
   inversion f y = begin

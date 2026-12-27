@@ -19,16 +19,14 @@ open import Data.Nat.Base using (ℕ)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Matrix.Base semiring
+import Matrix.Identity semiring as MI
 open import Matrix.Equivalence R using (Invertible)
 open import Ring.IntegerSolver R using (solve; _:=_; _:+_; _:*_; _:-_; :-_; con)
 open import Data.Integer.Base using (+_)
 
 private
   I-sym : ∀ {n} (a b : Fin n) → I a b ≈ I b a
-  I-sym zero zero = refl
-  I-sym zero (suc b) = refl
-  I-sym (suc a) zero = refl
-  I-sym (suc a) (suc b) = I-sym a b
+  I-sym a b = reflexive (MI.I-sym a b)
 
   I-diag : ∀ {n} (a : Fin n) → I a a ≈ 1#
   I-diag zero = refl
@@ -42,7 +40,7 @@ private
     sum (λ k → I a k * f k + x * (I k j * f k))
       ≈⟨ ∑-distrib-+ (λ k → I a k * f k) (λ k → x * (I k j * f k)) ⟩
     sum (λ k → I a k * f k) + sum (λ k → x * (I k j * f k))
-      ≈⟨ +-cong (delta-left a f) (trans (sym (*-distribˡ-sum x (λ k → I k j * f k))) (*-congˡ (trans (sum-cong-≋ {n} (λ k → *-congʳ (I-sym k j))) (delta-left j f)))) ⟩
+      ≈⟨ +-cong (delta-left a f) (trans (sym (*-distribˡ-sum x (λ k → I k j * f k))) (*-congˡ (MI.delta-leftᵀ j f))) ⟩
     f a + x * f j ∎
     where open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (∑-distrib-+)
 

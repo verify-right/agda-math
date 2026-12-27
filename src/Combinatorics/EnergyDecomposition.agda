@@ -34,7 +34,8 @@ import Data.Nat.Properties as NP
 open import Data.Nat.Tactic.RingSolver using (solve-∀)
 import Data.Fin.Base as F
 open import Data.Fin.Properties using (_≟_)
-open import Data.Bool.Base using (true; false; not)
+open import Data.Bool.Base using (true; false; not; if_then_else_)
+import Probability.FibreSum NP.+-*-commutativeSemiring as FS
 open import Relation.Nullary using (does; yes; no)
 open import Relation.Binary.PropositionalEquality
 open import Data.Empty using (⊥-elim)
@@ -43,8 +44,7 @@ import Algebra.Bundles
 open import Algebra.Properties.Semiring.Sum (Algebra.Bundles.CommutativeSemiring.semiring NP.+-*-commutativeSemiring) using (*-distribˡ-sum)
 
 ι : Bool → ℕ
-ι true = 1
-ι false = 0
+ι b = if b then 1 else 0
 
 σ : Fin N → ℕ
 σ x = ι (s x)
@@ -113,13 +113,7 @@ private
 
   -- Σ_b [a = b]·f(b) = f(a).
   point-at : ∀ {n} (a : Fin n) (f : Fin n → ℕ) → sum {n} (λ b → ι (does (a ≟ b)) * f b) ≡ f a
-  point-at {suc n} F.zero f = trans (cong (λ t → 1 * f F.zero + t) (sum-cong-≋ {n} (λ b → refl))) (trans (cong (1 * f F.zero +_) (sum-replicate-zero n)) (trans (NP.+-identityʳ _) (NP.*-identityˡ _)))
-  point-at {suc n} (F.suc a) f = trans (sum-cong-≋ {n} (λ b → cong (λ t → ι t * f (F.suc b)) (suc-eq a b))) (point-at a (λ b → f (F.suc b)))
-    where
-    suc-eq : ∀ {n} (a b : Fin n) → does (F.suc a ≟ F.suc b) ≡ does (a ≟ b)
-    suc-eq a b with a ≟ b
-    ... | yes _ = refl
-    ... | no _ = refl
+  point-at = FS.point
 
   point : ∀ a (f : Fin N → ℕ) → Σ (λ b → ι (a ≐ b) * f b) ≡ f a
   point = point-at
