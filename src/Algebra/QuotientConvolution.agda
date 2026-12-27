@@ -16,7 +16,6 @@
 open import Algebra.Bundles using (CommutativeRing)
 open import Data.Nat.Base using (ℕ)
 open import Data.Fin.Base using (Fin)
-open import Data.Bool.Base using (Bool)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (does)
 open import Data.Fin.Properties using (_≟_)
@@ -29,38 +28,24 @@ module Algebra.QuotientConvolution {c ℓ} (R : CommutativeRing c ℓ)
   (π : Fin N → Fin M) (hom : ∀ u y → π (u ⊕ y) ≡ π u ⊕′ π y) where
 
 open CommutativeRing R
-open import Data.Nat.Base using (zero; suc)
-import Data.Fin.Base as Fin
-open import Data.Bool.Base using (true; false; if_then_else_)
-open import Relation.Nullary using (yes; no)
 import Relation.Binary.PropositionalEquality as PE
-open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum) renaming (sum-replicate-zero to zeros)
+open import Algebra.Properties.Semiring.Sum semiring using (sum; *-distribˡ-sum)
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum-cong-≋; ∑-comm)
 open import Ring.IntegerSolver R using (solve; _:*_; _:=_)
 open import Relation.Binary.Reasoning.Setoid setoid
 
-[_] : Bool → Carrier
-[ b ] = if b then 1# else 0#
+import Probability.FibreSum commutativeSemiring as FibreSum
+open FibreSum public using ([_])
 
 conv : ∀ {K} → (Fin K → Fin K → Fin K) → (Fin K → Carrier) → (Fin K → Carrier) → Fin K → Carrier
 conv _⊖ₖ_ p q z = sum (λ y → q y * p (z ⊖ₖ y))
 
 push : (Fin N → Carrier) → Fin M → Carrier
-push f a = sum (λ z → [ does (π z ≟ a) ] * f z)
+push = FibreSum.push π
 
 private
   Σ-scaleˡ : ∀ {n} a (f : Fin n → Carrier) → sum (λ i → a * f i) ≈ a * sum f
   Σ-scaleˡ {n} a f = sym (*-distribˡ-sum {n} a f)
-
-  -- Σ_b [a = b]·g(b) = g(a).
-  point : ∀ {n} (a : Fin n) (g : Fin n → Carrier) → sum (λ b → [ does (a ≟ b) ] * g b) ≈ g a
-  point {suc n} Fin.zero g = trans (+-cong (*-identityˡ _) (trans (sum-cong-≋ {n} (λ b → zeroˡ _)) (zeros n))) (+-identityʳ _)
-  point {suc n} (Fin.suc a) g = trans (+-cong (zeroˡ _) (trans (sum-cong-≋ {n} (λ b → *-congʳ (reflexive (PE.cong [_] (suc-eq a b))))) (point a (λ b → g (Fin.suc b))))) (+-identityˡ _)
-    where
-    suc-eq : ∀ {n} (a b : Fin n) → does (Fin.suc a ≟ Fin.suc b) ≡ does (a ≟ b)
-    suc-eq a b with a ≟ b
-    ... | yes _ = PE.refl
-    ... | no _ = PE.refl
 
   -- Σ_z [π z = c]·p(z ⊖ y) = (π p)(c ⊖′ π y).
   inner : ∀ p c y → sum (λ z → [ does (π z ≟ c) ] * p (z ⊖ y)) ≈ push p (c ⊖′ π y)
@@ -82,41 +67,21 @@ push-conv p q c = begin
   sum (λ y → sum (λ z → q y * ([ does (π z ≟ c) ] * p (z ⊖ y))))
     ≈⟨ sum-cong-≋ {N} (λ y → trans (Σ-scaleˡ {N} (q y) _) (*-congˡ (inner p c y))) ⟩
   sum (λ y → q y * push p (c ⊖′ π y))
-    ≈⟨ sum-cong-≋ {N} (λ y → sym (point (π y) (λ b → q y * push p (c ⊖′ b)))) ⟩
-  sum (λ y → sum (λ b → [ does (π y ≟ b) ] * (q y * push p (c ⊖′ b))))
-    ≈⟨ ∑-comm {N} {M} _ ⟩
-  sum (λ b → sum (λ y → [ does (π y ≟ b) ] * (q y * push p (c ⊖′ b))))
-    ≈⟨ sum-cong-≋ {M} (λ b → trans (sum-cong-≋ {N} (λ y → sym (*-assoc _ _ _))) (trans (sum-cong-≋ {N} (λ y → *-comm _ _)) (trans (Σ-scaleˡ {N} _ _) (*-comm _ _)))) ⟩
+    ≈⟨ FibreSum.regroup π q (λ b → push p (c ⊖′ b)) ⟨
   sum (λ b → push q b * push p (c ⊖′ b)) ∎
 
 -- Pushforward preserves total mass: Σ_a (π f)(a) = Σ_z f(z). With
 -- f = p²/q this is the fibre regrouping of D₂(p‖q).
 push-total : ∀ f → sum (push f) ≈ sum f
-push-total f = begin
-  sum (λ a → sum (λ z → [ does (π z ≟ a) ] * f z)) ≈⟨ ∑-comm {M} {N} (λ a z → [ does (π z ≟ a) ] * f z) ⟩
-  sum (λ z → sum (λ a → [ does (π z ≟ a) ] * f z)) ≈⟨ sum-cong-≋ {N} (λ z → point (π z) (λ _ → f z)) ⟩
-  sum f ∎
+push-total = FibreSum.push-total π
 
 -- Pushforward is linear.
 push-+ : ∀ f g a → push (λ z → f z + g z) a ≈ push f a + push g a
-push-+ f g a = trans (sum-cong-≋ {N} (λ z → distribˡ _ (f z) (g z))) (sum-+ {N} _ _)
-  where open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using () renaming (∑-distrib-+ to sum-+)
+push-+ = FibreSum.push-+ π
 
 push-* : ∀ r f a → push (λ z → r * f z) a ≈ r * push f a
-push-* r f a = trans (sum-cong-≋ {N} (λ z → solve 3 (λ x y w → x :* (y :* w) := y :* (x :* w)) refl _ r (f z))) (Σ-scaleˡ {N} r _)
-
-private
-  ≟-sym : ∀ {n} (x y : Fin n) → does (x ≟ y) ≡ does (y ≟ x)
-  ≟-sym x y with x ≟ y | y ≟ x
-  ... | yes _ | yes _ = PE.refl
-  ... | no _ | no _ = PE.refl
-  ... | yes e | no ne = ⊥-elim (ne (PE.sym e)) where open import Data.Empty using (⊥-elim)
-  ... | no ne | yes e = ⊥-elim (ne (PE.sym e)) where open import Data.Empty using (⊥-elim)
+push-* = FibreSum.push-* π
 
 -- The pushforward of the point mass at z is the point mass at π z.
 push-point : ∀ z a → push (λ w → [ does (w ≟ z) ]) a ≈ [ does (π z ≟ a) ]
-push-point z a = begin
-  sum (λ w → [ does (π w ≟ a) ] * [ does (w ≟ z) ])
-    ≈⟨ sum-cong-≋ {N} (λ w → trans (*-comm _ _) (*-congʳ (reflexive (PE.cong [_] (≟-sym w z))))) ⟩
-  sum (λ w → [ does (z ≟ w) ] * [ does (π w ≟ a) ]) ≈⟨ point z (λ w → [ does (π w ≟ a) ]) ⟩
-  [ does (π z ≟ a) ] ∎
+push-point = FibreSum.push-point π

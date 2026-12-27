@@ -27,26 +27,25 @@ open import Data.Product.Base using (_×_; _,_; proj₁; proj₂)
 open import Relation.Nullary using (does)
 open import Relation.Binary.PropositionalEquality hiding ([_])
 import Data.Nat.Properties as ℕP
-open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid using (sum; sum-cong-≋; ∑-comm)
+open import Algebra.Properties.CommutativeMonoid.Sum ℕP.+-0-commutativeMonoid using (sum; sum-cong-≋)
 open import Counting.Finite using (does-⇔; sum-combine)
 open import Counting.FreeOrbits using ([_])
-open import Counting.ProductInjection using (sum-scaleˡ; sum-scaleʳ)
-open import Combinatorics.IndependentDraws ℕP.+-*-commutativeSemiring using (delta)
+open import Counting.ProductInjection using (sum-scaleˡ)
+import Probability.FibreSum ℕP.+-*-commutativeSemiring as FibreSum
 import Graph.RotationWalkCount as W
 import Graph.RotationMap
 
 -- Σᵢ g(f i) = Σ_y #{i : f i = y}·g(y).
 regroup : ∀ {a b} (f : Fin a → Fin b) (g : Fin b → ℕ) →
   sum (λ i → g (f i)) ≡ sum (λ y → sum (λ i → [ does (f i ≟ y) ]) * g y)
-regroup {a} {b} f g = begin
-  sum (λ i → g (f i))
-    ≡⟨ sum-cong-≋ {a} (λ i → sym (trans (sum-cong-≋ {b} (λ y → cong (λ t → [ t ] * g y) (does-⇔ sym sym (f i ≟ y) (y ≟ f i))))
-                                       (delta (f i) g))) ⟩
-  sum (λ i → sum (λ y → [ does (f i ≟ y) ] * g y))
-    ≡⟨ ∑-comm {a} {b} _ ⟩
-  sum (λ y → sum (λ i → [ does (f i ≟ y) ] * g y))
-    ≡⟨ sum-cong-≋ {b} (λ y → sum-scaleʳ (λ i → [ does (f i ≟ y) ]) (g y)) ⟩
-  sum (λ y → sum (λ i → [ does (f i ≟ y) ]) * g y) ∎
+regroup {a} {b} f g = sym (begin
+  sum (λ y → sum (λ i → [ does (f i ≟ y) ]) * g y)
+    ≡⟨ sum-cong-≋ {b} (λ y → cong (_* g y) (sum-cong-≋ {a} (λ i → ℕP.*-identityʳ _))) ⟨
+  sum (λ y → FibreSum.push f (λ _ → 1) y * g y)
+    ≡⟨ FibreSum.regroup f (λ _ → 1) g ⟩
+  sum (λ i → 1 * g (f i))
+    ≡⟨ sum-cong-≋ {a} (λ i → ℕP.*-identityˡ _) ⟩
+  sum (λ i → g (f i)) ∎)
   where open ≡-Reasoning
 
 module _ {n d e : ℕ} (R : Fin n × Fin d → Fin n × Fin d) (S : Fin d × Fin e → Fin d × Fin e) where
