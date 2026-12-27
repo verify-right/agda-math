@@ -23,10 +23,11 @@ open import Data.Sum.Base using ([_,_]′)
 import Relation.Binary.PropositionalEquality as P
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Matrix.Kronecker R
+import Matrix.BlockCat semiring as Block
 
 -- [X | Y].
 hcat : ∀ {m a b} → Matrix m a → Matrix m b → Matrix m (a ℕ.+ b)
-hcat {a = a} X Y i j = [ X i , Y i ]′ (splitAt a j)
+hcat = Block.hcat
 
 infixl 6 _⊞_
 _⊞_ : ∀ {m n} → Matrix m n → Matrix m n → Matrix m n
@@ -34,10 +35,10 @@ _⊞_ : ∀ {m n} → Matrix m n → Matrix m n → Matrix m n
 
 private
   left : ∀ {m a b} (X : Matrix m a) (Y : Matrix m b) i j → hcat X Y i (j ↑ˡ b) ≈ X i j
-  left {a = a} {b} X Y i j = reflexive (P.cong [ X i , Y i ]′ (splitAt-↑ˡ a j b))
+  left X Y i j = reflexive (Block.hcat-↑ˡ X Y i j)
 
   right : ∀ {m a b} (X : Matrix m a) (Y : Matrix m b) i j → hcat X Y i (a ↑ʳ j) ≈ Y i j
-  right {a = a} {b} X Y i j = reflexive (P.cong [ X i , Y i ]′ (splitAt-↑ʳ a b j))
+  right X Y i j = reflexive (Block.hcat-↑ʳ X Y i j)
 
 hcat-product : ∀ {m p a b} (X : Matrix m a) (Y : Matrix m b) (U : Matrix p a) (V : Matrix p b) →
   hcat X Y · (hcat U V) ᵀ ≋ X · U ᵀ ⊞ Y · V ᵀ
