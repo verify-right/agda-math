@@ -23,18 +23,12 @@ open import Algebra.Properties.CommutativeMonoid.Sum Data.Nat.Properties.+-0-com
 open import Counting.FreeOrbits using ([_])
 open import Counting.SubsetInjection using (subset-injection)
 import Data.Nat.Properties
+import Algebra.FinQuantifier as Q
 
 module _ {n m} (f : Fin n → Fin m) where
 
   image : Fin m → Bool
-  image y = does (any? (λ x → f x ≟ y))
-
-  private
-    hit : ∀ x → image (f x) ≡ true
-    hit x with any? (λ x′ → f x′ ≟ f x)
-    ... | yes _ = refl
-    ... | no none = Data.Empty.⊥-elim (none (x , refl))
-      where import Data.Empty
+  image = Q.image f
 
   all : ∀ {k} → sum {k} (λ _ → [ true ]) ≡ k
   all {zero} = refl
@@ -45,7 +39,7 @@ module _ {n m} (f : Fin n → Fin m) where
     where
     lower : n ≤ sum (λ y → [ image y ])
     lower = ≤-trans (≤-reflexive (sym (all {n})))
-      (subset-injection (λ _ → true) image f (λ x _ → hit x) (λ x x′ _ _ e → inj e))
+      (subset-injection (λ _ → true) image f (λ x _ → Q.image-hit f x) (λ x x′ _ _ e → inj e))
     upper : sum (λ y → [ image y ]) ≤ n
     upper = upper′ f
       where

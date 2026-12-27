@@ -24,6 +24,7 @@ open import Algebra.Properties.CommutativeMonoid.Sum +-0-commutativeMonoid using
 open import Combinatorics.IndependentDraws +-*-commutativeSemiring using (delta)
 open import Probability.FibreSum +-*-commutativeSemiring using (point-total)
 open import Counting.Finite using (does-⇔)
+open import Algebra.FinQuantifier using (image)
 
 [_] : Bool → ℕ
 [ b ] = if b then 1 else 0
@@ -73,7 +74,7 @@ module _ {k N M : ℕ} (act : Fin k → Fin N → Fin N) (free : ∀ x {g g′} 
   (f : Fin N → Fin M) (constant : ∀ g x → f (act g x) ≡ f x) where
 
   in-image : Fin M → Bool
-  in-image y = does (any? (λ x → f x ≟ y))
+  in-image = image f
 
   fibre : Fin M → ℕ
   fibre y = sum (λ x → [ does (f x ≟ y) ])

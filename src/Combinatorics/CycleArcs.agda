@@ -222,11 +222,11 @@ argmin {suc k} P f (F.suc i₀) h | false with argmin (λ i → P (F.suc i)) (λ
 ... | a , pa , best = F.suc a , pa , λ { F.zero pi → ⊥-elim (bool (trans (sym pi) p0)) ; (F.suc i) pi → best i pi }
   where bool : true ≡ false → ⊥
         bool ()
-argmin {suc k} P f i₀ h | true with Comp.any V (λ i → P (F.suc i)) in some
+argmin {suc k} P f i₀ h | true with Comp.any (λ i → P (F.suc i)) in some
 ... | false = F.zero , p0 , λ { F.zero _ → NP.≤-refl ; (F.suc i) pi → ⊥-elim (bool (trans (sym (any-intro (λ j → P (F.suc j)) i pi)) some)) }
   where bool : true ≡ false → ⊥
         bool ()
-... | true with Comp.any-witness V (λ i → P (F.suc i)) some
+... | true with Comp.any-witness (λ i → P (F.suc i)) some
 ...   | j , pj with argmin (λ i → P (F.suc i)) (λ i → f (F.suc i)) j pj
 ...     | a , pa , best with f F.zero NP.≤? f (F.suc a)
 ...       | yes le = F.zero , p0 , λ { F.zero _ → NP.≤-refl ; (F.suc i) pi → NP.≤-trans le (best i pi) }
@@ -242,11 +242,11 @@ argmax {suc k} P f (F.suc i₀) h | false with argmax (λ i → P (F.suc i)) (λ
 ... | a , pa , best = F.suc a , pa , λ { F.zero pi → ⊥-elim (bool (trans (sym pi) p0)) ; (F.suc i) pi → best i pi }
   where bool : true ≡ false → ⊥
         bool ()
-argmax {suc k} P f i₀ h | true with Comp.any V (λ i → P (F.suc i)) in some
+argmax {suc k} P f i₀ h | true with Comp.any (λ i → P (F.suc i)) in some
 ... | false = F.zero , p0 , λ { F.zero _ → NP.≤-refl ; (F.suc i) pi → ⊥-elim (bool (trans (sym (any-intro (λ j → P (F.suc j)) i pi)) some)) }
   where bool : true ≡ false → ⊥
         bool ()
-... | true with Comp.any-witness V (λ i → P (F.suc i)) some
+... | true with Comp.any-witness (λ i → P (F.suc i)) some
 ...   | j , pj with argmax (λ i → P (F.suc i)) (λ i → f (F.suc i)) j pj
 ...     | a , pa , best with f (F.suc a) NP.≤? f F.zero
 ...       | yes le = F.zero , p0 , λ { F.zero _ → NP.≤-refl ; (F.suc i) pi → NP.≤-trans (best i pi) le }
@@ -350,7 +350,7 @@ private
 
   missing : ∀ (C : Vec Bool n) → size C < n → ∃ λ g → lookup C g ≡ false
   missing C lt with any (λ i → Data.Bool.Base.not (lookup C i)) in h
-  ... | true = let g , ng = Comp.any-witness V
+  ... | true = let g , ng = Comp.any-witness
                              (λ i → Data.Bool.Base.not (lookup C i)) h
                in g , not-true {lookup C g} ng
   ... | false = ⊥-elim (NP.<-irrefl
@@ -362,7 +362,7 @@ private
 
   present : ∀ (C : Vec Bool n) → 1 ≤ size C → ∃ λ i → lookup C i ≡ true
   present C ge with any (lookup C) in h
-  ... | true = Comp.any-witness V _ h
+  ... | true = Comp.any-witness _ h
   ... | false = ⊥-elim (NP.<-irrefl refl (NP.≤-trans ge (NP.≤-reflexive (size-none C (any-false _ h)))))
 
   ≐-refl : ∀ x → (x ≐ x) ≡ true
@@ -432,7 +432,7 @@ connected-arc-core C s g a b g∉C ha hb min-bound max-bound pathAB sizeC =
   arc-to-member i on = subst (λ j → lookup C j ≡ true) j≡i hj
     where
     w : Σ (Fin t) (λ k′ → (i ≐ add (toℕ k′) a) ≡ true)
-    w = Comp.any-witness V (λ k′ → i ≐ add (toℕ k′) a) on
+    w = Comp.any-witness (λ k′ → i ≐ add (toℕ k′) a) on
     k : ℕ
     k = toℕ (proj₁ w)
     i≡ : i ≡ add k a
@@ -495,7 +495,7 @@ private
     (subst (λ u → (add k a ≐ add u a) ≡ true) (sym (toℕ-fromℕ< k<t)) (≐-refl (add k a)))
 
   arc-witness : ∀ a t i → arcM a t i ≡ true → ∃ λ k → k < t × i ≡ add k a
-  arc-witness a t i h = let w = Comp.any-witness V (λ j → i ≐ add (toℕ j) a) h in
+  arc-witness a t i h = let w = Comp.any-witness (λ j → i ≐ add (toℕ j) a) h in
     toℕ (proj₁ w) , toℕ<n (proj₁ w) , does-sound {i} (proj₂ w)
 
   next-add : ∀ k a → next (add k a) ≡ add (suc k) a
@@ -516,7 +516,7 @@ cover-arc : ∀ a t → 1 ≤ t → ∀ v → cover (arc a t) v ≡ arcM a (suc 
 cover-arc a t 1≤t v = bool-ext _ _ forth back
   where
   forth : cover (arc a t) v ≡ true → arcM a (suc t) v ≡ true
-  forth h with Comp.any-witness V (λ e → lookup (arc a t) e ∧ V e v) h
+  forth h with Comp.any-witness (λ e → lookup (arc a t) e ∧ V e v) h
   ... | e , he with ∧-true {lookup (arc a t) e} {V e v} he
   ...   | ine , ve with arc-witness a t e (trans (sym (lookup∘tabulate (arcM a t) e)) ine)
   ...     | k , k<t , refl with or-cases {v ≐ add k a} {v ≐ next (add k a)} ve

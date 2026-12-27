@@ -23,25 +23,15 @@
 -- 2551–2560, §II.
 module Permutation.Chebyshev where
 
-open import Data.Fin.Base using (Fin; zero; suc; toℕ)
+open import Data.Fin.Base using (Fin; toℕ)
 open import Data.Fin.Permutation using (Permutation′; _⟨$⟩ʳ_; _⟨$⟩ˡ_; inverseʳ)
 open import Data.Nat.Base
 open import Data.Nat.Properties
 open import Function.Base using (_∘_)
 open import Relation.Binary.PropositionalEquality
 
--- max_j f(j).
-sup : ∀ {n} → (Fin n → ℕ) → ℕ
-sup {zero} f = 0
-sup {suc n} f = f zero ⊔ sup (f ∘ suc)
-
-sup-≤ : ∀ {n} (f : Fin n → ℕ) {k} → (∀ j → f j ≤ k) → sup f ≤ k
-sup-≤ {zero} f _ = z≤n
-sup-≤ {suc n} f le = ⊔-lub (le zero) (sup-≤ (f ∘ suc) (le ∘ suc))
-
-≤-sup : ∀ {n} (f : Fin n → ℕ) j → f j ≤ sup f
-≤-sup f zero = m≤m⊔n _ _
-≤-sup f (suc j) = ≤-trans (≤-sup (f ∘ suc) j) (m≤n⊔m _ _)
+-- max_j f(j), with its universal property.
+open import Algebra.FinMax public using () renaming (max to sup; max-≤ to sup-≤; ≤-max to ≤-sup)
 
 dist : ∀ {n} → (Fin n → ℕ) → (Fin n → ℕ) → ℕ
 dist f g = sup (λ j → ∣ f j - g j ∣)

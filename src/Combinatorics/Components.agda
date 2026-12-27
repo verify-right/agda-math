@@ -32,38 +32,12 @@ open import Relation.Binary.PropositionalEquality
 open import Relation.Binary.Construct.Closure.ReflexiveTransitive using (Star; _◅_; _◅◅_) renaming (ε to done)
 import Graph.Reachability
 
--- Some index satisfies p.
-any : ∀ {k} → (Fin k → Bool) → Bool
-any {zero} p = false
-any {suc k} p = p F.zero ∨ any (λ i → p (F.suc i))
-
-any-witness : ∀ {k} (p : Fin k → Bool) → any p ≡ true → ∃ λ i → p i ≡ true
-any-witness {suc k} p e with p F.zero in ep
-... | true = F.zero , ep
-... | false = let i , pi = any-witness (λ i → p (F.suc i)) e in F.suc i , pi
-
-any-intro : ∀ {k} (p : Fin k → Bool) i → p i ≡ true → any p ≡ true
-any-intro p F.zero e rewrite e = refl
-any-intro p (F.suc i) e with p F.zero
-... | true = refl
-... | false = any-intro (λ j → p (F.suc j)) i e
-
--- Every index satisfies p.
-all : ∀ {k} → (Fin k → Bool) → Bool
-all {zero} p = true
-all {suc k} p = p F.zero ∧ all (λ i → p (F.suc i))
-
-all-intro : ∀ {k} (p : Fin k → Bool) → (∀ i → p i ≡ true) → all p ≡ true
-all-intro {zero} p h = refl
-all-intro {suc k} p h rewrite h F.zero = all-intro (λ i → p (F.suc i)) (λ i → h (F.suc i))
+open import Algebra.FinQuantifier public using (any; any-witness; any-intro; any-cong; all; all-intro; all-elim)
+open import Algebra.FinQuantifier using (any-∨)
 
 -- Edges f and g share a vertex.
 meets : Fin m → Fin m → Bool
 meets f g = any (λ v → V f v ∧ V g v)
-
-any-cong : ∀ {k} {p q : Fin k → Bool} → (∀ i → p i ≡ q i) → any p ≡ any q
-any-cong {zero} h = refl
-any-cong {suc k} h = cong₂ _∨_ (h F.zero) (any-cong (λ i → h (F.suc i)))
 
 meets-sym : ∀ f g → meets f g ≡ meets g f
 meets-sym f g = any-cong (λ v → ∧-comm (V f v) (V g v))
@@ -152,10 +126,6 @@ separated E e f g hf hg with meets f g in mfg
 conn : Vec Bool m → Bool
 conn C = all (λ f → all (λ g → not (lookup C f ∧ lookup C g) ∨ reach C f g))
 
-all-elim : ∀ {k} (p : Fin k → Bool) → all p ≡ true → ∀ i → p i ≡ true
-all-elim {suc k} p h F.zero = proj₁ (∧-true {p F.zero} h)
-all-elim {suc k} p h (F.suc i) = all-elim (λ j → p (F.suc j)) (proj₂ (∧-true {p F.zero} h)) i
-
 -- Extract a path before specializing the adjacency relation.
 abstract
   conn-path : ∀ (C : Vec Bool m) → conn C ≡ true →
@@ -243,16 +213,6 @@ private
   ι-split true true = refl
   ι-split true false = refl
   ι-split false r = refl
-
-  any-∨ : ∀ {k} (p q : Fin k → Bool) → any (λ i → p i ∨ q i) ≡ any p ∨ any q
-  any-∨ {zero} p q = refl
-  any-∨ {suc k} p q rewrite any-∨ (λ i → p (F.suc i)) (λ i → q (F.suc i)) = shuffle (p F.zero) (q F.zero) (any (λ i → p (F.suc i))) (any (λ i → q (F.suc i)))
-    where
-    shuffle : ∀ a b c d → (a ∨ b) ∨ (c ∨ d) ≡ (a ∨ c) ∨ (b ∨ d)
-    shuffle true b c d = refl
-    shuffle false true c d = sym (Data.Bool.Properties.∨-zeroʳ c)
-      where import Data.Bool.Properties
-    shuffle false false c d = refl
 
   ι-∨ : ∀ x y → (x ∧ y) ≡ false → ιℕ (x ∨ y) ≡ ιℕ x + ιℕ y
   ι-∨ true false _ = refl

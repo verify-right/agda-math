@@ -23,9 +23,10 @@ open import Data.Bool.Base using (Bool; true; false; _∨_)
 open import Data.Fin.Base using (Fin; zero; suc)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _≤_; _<_; z≤n; s≤s)
 open import Data.Nat.Properties using (≤-trans; +-mono-≤; ≤-refl; +-suc; n≤1+n; ≤-<-trans) renaming (≤-reflexive to ℕ≤-reflexive)
-open import Data.Product.Base using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Base using (Σ; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
-open import Data.Empty using (⊥-elim)
+open import Algebra.FinQuantifier public using (any)
+open import Algebra.FinQuantifier using (any-false)
 
 count : ∀ {N} → (Fin N → Bool) → ℕ
 count {zero} A = 0
@@ -37,10 +38,6 @@ count {suc N} A with A zero
 total : ∀ {J} → (Fin J → ℕ) → ℕ
 total {zero} k = 0
 total {suc J} k = k zero + total (λ j → k (suc j))
-
-any : ∀ {J} → (Fin J → Bool) → Bool
-any {zero} a = false
-any {suc J} a = a zero ∨ any (λ j → a (suc j))
 
 private
   count-∨ : ∀ {N} (A B : Fin N → Bool) → count (λ c → A c ∨ B c) ≤ count A + count B
@@ -71,13 +68,6 @@ good-point {suc N} bad few with bad zero in eq
 ...   | c , ok = suc c , ok
 
 private
-  ∨-false : ∀ x y → x ∨ y ≡ false → x ≡ false × y ≡ false
-  ∨-false false y e = refl , e
-
-  any-false : ∀ {J} (a : Fin J → Bool) → any a ≡ false → ∀ j → a j ≡ false
-  any-false {suc J} a e zero = proj₁ (∨-false (a zero) _ e)
-  any-false {suc J} a e (suc j) = any-false (λ j → a (suc j)) (proj₂ (∨-false (a zero) _ e)) j
-
   total-mono : ∀ {J} {k l : Fin J → ℕ} → (∀ j → k j ≤ l j) → total k ≤ total l
   total-mono {zero} h = z≤n
   total-mono {suc J} h = +-mono-≤ (h zero) (total-mono (λ j → h (suc j)))
