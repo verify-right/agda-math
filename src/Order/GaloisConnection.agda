@@ -15,6 +15,9 @@
 --     abstract iteration is a concrete inductive invariant, and it bounds
 --     every least fixed point of F (with Order.LeastFixedPoint.least).
 --
+-- The laws are those of Shape.Galois; this module states them for the
+-- preorders of the standard library.
+--
 -- The connection is given by the two directions of the adjunction; no
 -- completeness of the orders is assumed.
 --
@@ -34,6 +37,8 @@ module Order.GaloisConnection where
 open import Level using (Level; _⊔_)
 open import Relation.Binary.Bundles using (Preorder)
 open import Data.Product.Base using (_×_; _,_)
+import Shape.Galois as Laws
+open Laws using (IsGalois; IsJoin) public
 
 private variable
   c₁ c₂ c₃ ℓ₁ ℓ₂ ℓ₃ e₁ e₂ e₃ : Level
@@ -52,14 +57,6 @@ module Concretisation (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ �
     invariant : ∀ {a} → F♯ a A.≲ a → F (γ a) C.≲ γ a
     invariant F♯a≤a = C.trans (sound _) (γ-mono F♯a≤a)
 
--- s is a least upper bound of x and y.
-record IsJoin (C : Preorder c₁ e₁ ℓ₁) (x y s : Preorder.Carrier C) : Set (c₁ ⊔ ℓ₁) where
-  private module C = Preorder C
-  field
-    left  : x C.≲ s
-    right : y C.≲ s
-    least : ∀ {z} → x C.≲ z → y C.≲ z → s C.≲ z
-
 record Galois (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ ℓ₂)
               : Set (c₁ ⊔ c₂ ⊔ ℓ₁ ⊔ ℓ₂ ⊔ e₁ ⊔ e₂) where
   private
@@ -73,17 +70,22 @@ record Galois (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ ℓ₂)
     to    : ∀ {c a} → α c A.≲ a → c C.≲ γ a
     from  : ∀ {c a} → c C.≲ γ a → α c A.≲ a
 
+  isGalois : IsGalois C._≲_ A._≲_ α γ
+  isGalois = record
+    { ≤-refl = C.refl ; ≤-trans = C.trans ; ⊑-refl = A.refl ; ⊑-trans = A.trans
+    ; transpose = to ; transpose⁻ = from }
+
   unit : ∀ c → c C.≲ γ (α c)
-  unit c = to A.refl
+  unit = Laws.unit isGalois
 
   counit : ∀ a → α (γ a) A.≲ a
-  counit a = from C.refl
+  counit = Laws.counit isGalois
 
   α-mono : ∀ {x y} → x C.≲ y → α x A.≲ α y
-  α-mono x≤y = from (C.trans x≤y (unit _))
+  α-mono = Laws.lower-mono isGalois
 
   γ-mono : ∀ {x y} → x A.≲ y → γ x C.≲ γ y
-  γ-mono x≤y = to (A.trans (counit _) x≤y)
+  γ-mono = Laws.upper-mono isGalois
 
   -- α γ α = α and γ α γ = γ, each as two inequalities.
   αγα : ∀ c → α (γ (α c)) A.≲ α c × α c A.≲ α (γ (α c))
@@ -102,21 +104,14 @@ record Galois (C : Preorder c₁ e₁ ℓ₁) (A : Preorder c₂ e₂ ℓ₂)
   closure-extensive = unit
 
   closure-mono : ∀ {x y} → x C.≲ y → closure x C.≲ closure y
-  closure-mono x≤y = γ-mono (α-mono x≤y)
+  closure-mono = Laws.closure-mono isGalois
 
   closure-idempotent : ∀ c → closure (closure c) C.≲ closure c
-  closure-idempotent c = γ-mono (counit (α c))
+  closure-idempotent = Laws.closure-idem isGalois
 
-  -- If s is a join of x and y, and t a join of closure x and y, then s and t
-  -- have the same closure: x may be closed before y is added.
-  closure-∨ : ∀ {x y s t} → IsJoin C x y s → IsJoin C (closure x) y t →
+  closure-∨ : ∀ {x y s t} → IsJoin C._≲_ x y s → IsJoin C._≲_ (closure x) y t →
     closure s C.≲ closure t × closure t C.≲ closure s
-  closure-∨ {x} {y} {s} {t} S T =
-    closure-mono (S.least (C.trans (unit x) T.left) T.right) ,
-    C.trans (closure-mono (T.least (closure-mono S.left) (C.trans S.right (unit s)))) (closure-idempotent s)
-    where
-    module S = IsJoin S
-    module T = IsJoin T
+  closure-∨ = Laws.closure-∨ isGalois
 
   ----------------------------------------------------------------------
   -- Abstract interpretation: sound abstract post-fixed points are

@@ -55,7 +55,7 @@ module _ (n : ℕ) where
     mono : ∀ {A B} → A ⊑ᴹ B → closure A ⊑ᴹ closure B
     mono {A} {B} e = least (closure-isFree A) (enriched (closure-isFree B)) (λ i j → ⊑-trans (e i j) (unit (closure-isFree B) i j))
 
-  ⊞-isJoin : ∀ (A B : Matrix n n) → IsJoin matrices A B (A ⊞ B)
+  ⊞-isJoin : ∀ (A B : Matrix n n) → IsJoin _⊑ᴹ_ A B (A ⊞ B)
   ⊞-isJoin A B = record
     { left = λ i j → +-upperˡ _ _ ; right = λ i j → +-upperʳ _ _ ; least = λ e f i j → +-least (e i j) (f i j) }
 
