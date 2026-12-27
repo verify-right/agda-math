@@ -19,9 +19,10 @@
 --
 -- Counterpart of Mathlib `PythagoreanTriple.coprime_classification`
 -- (Mathlib/NumberTheory/PythagoreanTriples.lean), mathlib4 revision
--- 35ec9f9683d3b0b7779e3c3cad1eee404e19498b.  The Mathlib statement is
--- over ℤ with `Int.gcd x y = 1` and an existential over m, n with sign and
--- parity conditions; here coprimality is the Bézout form and M ≥ 0.
+-- 35ec9f9683d3b0b7779e3c3cad1eee404e19498b.  The Mathlib statement
+-- is an equivalence over ℤ with `Int.gcd x y = 1`, either leg first, z of
+-- either sign and parity conditions on m, n; here a is the odd leg, c ≥ 0,
+-- coprimality is the Bézout form and M ≥ 0.
 ------------------------------------------------------------------------
 module NumberTheory.PythagoreanTriple where
 
