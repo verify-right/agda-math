@@ -1,8 +1,8 @@
 {-# OPTIONS --safe --without-K #-}
 -- The Kronecker sum N ⊕ M = N ⊗ I + I ⊗ M and its nilpotency.
 --
--- Over a commutative semiring, N ⊗ I and I ⊗ M commute: by the mixed
--- product both products equal N ⊗ M (`commute`). Powers act factorwise,
+-- Over a commutative semiring, N ⊗ I and I ⊗ M commute (`commute`), as in
+-- every category with a tensor product (`Shape.Tensor.exchange`). Powers act factorwise,
 -- (N ⊗ I)^k = N^k ⊗ I and (I ⊗ M)^k = I ⊗ M^k (`power-left`,
 -- `power-right`). Hence N^a = 0 and M^b = 0 (a, b ≥ 1) give
 -- (N ⊕ M)^(a+b−1) = 0 (`nilpotent`), an instance of
@@ -19,6 +19,7 @@ module Matrix.KroneckerSum {c ℓ} (R : CommutativeSemiring c ℓ) where
 open CommutativeSemiring R using (semiring; zeroˡ; zeroʳ)
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc)
 open import Matrix.Kronecker R
+open import Matrix.KroneckerMonoidal R using (exchange)
 open import Matrix.Semiring semiring using (_⊞_) renaming (semiring to Mat)
 open import Algebra.CommutingNilpotent using (sum-nilpotent)
 import Algebra.Properties.Semiring.Exp as Exp
@@ -37,8 +38,7 @@ O-⊗ B x y = zeroˡ _
 ⊗-O A x y = zeroʳ _
 
 commute : ∀ {m p} (N : Matrix m m) (M : Matrix p p) → (N ⊗ I {p}) · (I {m} ⊗ M) ≋ (I {m} ⊗ M) · (N ⊗ I {p})
-commute {m} {p} N M = ≋-trans (mixed-product N (I {p}) (I {m}) M) (≋-trans (⊗-cong (·-identityʳ N) (·-identityˡ M))
-  (≋-sym (≋-trans (mixed-product (I {m}) M N (I {p})) (⊗-cong (·-identityˡ N) (·-identityʳ M)))))
+commute = exchange
 
 power-left : ∀ {m p} (N : Matrix m m) k → _^_ (m ℕ.* p) (N ⊗ I {p}) k ≋ _^_ m N k ⊗ I {p}
 power-left {m} {p} N zero = ≋-sym (identity {m} {p})

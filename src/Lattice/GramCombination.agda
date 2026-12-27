@@ -13,7 +13,7 @@
 -- 515–534, §1.
 open import Algebra.Bundles using (CommutativeRing)
 import Lattice.GramSchmidt as GS
-module Lattice.GramTransform {r ℓ} (R : CommutativeRing r ℓ) {v} {V : Set v} (F : GS.Form R V) where
+module Lattice.GramCombination {r ℓ} (R : CommutativeRing r ℓ) {v} {V : Set v} (F : GS.Form R V) where
 
 open CommutativeRing R hiding (zero)
 open import Data.Nat.Base using (ℕ)

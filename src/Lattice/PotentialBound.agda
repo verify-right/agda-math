@@ -8,7 +8,7 @@
 -- the prefix Gram determinants of an integer basis (`Lattice.IntegralGram`),
 -- every exchange multiplies it by at most δ = 3/4
 -- (`Lattice.SwapPotential.potential-drop`, `Lattice.GramPermute`), and size
--- reduction keeps it (`Lattice.GramTransform.unitriangular`); so the
+-- reduction keeps it (`Lattice.GramCombination.unitriangular`); so the
 -- number of exchanges is bounded by log_{4/3} of the initial potential.
 -- Reference: A. K. Lenstra, H. W. Lenstra, L. Lovász, "Factoring
 -- polynomials with rational coefficients", Math. Ann. 261 (1982),

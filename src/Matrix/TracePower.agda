@@ -23,7 +23,7 @@ open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.List.Base using (List; []; _∷_)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Matrix.Base semiring
-open import Matrix.Trace R using (tr; trace-mul-comm)
+open import Matrix.Trace commutativeSemiring using (tr; tr-cong; tr-cyclic)
 
 pow : ∀ {n} → ℕ → Matrix n n → Matrix n n
 pow zero M = I
@@ -43,16 +43,12 @@ pow-shift A B (suc k) =
   ⟫ ·-cong (≋-refl {A = A}) (·-cong (≋-sym (·-assoc B A (pow k (B · A)))) (≋-refl {A = B}))
   ⟫ ≋-sym (·-assoc A (B · A · pow k (B · A)) B)
 
-private
-  tr-cong : ∀ {n} {M N : Matrix n n} → M ≋ N → tr M ≈ tr N
-  tr-cong e = sum-cong-≋ (λ i → e i i)
-
 trace-pow-comm : ∀ {m n} (A : Matrix m n) (B : Matrix n m) k →
   tr (pow (suc k) (A · B)) ≈ tr (pow (suc k) (B · A))
 trace-pow-comm A B k = begin
   tr (pow (suc k) (A · B))       ≈⟨ tr-cong (pow-shift A B k) ⟩
   tr (A · pow k (B · A) · B)     ≈⟨ tr-cong (·-assoc A (pow k (B · A)) B) ⟩
-  tr (A · (pow k (B · A) · B))   ≈⟨ trace-mul-comm A (pow k (B · A) · B) ⟩
+  tr (A · (pow k (B · A) · B))   ≈⟨ tr-cyclic A (pow k (B · A) · B) ⟩
   tr (pow k (B · A) · B · A)     ≈⟨ tr-cong (·-assoc (pow k (B · A)) B A) ⟩
   tr (pow k (B · A) · (B · A))   ≈⟨ tr-cong (pow-comm k (B · A)) ⟩
   tr (pow (suc k) (B · A))       ∎

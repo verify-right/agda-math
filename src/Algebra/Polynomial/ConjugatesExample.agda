@@ -51,6 +51,9 @@ one = 1F Vec.∷ 0F Vec.∷ Vec.[]
 minimal : orbit-poly (orbit α 2) ≈ₚ (one ∷ one ∷ one ∷ [])
 minimal = from-yes (orbit-poly (orbit α 2) ≈? (one ∷ one ∷ one ∷ []))
 
--- The fixed-coefficient theorem applies.
-fixed : ∀ n → φ (coeff (orbit-poly (orbit α 2)) n) ≡ coeff (orbit-poly (orbit α 2)) n
-fixed = fixed-coefficients α 1 period
+-- The fixed-coefficient theorem applies. It is stated for a variable β, so that
+-- checking the type does not compute in 𝔽₄.
+fixed : ∀ β → iter 2 β ≡ β → ∀ n → φ (coeff (orbit-poly (orbit β 2)) n) ≡ coeff (orbit-poly (orbit β 2)) n
+fixed β = fixed-coefficients β 1
+
+fixed-α = fixed α period

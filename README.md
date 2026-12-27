@@ -1,6 +1,6 @@
 # agda-math
 
-Constructive Agda formalizations (`--safe --without-K`, no postulates) of finite and arithmetic mathematics. [`docs/THEOREM-INDEX.md`](docs/THEOREM-INDEX.md) lists every module with its statement, theorem names, source, dependencies and consumers; the sections below are tutorials for selected developments.
+Constructive Agda formalizations (`--safe --without-K`, no postulates) of finite and arithmetic mathematics. [`docs/THEOREM-INDEX.md`](docs/THEOREM-INDEX.md) lists every module with its statement, theorem names, source, dependencies and consumers; the sections below are tutorials for selected developments. [`docs/MOVED.md`](docs/MOVED.md) says where modules that left this repository are now.
 
 | Subject | Main namespaces |
 |---|---|
@@ -14,7 +14,7 @@ Constructive Agda formalizations (`--safe --without-K`, no postulates) of finite
 | Resource accounting and cost | `Algebra.ResourceAccounting`, `Semantics.Cost` |
 | Program semantics, simulation, separation logic, CRDTs, noninterference | `Semantics`, `Distributed` |
 | Probability, counting, Fourier analysis | `Counting`, `Fourier`, `Rational` |
-| Codes, secret sharing, KEMs | `Codes`, `Secret`, `KEM`, `Negacyclic` |
+| Codes, secret sharing | `Codes`, `Secret`, `Negacyclic` |
 | Combinatorics, words, graphs | `Combinatorics`, `Words`, `Graph`, `Bits` |
 
 # Negacyclic multiplication matrices
@@ -69,7 +69,7 @@ This is Lean's [`norm_aeval_intertwine`](https://github.com/anthropics/formal-ma
 
 Matrices are `Matrix.Base` from [agda-probability](../agda-probability#matrices).
 
-[Matrix/Block.agda](src/Matrix/Block.agda), over a commutative ring, applies a 2×2 block $G=\begin{pmatrix}a&b\\c&d\end{pmatrix}$ to two rows $p\ne q$ (`rows`) or two columns (`cols`). Swaps, adding a multiple of one row to another, sign changes and Bézout steps are blocks.
+`Matrix.Block` (agda-linear-algebra), over a commutative ring, applies a 2×2 block $G=\begin{pmatrix}a&b\\c&d\end{pmatrix}$ to two rows $p\ne q$ (`rows`) or two columns (`cols`). Swaps, adding a multiple of one row to another, sign changes and Bézout steps are blocks.
 
 | Agda | Mathematical content |
 |---|---|
@@ -79,7 +79,7 @@ Matrices are `Matrix.Base` from [agda-probability](../agda-probability#matrices)
 | `rows-inverse`, `cols-inverse` | If $HG=1$, then $H$ undoes $G$. |
 | `scale-rows`, `scale-cols` | Multiplication of one row or column by $u$; `scale-rows-inverse` undoes it when $vu=1$. |
 
-[Matrix/Equivalence.agda](src/Matrix/Equivalence.agda) packages the certificates. A `RowOp m` is an operation on matrices with $m$ rows, together with its inverse, that commutes with right multiplication; `as-product` shows it is left multiplication by `act I`, and `row-invertible` that this matrix is invertible. `ColOp` is the column version. Block operations (`block-row`, `block-col`, from a `Pair` of mutually inverse blocks) and scalings by a unit (`scale-row`, `scale-col`) are instances.
+`Matrix.Equivalence` (agda-linear-algebra) packages the certificates. A `RowOp m` is an operation on matrices with $m$ rows, together with its inverse, that commutes with right multiplication; `as-product` shows it is left multiplication by `act I`, and `row-invertible` that this matrix is invertible. `ColOp` is the column version. Block operations (`block-row`, `block-col`, from a `Pair` of mutually inverse blocks) and scalings by a unit (`scale-row`, `scale-col`) are instances.
 
 | Agda | Mathematical content |
 |---|---|
@@ -88,19 +88,19 @@ Matrices are `Matrix.Base` from [agda-probability](../agda-probability#matrices)
 | `Equivalent A B` | $UAV=B$ with $U,V$ invertible; `eq-row-step`, `eq-col-step`. |
 | `span-to`, `span-from` | Row-equivalent matrices have the same row lattice $\{c^{\mathsf T}A\}$ (`RowSpan`). |
 
-[Matrix/Corner.agda](src/Matrix/Corner.agda) handles the block matrix `corner x A` $=\begin{pmatrix}x&0\\0&A\end{pmatrix}$: `corner-·` multiplies blocks, and `corner-equivalent` lifts $UAV=B$ to $\operatorname{diag}(1,U)\operatorname{diag}(x,A)\operatorname{diag}(1,V)=\operatorname{diag}(x,B)$. The sweeps `sweep-row q` and `sweep-col q` add $q_i$ times row (column) $0$ to row (column) $1+i$; they are `RowOp` and `ColOp` instances with inverse $-q$.
+`Matrix.Corner` (agda-linear-algebra) handles the block matrix `corner x A` $=\begin{pmatrix}x&0\\0&A\end{pmatrix}$: `corner-·` multiplies blocks, and `corner-equivalent` lifts $UAV=B$ to $\operatorname{diag}(1,U)\operatorname{diag}(x,A)\operatorname{diag}(1,V)=\operatorname{diag}(x,B)$. The sweeps `sweep-row q` and `sweep-col q` add $q_i$ times row (column) $0$ to row (column) $1+i$; they are `RowOp` and `ColOp` instances with inverse $-q$.
 
 Inverses are never computed by division: each operation carries its inverse block, and the inverse of a product is the product of inverses in reverse order.
 
 # Integer linear algebra
 
-[Integer/Bezout.agda](src/Integer/Bezout.agda) implements the extended Euclidean algorithm. `bezout-of a b : Bezout a b` returns $g\ge0$, cofactors $a',b'$ and coefficients $s,t$ with $a=g\,a'$, $b=g\,b'$ and $s\,a'+t\,b'=1$; hence $g=sa+tb$ divides $a$ and $b$ and is divisible by every common divisor. The recursion $(m,n)\mapsto(n,m\bmod n)$ on magnitudes is structural in a bound `fuel` with the invariant $n<\text{fuel}$, so it is total and evaluates by `refl`. The coefficients are those of the classical algorithm, Knuth, *TAOCP* vol. 2, §4.5.2, Algorithm X.
+`Integer.Bezout` (agda-linear-algebra) implements the extended Euclidean algorithm. `bezout-of a b : Bezout a b` returns $g\ge0$, cofactors $a',b'$ and coefficients $s,t$ with $a=g\,a'$, $b=g\,b'$ and $s\,a'+t\,b'=1$; hence $g=sa+tb$ divides $a$ and $b$ and is divisible by every common divisor. The recursion $(m,n)\mapsto(n,m\bmod n)$ on magnitudes is structural in a bound `fuel` with the invariant $n<\text{fuel}$, so it is total and evaluates by `refl`. The coefficients are those of the classical algorithm, Knuth, *TAOCP* vol. 2, §4.5.2, Algorithm X.
 
-[Integer/Operations.agda](src/Integer/Operations.agda) gives the integer instances of `Matrix.Equivalence.Pair`: the Bézout block $\begin{pmatrix}s&t\\-b'&a'\end{pmatrix}$ with inverse $\begin{pmatrix}a'&-t\\b'&s\end{pmatrix}$, which sends $(a,b)$ to $(g,0)$ (`bezout-top`, `bezout-bottom`); elimination $\begin{pmatrix}1&0\\-q&1\end{pmatrix}$; row addition; the swap; and the unit $-1$. [Integer/Examples.agda](src/Integer/Examples.agda) computes $\gcd(12,-18)=6=(-1)\cdot12+(-1)\cdot(-18)$ by `refl`.
+`Integer.Operations` (agda-linear-algebra) gives the integer instances of `Matrix.Equivalence.Pair`: the Bézout block $\begin{pmatrix}s&t\\-b'&a'\end{pmatrix}$ with inverse $\begin{pmatrix}a'&-t\\b'&s\end{pmatrix}$, which sends $(a,b)$ to $(g,0)$ (`bezout-top`, `bezout-bottom`); elimination $\begin{pmatrix}1&0\\-q&1\end{pmatrix}$; row addition; the swap; and the unit $-1$. `Integer.Examples` (agda-linear-algebra) computes $\gcd(12,-18)=6=(-1)\cdot12+(-1)\cdot(-18)$ by `refl`.
 
 ## Smith normal form
 
-[Integer/Smith.agda](src/Integer/Smith.agda) computes the Smith normal form of an integer matrix of any shape and rank.
+`Integer.Smith` (agda-linear-algebra) computes the Smith normal form of an integer matrix of any shape and rank.
 
 | Agda | Mathematical content |
 |---|---|
@@ -112,29 +112,21 @@ The algorithm moves a nonzero entry to position $(0,0)$ by swaps. While the pivo
 
 Mathematical source: H. J. S. Smith, *On systems of linear indeterminate equations and congruences*, Phil. Trans. R. Soc. 151 (1861), 293–326; the elimination is the standard one, e.g. H. Cohen, *A Course in Computational Algebraic Number Theory*, §2.4.4, Algorithm 2.4.14. Anthropic's `QL.LinAlg.Smith` (`smith_spec` in [Rectangular.lean](https://github.com/anthropics/formal-math/blob/6bb031d7ecd6f25331359cd20e5d4333f389da9b/lattices/proof/QL/LinAlg/Smith/Rectangular.lean)) proves existence through Hermite normal forms and Mathlib's `finrank`; the Agda algorithm is an independent constructive counterpart, not a port.
 
-[Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`: $\begin{pmatrix}2&4&4\\-6&6&12\\10&-4&-16\end{pmatrix}\sim\operatorname{diag}(2,6,12)$ (the example of the Wikipedia article *Smith normal form*); $\operatorname{diag}(2,3)\sim\operatorname{diag}(1,6)$; the rank-one $2\times3$ matrix $\begin{pmatrix}2&4&6\\4&8&12\end{pmatrix}\sim\begin{pmatrix}2&0&0\\0&0&0\end{pmatrix}$; the singular $\begin{pmatrix}4&6\\6&9\end{pmatrix}\sim\operatorname{diag}(1,0)$; and a zero matrix.
+`Integer.Examples` (agda-linear-algebra) checks by `refl`: $\begin{pmatrix}2&4&4\\-6&6&12\\10&-4&-16\end{pmatrix}\sim\operatorname{diag}(2,6,12)$ (the example of the Wikipedia article *Smith normal form*); $\operatorname{diag}(2,3)\sim\operatorname{diag}(1,6)$; the rank-one $2\times3$ matrix $\begin{pmatrix}2&4&6\\4&8&12\end{pmatrix}\sim\begin{pmatrix}2&0&0\\0&0&0\end{pmatrix}$; the singular $\begin{pmatrix}4&6\\6&9\end{pmatrix}\sim\operatorname{diag}(1,0)$; and a zero matrix.
 
 ## Hermite normal form
 
-[Integer/Hermite.agda](src/Integer/Hermite.agda) computes the row-style Hermite normal form of an integer matrix of any shape and rank, using row operations only.
+`Integer.Hermite` (agda-linear-algebra) computes the row-style Hermite normal form of an integer matrix of any shape and rank, using row operations only.
 
 | Agda | Mathematical content |
 |---|---|
-| `Hermite H ps` | $H$ is in row echelon form with pivot list `ps`. Each pivot is positive, the entries below it are zero, and the entries above it lie in $[0,\text{pivot})$. |
-| `hermite : ∀ {m n} (A : Matrix m n) → Result A` | Returns $H$, a `RowEquivalent A H` certificate $UA=H$ with $U$ invertible over $\mathbb Z$, and a proof of `Hermite H (pivots …)`. Because $U$ is invertible, $A$ and $H$ have the same row lattice (`span-to`, `span-from`). |
-| `reduce-row` | Given $H$ in Hermite form and a row $r$, finds $c$ such that $r+\sum_i c_i H_i$ is reduced against the pivots of $H$. |
+| `Hermite H ps` | $H$ is in row echelon form with pivot list `ps`. Each pivot is positive, the entries below it are zero, and the entries above it lie in $`Integer.Examples` (agda-linear-algebra) checks by `refl`, against an independent Python reference, a full-rank $3\times3$ matrix, $\begin{pmatrix}2&3\\4&5\end{pmatrix}\mapsto\begin{pmatrix}2&0\\0&1\end{pmatrix}$, a singular matrix, a rank-one $2\times3$ matrix and a $2\times3$ matrix with a zero first column.
 
-The algorithm clears column 0 below row 0 by Bézout row steps (`clear`) and makes the top entry nonnegative. If the top entry is zero, the whole column is zero, and the algorithm recurses on the remaining columns (`drop-lift`). Otherwise it recurses on the lower block (`lower-lift`) and reduces row 0 against the result in one `gather-row` step. Each step is structural recursion on the matrix size, so `hermite` is total. The certificate and the normal form are proved for every input.
-
-Uniqueness of the Hermite form is not proved. Mathematical source: C. Hermite, *Sur l'introduction des variables continues dans la théorie des nombres*, J. reine angew. Math. 41 (1851), 191–216; the algorithm follows Cohen, *A Course in Computational Algebraic Number Theory*, §2.4.2. Anthropic's `QL.LinAlg.Hermite` defines the Hermite form noncomputably; the Agda version is a constructive counterpart, not a port.
-
-[Integer/Examples.agda](src/Integer/Examples.agda) checks by `refl`, against an independent Python reference, a full-rank $3\times3$ matrix, $\begin{pmatrix}2&3\\4&5\end{pmatrix}\mapsto\begin{pmatrix}2&0\\0&1\end{pmatrix}$, a singular matrix, a rank-one $2\times3$ matrix and a $2\times3$ matrix with a zero first column.
-
-[Integer/Kernel.agda](src/Integer/Kernel.agda) reads integer kernel vectors off the Hermite form of $A^{\mathsf T}$. If $UA^{\mathsf T}=H$ and row $i$ of $H$ is zero, then row $i$ of $U$ satisfies $Au_i=0$ (`in-kernel`). That these vectors span the integer kernel is not proved: it needs linear independence of the nonzero rows of $H$. The examples give $(-3,2)$ for $\begin{pmatrix}4&6\\6&9\end{pmatrix}$, two vectors for the rank-one $2\times3$ matrix, and none for a full-rank matrix.
+`Integer.Kernel` (agda-linear-algebra) reads integer kernel vectors off the Hermite form of $A^{\mathsf T}$. If $UA^{\mathsf T}=H$ and row $i$ of $H$ is zero, then row $i$ of $U$ satisfies $Au_i=0$ (`in-kernel`). That these vectors span the integer kernel is not proved: it needs linear independence of the nonzero rows of $H$. The examples give $(-3,2)$ for $\begin{pmatrix}4&6\\6&9\end{pmatrix}$, two vectors for the rank-one $2\times3$ matrix, and none for a full-rank matrix.
 
 ## Gram–Schmidt over the rationals
 
-[Lattice/GramSchmidt.agda](src/Lattice/GramSchmidt.agda) orthogonalizes a family $b_0,\dots,b_{k-1}$ without square roots:
+`Lattice.GramSchmidt` (agda-linear-algebra) orthogonalizes a family $b_0,\dots,b_{k-1}$ without square roots:
 $$b^*_i=b_i-\sum_{j<i}\mu_{ij}b^*_j,\qquad \mu_{ij}=\frac{\langle b_i,b^*_j\rangle}{\langle b^*_j,b^*_j\rangle},$$
 with $\mu_{ij}=0$ when $\langle b^*_j,b^*_j\rangle=0$. The ring needs a decidable zero test and inverses of nonzero elements (`Division`). The vectors need a symmetric form that is linear in the first argument (`Form`).
 
@@ -173,16 +165,3 @@ Mathematical source: A. K. Lenstra, H. W. Lenstra Jr., L. Lovász, *Factoring po
 ## Finite probability
 
 Finite probability (`Probability.*`) is in [agda-probability](../agda-probability), which this library depends on.
-
-## Key-encapsulation mechanisms
-
-[KEM/Base.agda](src/KEM/Base.agda) defines a KEM as `keygen`, `encaps` and `decaps` with explicit seeds and coins, following the KeyGen/Encaps/Decaps syntax of [FIPS 203](https://doi.org/10.6028/NIST.FIPS.203) and [RFC 9958](https://www.rfc-editor.org/rfc/rfc9958) §9. `Correct s c` says decapsulation returns the encapsulated key. The modules prove correctness and failure bounds only; they model no security property.
-
-| Agda | Statement |
-|---|---|
-| `KEM.Hybrid.hybrid` | parallel hybrid with ss = Combiner(ss₁, ss₂, ct₁, ct₂, pk₁, pk₂), the inputs RFC 9958 §9.1–9.2.2 asks the combiner to bind |
-| `KEM.Hybrid.correct` | the hybrid is correct wherever both components are, for every combiner |
-| `KEM.Failure.Bounds.failure-bound` | if a KEM is correct outside an event, its failure mass is at most that event's mass |
-| `KEM.Failure.Bounds.hybrid-failure` | Pr[hybrid fails] ≤ Pr[first fails] + Pr[second fails], for any dependence between the components |
-
-The combiner is a parameter. RFC 9958 does not fix one; concrete combiners and their security are the subject of [draft-irtf-cfrg-hybrid-kems](https://datatracker.ietf.org/doc/draft-irtf-cfrg-hybrid-kems/). Failure bounds hold for weights in any ordered semiring, so they cover both counts (ℕ) and probabilities (ℚ). [KEM/Examples.agda](src/KEM/Examples.agda) runs a toy hybrid with no security.
