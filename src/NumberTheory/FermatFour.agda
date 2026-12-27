@@ -49,7 +49,7 @@ open CP using (Coprime; GCD)
 open import Data.Integer.Tactic.RingSolver using (solve-∀)
 import Data.Nat.Tactic.RingSolver as NS
 open import NumberTheory.CoprimeSquare using (coprime-square; coprime-square-nonneg; square-divides; sq-nat)
-open import NumberTheory.PowerDivides using (pow-nz)
+open import NumberTheory.PowerDivides using (pow-nz; pow-mul)
 open import NumberTheory.PythagoreanTriple
 
 ------------------------------------------------------------------------
@@ -422,10 +422,6 @@ fermat-42 x y z x≢0 y≢0 e =
   fermat-42-sq x y z x≢0 y≢0 (trans (cong₂ _+_ (sym (pow4 x)) (sym (pow4 y))) (trans e (pow2 z)))
 
 private
-  pow-mul : ∀ x a b → CP.pow x (a ℕ.* b) ≡ CP.pow (CP.pow x a) b
-  pow-mul x a zero = cong (CP.pow x) (NP.*-zeroʳ a)
-  pow-mul x a (suc b) = trans (cong (CP.pow x) (NP.*-suc a b)) (trans (CP.pow-+ x a (a ℕ.* b)) (cong (CP.pow x a *_) (pow-mul x a b)))
-
   exps : ∀ m → 4 ℕ.* m ≡ (2 ℕ.* m) ℕ.* 2
   exps = NS.solve-∀
 

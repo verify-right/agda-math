@@ -15,6 +15,7 @@
 module NumberTheory.PowerDivides where
 
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc)
+import Data.Nat.Properties as NP
 open import Data.Integer.Base as ℤ using (ℤ; +_)
 import Data.Integer.Properties as ZP
 open import Data.Product.Base using (Σ; _,_; proj₁; proj₂)
@@ -32,6 +33,11 @@ pow-nz zero x≢0 ()
 pow-nz {x} (suc n) x≢0 e with ZP.i*j≡0⇒i≡0∨j≡0 x e
 ... | inj₁ x0 = x≢0 x0
 ... | inj₂ p0 = pow-nz n x≢0 p0
+
+-- x^(a·b) = (x^a)^b.
+pow-mul : ∀ x a b → CP.pow x (a ℕ.* b) ≡ CP.pow (CP.pow x a) b
+pow-mul x a zero = cong (CP.pow x) (NP.*-zeroʳ a)
+pow-mul x a (suc b) = trans (cong (CP.pow x) (NP.*-suc a b)) (trans (CP.pow-+ x a (a ℕ.* b)) (cong (CP.pow x a ℤ.*_) (pow-mul x a b)))
 
 private
   unit-from : ∀ n h₁ z₁ k → Coprime h₁ z₁ →
