@@ -49,6 +49,7 @@ open CP using (Coprime; GCD)
 open import Data.Integer.Tactic.RingSolver using (solve-∀)
 import Data.Nat.Tactic.RingSolver as NS
 open import NumberTheory.CoprimeSquare using (coprime-square; coprime-square-nonneg; square-divides; sq-nat)
+open import NumberTheory.PowerDivides using (pow-nz)
 open import NumberTheory.PythagoreanTriple
 
 ------------------------------------------------------------------------
@@ -424,12 +425,6 @@ private
   pow-mul : ∀ x a b → CP.pow x (a ℕ.* b) ≡ CP.pow (CP.pow x a) b
   pow-mul x a zero = cong (CP.pow x) (NP.*-zeroʳ a)
   pow-mul x a (suc b) = trans (cong (CP.pow x) (NP.*-suc a b)) (trans (CP.pow-+ x a (a ℕ.* b)) (cong (CP.pow x a *_) (pow-mul x a b)))
-
-  pow-nz : ∀ {x} n → x ≢ + 0 → CP.pow x n ≢ + 0
-  pow-nz zero x≢0 ()
-  pow-nz {x} (suc n) x≢0 e with ZP.i*j≡0⇒i≡0∨j≡0 x e
-  ... | inj₁ x0 = x≢0 x0
-  ... | inj₂ p0 = pow-nz n x≢0 p0
 
   exps : ∀ m → 4 ℕ.* m ≡ (2 ℕ.* m) ℕ.* 2
   exps = NS.solve-∀

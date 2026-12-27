@@ -9,9 +9,8 @@
 --     unit η satisfies η = ±1 in ℤ.  Compare
 --     `Algebra.CoprimePowerInteger.integer-coprime-odd-power` (odd exponents).
 --
--- (2) `square-divides`: if z·z = h·h·k then z = h·w.  Write h = g·h₁,
---     z = g·z₁ with s·h₁ + t·z₁ = 1 (a gcd certificate).  Then
---     zz-eq = h₁²·k, so h₁ divides zz-eq and is coprime to it, hence is a unit.
+-- (2) `square-divides`: if z·z = h·h·k then z = h·w.  This is
+--     `NumberTheory.PowerDivides.power-divides` with exponent 2.
 --
 -- Counterpart of Mathlib `Int.sq_of_gcd_eq_one` (Mathlib/RingTheory/Int/Basic.lean)
 -- and of the divisibility step in `not_fermat_42` (Mathlib/NumberTheory/FLT/Four.lean),
@@ -29,6 +28,7 @@ open import Data.Empty using (⊥-elim)
 open import Relation.Nullary using (yes; no; ¬_)
 open import Relation.Binary.PropositionalEquality as P using (_≡_; refl; cong; cong₂; sym; trans)
 open import Algebra.CoprimePowerInteger using (gcdZ; cancelZ)
+open import NumberTheory.PowerDivides using (power-divides)
 import Algebra.CoprimePower ZP.+-*-commutativeRing as CP
 open CP using (Coprime; GCD; Unit)
 open import Data.Integer.Tactic.RingSolver using (solve-∀)
@@ -76,41 +76,5 @@ coprime-square-nonneg {a} {b} {c} 0≤a cop ab with coprime-square {a} {b} {c} c
 ------------------------------------------------------------------------
 -- h·h ∣ z·z implies h ∣ z
 
-private
-  sq-split : ∀ g x → (g ℤ.* x) ℤ.* (g ℤ.* x) ≡ g ℤ.* (g ℤ.* (x ℤ.* x))
-  sq-split = solve-∀
-
-  sq-split3 : ∀ g x k → ((g ℤ.* x) ℤ.* (g ℤ.* x)) ℤ.* k ≡ g ℤ.* (g ℤ.* (x ℤ.* (x ℤ.* k)))
-  sq-split3 = solve-∀
-
-  unit-from : ∀ h₁ z₁ k → Coprime h₁ z₁ → z₁ ℤ.* z₁ ≡ h₁ ℤ.* (h₁ ℤ.* k) →
-    Σ ℤ λ i → h₁ ℤ.* i ≡ + 1
-  unit-from h₁ z₁ k cop e with CP.coprime-* {h₁} {z₁} {z₁} cop cop
-  ... | s , t , st = s ℤ.+ t ℤ.* (h₁ ℤ.* k) , trans (lem h₁ k s t) (trans (cong (λ q → s ℤ.* h₁ ℤ.+ t ℤ.* q) (sym e)) st)
-    where
-    lem : ∀ h₁ k s t → h₁ ℤ.* (s ℤ.+ t ℤ.* (h₁ ℤ.* k)) ≡ s ℤ.* h₁ ℤ.+ t ℤ.* (h₁ ℤ.* (h₁ ℤ.* k))
-    lem = solve-∀
-
-  finish : ∀ g h₁ z₁ i → h₁ ℤ.* i ≡ + 1 → g ℤ.* z₁ ≡ (g ℤ.* h₁) ℤ.* (i ℤ.* z₁)
-  finish g h₁ z₁ i hi = trans (cong (g ℤ.*_) (sym (ZP.*-identityˡ z₁))) (trans (cong (λ q → g ℤ.* (q ℤ.* z₁)) (sym hi)) (lem g h₁ i z₁))
-    where
-    lem : ∀ g h i z → g ℤ.* ((h ℤ.* i) ℤ.* z) ≡ (g ℤ.* h) ℤ.* (i ℤ.* z)
-    lem = solve-∀
-
 square-divides : ∀ {h z k} → z ℤ.* z ≡ (h ℤ.* h) ℤ.* k → Σ ℤ λ w → z ≡ h ℤ.* w
-square-divides {h} {z} {k} e = go (gcdZ h z)
-  where
-  go : GCD h z → Σ ℤ λ w → z ≡ h ℤ.* w
-  go G with GCD.g G ZP.≟ + 0
-  ... | yes g0 = + 0 , trans (GCD.b≈ G) (trans (cong (ℤ._* GCD.b₁ G) g0) (sym (ZP.*-zeroʳ h)))
-  ... | no g≢0 = i ℤ.* GCD.b₁ G , trans (GCD.b≈ G) (trans (finish g h₁ z₁ i (proj₂ iu)) (cong (ℤ._* (i ℤ.* z₁)) (sym (GCD.a≈ G))))
-    where
-    g = GCD.g G
-    h₁ = GCD.a₁ G
-    z₁ = GCD.b₁ G
-    e1 : g ℤ.* (g ℤ.* (z₁ ℤ.* z₁)) ≡ g ℤ.* (g ℤ.* (h₁ ℤ.* (h₁ ℤ.* k)))
-    e1 = trans (sym (sq-split g z₁)) (trans (trans (cong₂ ℤ._*_ (sym (GCD.b≈ G)) (sym (GCD.b≈ G))) (trans e (cong (λ q → (q ℤ.* q) ℤ.* k) (GCD.a≈ G)))) (sq-split3 g h₁ k))
-    zz-eq : z₁ ℤ.* z₁ ≡ h₁ ℤ.* (h₁ ℤ.* k)
-    zz-eq = cancelZ g≢0 (cancelZ g≢0 e1)
-    iu = unit-from h₁ z₁ k (GCD.s G , GCD.t G , GCD.unit G) zz-eq
-    i = proj₁ iu
+square-divides {h} {z} {k} e = power-divides 1 {h} {z} {k} (trans (pow2 z) (trans e (cong (ℤ._* k) (sym (pow2 h)))))
