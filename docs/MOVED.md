@@ -136,3 +136,26 @@ Modules of agda-math at commit `555f999` that now live elsewhere. The last colum
 | `Ring.NaturalSolver` | agda-polynomial-algebra | same |  |
 | `Ring.QuadraticOrder` | agda-polynomial-algebra | same |  |
 | `Ring.QuadraticOrderExample` | agda-polynomial-algebra | same |  |
+| `NumberTheory.FermatFour` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/FermatFour.agda` |
+| `NumberTheory.FermatFive` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/FermatFive.agda` |
+| `NumberTheory.FermatFiveReduction` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/FermatFiveReduction.agda` |
+| `NumberTheory.FifthPowerResidues` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/FifthPowerResidues.agda` |
+| `NumberTheory.GoldenFifthPower` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/GoldenFifthPower.agda` |
+| `NumberTheory.GoldenFifthPowerIdentities` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/GoldenFifthPowerIdentities.agda` |
+| `NumberTheory.GoldenDescent` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/GoldenDescent.agda` |
+| `NumberTheory.GoldenDescentLemmas` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/GoldenDescentLemmas.agda` |
+| `NumberTheory.FirstAdmissibleIdentities` | agda-fermat | same | old text: `git show ab93bb4:src/NumberTheory/FirstAdmissibleIdentities.agda` |
+| `NumberTheory.PowerDivides` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/PowerDivides.agda` |
+| `NumberTheory.CoprimeSquare` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/CoprimeSquare.agda` |
+| `NumberTheory.PythagoreanTriple` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/PythagoreanTriple.agda` |
+| `NumberTheory.PythagoreanTripleExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/PythagoreanTripleExample.agda` |
+| `NumberTheory.GaussianDivision` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/GaussianDivision.agda` |
+| `NumberTheory.GaussianDivisionExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/GaussianDivisionExample.agda` |
+| `NumberTheory.GaussianGCD` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/GaussianGCD.agda` |
+| `NumberTheory.GaussianGCDExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/GaussianGCDExample.agda` |
+| `NumberTheory.EisensteinDivision` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/EisensteinDivision.agda` |
+| `NumberTheory.EisensteinDivisionExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/EisensteinDivisionExample.agda` |
+| `NumberTheory.EisensteinGCD` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/EisensteinGCD.agda` |
+| `NumberTheory.EisensteinGCDExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/EisensteinGCDExample.agda` |
+| `Ring.QuadraticExtension` | agda-linear-algebra | same | old text: `git show ab93bb4:src/Ring/QuadraticExtension.agda` |
+| `Ring.QuadraticExtensionExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/Ring/QuadraticExtensionExample.agda` |
