@@ -10,7 +10,9 @@
 --   power-least     every power of A lies below every category above A;
 --   free            if A has identities and Aᵏ⁺¹ ⊑ Aᵏ, then Aᵏ is a category
 --                   above A, the least one: the free enriched category on A.
--- The hypothesis Aᵏ⁺¹ ⊑ Aᵏ is an assumption here; no bound for k is proved.
+--   IsFree, unique  the universal property, which determines the category.
+-- Matrix.ShortWalks proves Aᵏ⁺¹ ⊑ Aᵏ for k + 1 vertices when 1 is the greatest
+-- element; Matrix.Closure then computes the free category directly.
 -- Reference: F. W. Lawvere, Metric spaces, generalized logic, and closed
 --   categories, 1973, https://doi.org/10.1007/BF02924844
 open import Algebra.Bundles using (IdempotentSemiring)
@@ -43,6 +45,10 @@ x ⊑ y = x + y ≈ y
 
 ⊑-antisym : ∀ {x y} → x ⊑ y → y ⊑ x → x ≈ y
 ⊑-antisym e f = trans (sym f) (trans (+-comm _ _) e)
+
+-- 1 is the greatest element.
+Bounded : Set (c ⊔ ℓ)
+Bounded = ∀ x → x ⊑ 1#
 
 0-least : ∀ x → 0# ⊑ x
 0-least = +-identityˡ
@@ -80,19 +86,24 @@ A ⊑ᴹ B = ∀ i j → A i j ⊑ B i j
 ·-mono : ∀ {m k n} {A A′ : Matrix m k} {B B′ : Matrix k n} → A ⊑ᴹ A′ → B ⊑ᴹ B′ → A · B ⊑ᴹ A′ · B′
 ·-mono {A′ = A′} {B′ = B′} e f i j = sum-least _ (λ l → ⊑-trans (*-mono (e i l) (f l j)) (sum-upper (λ l → A′ i l * B′ l j) l))
 
+-- The identity matrix.
+I-diagonal : ∀ {n} (i : Fin n) → I i i ≈ 1#
+I-diagonal zero = refl
+I-diagonal (suc i) = I-diagonal i
+
+I-least : ∀ {n} (D : Matrix n n) → (∀ i → 1# ⊑ D i i) → I ⊑ᴹ D
+I-least D h zero zero = h zero
+I-least D h zero (suc j) = 0-least _
+I-least D h (suc i) zero = 0-least _
+I-least D h (suc i) (suc j) = I-least (λ p q → D (suc p) (suc q)) (λ p → h (suc p)) i j
+
 record IsEnriched {n} (C : Matrix n n) : Set (c ⊔ ℓ) where
   field
     identity : ∀ i → 1# ⊑ C i i
     compose  : ∀ i k j → C i k * C k j ⊑ C i j
 
   I⊑ : I ⊑ᴹ C
-  I⊑ = go C identity
-    where
-    go : ∀ {m} (D : Matrix m m) → (∀ i → 1# ⊑ D i i) → I ⊑ᴹ D
-    go D h zero zero = h zero
-    go D h zero (suc j) = 0-least _
-    go D h (suc i) zero = 0-least _
-    go D h (suc i) (suc j) = go (λ p q → D (suc p) (suc q)) (λ p → h (suc p)) i j
+  I⊑ = I-least C identity
 
   ·⊑ : C · C ⊑ᴹ C
   ·⊑ i j = sum-least _ (λ k → compose i k j)
@@ -103,6 +114,37 @@ record IsEnriched {n} (C : Matrix n n) : Set (c ⊔ ℓ) where
 
 open IsEnriched
 
+-- One more step along A changes nothing, if A has identities.
+absorbs : ∀ {n} {A C : Matrix n n} → (∀ i → 1# ⊑ A i i) → IsEnriched C → A ⊑ᴹ C → C · A ≋ C
+absorbs {A = A} {C} loops cat e i j = ⊑-antisym
+  (⊑-trans (·-mono {A = C} {C} {A} {C} (λ _ _ → ⊑-refl) e i j) (·⊑ cat i j))
+  (⊑-trans (⊑-reflexive (sym (·-identityʳ C i j))) (·-mono {A = C} {C} {I} {A} (λ _ _ → ⊑-refl) (I-least A loops) i j))
+
+-- C is the free enriched category on A: the least one above A.
+record IsFree {n} (A C : Matrix n n) : Set (c ⊔ ℓ) where
+  field
+    enriched : IsEnriched C
+    unit     : A ⊑ᴹ C
+    least    : ∀ {D} → IsEnriched D → A ⊑ᴹ D → C ⊑ᴹ D
+
+-- Being free is invariant under equality of matrices.
+IsFree-≋ : ∀ {n} {A C D : Matrix n n} → C ≋ D → IsFree A C → IsFree A D
+IsFree-≋ {C = C} {D} e p = record
+  { enriched = record
+    { identity = λ i → ⊑-trans (identity enriched i) (to i i)
+    ; compose = λ i k j → ⊑-trans (*-mono (from i k) (from k j)) (⊑-trans (compose enriched i k j) (to i j)) }
+  ; unit = λ i j → ⊑-trans (unit i j) (to i j)
+  ; least = λ cat f i j → ⊑-trans (from i j) (least cat f i j) }
+  where
+  open IsFree p
+  to : C ⊑ᴹ D
+  to i j = ⊑-reflexive (e i j)
+  from : D ⊑ᴹ C
+  from i j = ⊑-reflexive (sym (e i j))
+
+unique : ∀ {n} {A C D : Matrix n n} → IsFree A C → IsFree A D → C ≋ D
+unique p q i j = ⊑-antisym (IsFree.least p (IsFree.enriched q) (IsFree.unit q) i j) (IsFree.least q (IsFree.enriched p) (IsFree.unit p) i j)
+
 power-least : ∀ {n} {A C : Matrix n n} → IsEnriched C → A ⊑ᴹ C → ∀ k → A ^ k ⊑ᴹ C
 power-least cat e zero = I⊑ cat
 power-least {A = A} cat e (suc k) i j = ⊑-trans (·-mono {A = A} {B = A ^ k} e (power-least cat e k) i j) (·⊑ cat i j)
@@ -112,10 +154,6 @@ module _ {n} (A : Matrix n n) (loops : ∀ i → 1# ⊑ A i i) (k : ℕ) (stable
     -- A⁰ = I has 1 on its diagonal, and Aᵐ⁺¹(i, i) contains A(i, i) · Aᵐ(i, i).
     power-loops : ∀ m i → 1# ⊑ (A ^ m) i i
     power-loops zero i = ⊑-reflexive (sym (I-diagonal i))
-      where
-      I-diagonal : ∀ {m} (i : Fin m) → I i i ≈ 1#
-      I-diagonal zero = refl
-      I-diagonal (suc i) = I-diagonal i
     power-loops (suc m) i = ⊑-trans (⊑-reflexive (sym (*-identityˡ 1#)))
       (⊑-trans (*-mono (loops i) (power-loops m i)) (sum-upper (λ l → A i l * (A ^ m) l i) i))
 
@@ -133,3 +171,6 @@ module _ {n} (A : Matrix n n) (loops : ∀ i → 1# ⊑ A i i) (k : ℕ) (stable
   generators : A ⊑ᴹ A ^ k
   generators i j = ⊑-trans (⊑-reflexive (sym (·-identityʳ A i j)))
     (⊑-trans (·-mono {A = A} (λ _ _ → ⊑-refl) (I⊑ free) i j) (stable i j))
+
+  power-isFree : IsFree A (A ^ k)
+  power-isFree = record { enriched = free ; unit = generators ; least = λ cat e → power-least cat e k }
