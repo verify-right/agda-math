@@ -10,7 +10,7 @@ open import Data.Fin.Base using (Fin; zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Algebra.IntegerRational using (ordered; square-nonneg)
 open import Algebra.GramKernel ZP.+-*-commutativeRing ordered square-nonneg
-open import Algebra.GramProduct ZP.+-*-commutativeSemiring using (dot)
+open import Algebra.GramProduct ZP.+-*-commutativeRing using (inner)
 
 u : Fin 2 → Fin 2 → ℤ
 u zero zero = + 1
@@ -22,11 +22,11 @@ c : Fin 2 → ℤ
 c zero = + 1
 c (suc _) = -[1+ 0 ]
 
-gram-value : form (λ x y → dot (u x) (u y)) c ≡ + 2
+gram-value : form (λ x y → inner (u x) (u y)) c ≡ + 2
 gram-value = refl
 
-product-value : form (λ x y → dot (u x) (u y) * dot (u x) (u y)) c ≡ + 18
+product-value : form (λ x y → inner (u x) (u y) * inner (u x) (u y)) c ≡ + 18
 product-value = refl
 
-nonneg : + 0 ≤ form (λ x y → dot (u x) (u y) * dot (u x) (u y)) c
+nonneg : + 0 ≤ form (λ x y → inner (u x) (u y) * inner (u x) (u y)) c
 nonneg = product-positive u u c

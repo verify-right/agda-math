@@ -5,7 +5,7 @@
 -- unit-separated points x₁, …, xₙ of a commutative ring. If p − q is not
 -- the zero polynomial, p and q agree on at most d of the points
 -- (`agreement-bound`), because the agreements are roots of p − q
--- (`Algebra.UnitSeparatedRoots.roots-bound`). Hence the codewords
+-- (`Algebra.UnitRoots.roots-bound`). Hence the codewords
 -- (p(x₁), …, p(xₙ)) and (q(x₁), …, q(xₙ)) differ in at least n − d =
 -- n − k + 1 positions (`distance`), which meets the Singleton bound, and
 -- agreement on d + 1 points forces p = q (`unique`; erasure correction).
@@ -32,7 +32,7 @@ import Data.Nat.Properties as ℕP
 open import Relation.Nullary using (¬_)
 open import Polynomial.DenseLaws R using (Poly; eval; addP; negP; add-eval; neg-eval; subtract-equal)
 open import Polynomial.Roots R using (Zero)
-open import Algebra.UnitSeparatedRoots R using (UnitSeparated; roots-bound)
+open import Algebra.UnitRoots R using (UnitSeparated; roots-bound)
 
 -- The points where p and q agree.
 agreements : ∀ {d} → Poly d → Poly d → List Carrier → List Carrier
