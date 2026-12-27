@@ -155,11 +155,12 @@ private
   div-raw₁ : ∀ s t f j → (+ 5) * (s * f) + t * ((+ 5) * j) ≡ (+ 5) * (s * f + t * j)
   div-raw₁ = solve-∀
 
-  -- m coprime to 5 and 5 ∣ f·m give 5 ∣ f.
-  div5 : ∀ s t m f j → s * (+ 5) + t * m ≡ + 1 → f * m ≡ (+ 5) * j → f ≡ (+ 5) * (s * f + t * j)
-  div5 s t m f j c e = trans (sym (ZP.*-identityˡ f)) (trans (cong (_* f) (sym c))
-    (trans (div-raw₀ s t m f) (trans (cong (λ z → (+ 5) * (s * f) + t * z) e) (div-raw₁ s t f j))))
+-- m coprime to 5 and 5 ∣ f·m give 5 ∣ f.
+div5 : ∀ s t m f j → s * (+ 5) + t * m ≡ + 1 → f * m ≡ (+ 5) * j → f ≡ (+ 5) * (s * f + t * j)
+div5 s t m f j c e = trans (sym (ZP.*-identityˡ f)) (trans (cong (_* f) (sym c))
+  (trans (div-raw₀ s t m f) (trans (cong (λ z → (+ 5) * (s * f) + t * z) e) (div-raw₁ s t f j))))
 
+private
   -- 5 ∣ e and 5 ∣ b give 5 ∣ im (x · conj w), for x = c + eφ, w = a + bφ.
   im-raw : ∀ c a k l → c * (- ((+ 5) * l)) + ((+ 5) * k) * (a + (+ 5) * l) + ((+ 5) * k) * (- ((+ 5) * l))
                        ≡ (+ 5) * (k * a - c * l)
