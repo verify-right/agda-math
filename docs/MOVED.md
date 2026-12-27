@@ -159,3 +159,4 @@ Modules of agda-math at commit `555f999` that now live elsewhere. The last colum
 | `NumberTheory.EisensteinGCDExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/NumberTheory/EisensteinGCDExample.agda` |
 | `Ring.QuadraticExtension` | agda-linear-algebra | same | old text: `git show ab93bb4:src/Ring/QuadraticExtension.agda` |
 | `Ring.QuadraticExtensionExample` | agda-linear-algebra | same | old text: `git show ab93bb4:src/Ring/QuadraticExtensionExample.agda` |
+| `Matrix.WalksExample` (`IsPreorder`, `enriched⇒preorder`, `preorder⇒enriched`) | agda-math | `Matrix.Preorder` | same names |
