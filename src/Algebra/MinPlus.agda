@@ -19,7 +19,7 @@
 module Algebra.MinPlus where
 
 open import Data.Nat.Base as ℕ using (ℕ; zero; suc; _+_; _⊓_)
-open import Data.Nat.Properties using (+-distribˡ-⊓; +-distribʳ-⊓; ⊓-comm; ⊓-idem; ⊓-isSemigroup; +-0-isMonoid; m≥n⇒m⊓n≡n; m⊓n≡n⇒n≤m)
+open import Data.Nat.Properties using (+-distribˡ-⊓; +-distribʳ-⊓; ⊓-comm; ⊓-idem; ⊓-isSemigroup; +-0-isMonoid; ⊓-zeroʳ; m≥n⇒m⊓n≡n; m⊓n≡n⇒n≤m)
 open import Algebra.Bundles using (Semiring; IdempotentSemiring)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.Fin.Base using (Fin)
@@ -171,6 +171,39 @@ distance⇒enriched (loop , triangle) = record
 enriched⇒distance : ∀ {n} {d : Matrix n} → IsEnriched (fin d) → IsDistance d
 enriched⇒distance e = (λ i → sym ([≈]-injective (IsEnriched.identity e i)))
   , (λ i k j → m⊓n≡n⇒n≤m ([≈]-injective (IsEnriched.compose e i k j)))
+
+------------------------------------------------------------------------
+-- Shortest walks
+
+-- 0 is the greatest element for ⊑, since every weight is at least 0.
+bounded : ∀ x → x ∞.⊑ [ 0 ]
+bounded ∙ = ∞-refl
+bounded [ x ] = [ ⊓-zeroʳ x ]
+
+open import Matrix.ShortWalks minPlus bounded using (power-isFree)
+
+-- On n + 1 vertices, walks of n + 1 steps already give the shortest distances:
+-- with a zero diagonal, power A n is the free enriched category on A.
+shortest-isFree : ∀ {n} (A : Matrix n) → (∀ i → A i i ≡ 0) → ∞.IsFree (fin A) (fin (power A n))
+shortest-isFree {n} A zeros = ∞.IsFree-≋ {A = fin A} {C} {fin (power A n)}
+  (∞.≋-sym (∞.≋-trans (fin-power A n) (∞.absorbs {A = fin A} {C} loops (∞.IsFree.enriched free) (∞.IsFree.unit free)))) free
+  where
+  C = fin A ∞.^ n
+  loops : ∀ i → [ 0 ] ∞.⊑ fin A i i
+  loops i = [ sym (zeros i) ]
+  free = power-isFree (fin A) loops
+
+-- In terms of numbers: power A n is a distance, at most A, and at least every
+-- distance that is at most A.
+shortest-distance : ∀ {n} (A : Matrix n) → (∀ i → A i i ≡ 0) → IsDistance (power A n)
+shortest-distance A zeros = enriched⇒distance (∞.IsFree.enriched (shortest-isFree A zeros))
+
+shortest-≤ : ∀ {n} (A : Matrix n) → (∀ i → A i i ≡ 0) → ∀ i j → power A n i j ≤ A i j
+shortest-≤ A zeros i j = m⊓n≡n⇒n≤m ([≈]-injective (∞.IsFree.unit (shortest-isFree A zeros) i j))
+
+shortest-greatest : ∀ {n} (A d : Matrix n) → (∀ i → A i i ≡ 0) → IsDistance d → (∀ i j → d i j ≤ A i j) → ∀ i j → d i j ≤ power A n i j
+shortest-greatest A d zeros dist below i j = m⊓n≡n⇒n≤m ([≈]-injective
+  (∞.IsFree.least (shortest-isFree A zeros) (distance⇒enriched dist) (λ i j → [ m≥n⇒m⊓n≡n (below i j) ]) i j))
 
 private
   -- A 2-vertex example: edge weights 0→1 = 3, 1→0 = 1, loops 0.
