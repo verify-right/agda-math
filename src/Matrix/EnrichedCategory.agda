@@ -12,7 +12,7 @@
 --                   above A, the least one: the free enriched category on A.
 -- The hypothesis Aᵏ⁺¹ ⊑ Aᵏ is an assumption here; no bound for k is proved.
 -- Reference: F. W. Lawvere, Metric spaces, generalized logic, and closed
---   categories, 1973, http://www.tac.mta.ca/tac/reprints/articles/1/tr1abs.html
+--   categories, 1973, https://doi.org/10.1007/BF02924844
 open import Algebra.Bundles using (IdempotentSemiring)
 module Matrix.EnrichedCategory {c ℓ} (R : IdempotentSemiring c ℓ) where
 
