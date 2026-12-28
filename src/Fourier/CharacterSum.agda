@@ -31,6 +31,9 @@ open import Data.Vec.Functional using (_∷_)
 open import Relation.Binary.Reasoning.Setoid setoid
 open import Algebra.Properties.Semiring.Sum semiring using (sum; sum-cong-≋; *-distribˡ-sum; *-distribʳ-sum)
 open import Algebra.Properties.CommutativeMonoid.Sum +-commutativeMonoid using (sum-permute)
+open import Algebra.WordSum as WordSum using (IsWordSum)
+import Algebra.WordProduct semiring as WordProduct
+open WordProduct using (∏)
 open import Ring.IntegerSolver R using (solve; _:=_; _:*_; _:-_; con)
 open import Data.Integer.Base using (+_)
 
@@ -60,28 +63,19 @@ sumVec : ∀ {n} m → ((Fin m → Fin n) → Carrier) → Carrier
 sumVec ℕ.zero g = g (λ ())
 sumVec {n} (ℕ.suc m) g = sum {n} (λ r → sumVec m (λ x → g (r ∷ x)))
 
--- ∏ over Fin m.
 prod : ∀ {m} → (Fin m → Carrier) → Carrier
-prod {ℕ.zero} f = 1#
-prod {ℕ.suc m} f = f zero * prod (λ i → f (suc i))
+prod = ∏
+
+sumVec-rules : ∀ {n} → IsWordSum setoid (λ ()) (_∷_ {A = Fin n}) (λ _ → sum) sumVec
+sumVec-rules = record { at-nil = λ _ → refl ; at-cons = λ _ _ → refl }
 
 sumVec-cong : ∀ {n} m {g h : (Fin m → Fin n) → Carrier} → (∀ x → g x ≈ h x) → sumVec m g ≈ sumVec m h
-sumVec-cong ℕ.zero e = e _
-sumVec-cong {n} (ℕ.suc m) e = sum-cong-≋ {n} (λ r → sumVec-cong m (λ x → e (r ∷ x)))
-
-sumVec-scale : ∀ {n} m a (g : (Fin m → Fin n) → Carrier) → sumVec m (λ x → a * g x) ≈ a * sumVec m g
-sumVec-scale ℕ.zero a g = refl
-sumVec-scale {n} (ℕ.suc m) a g = trans (sum-cong-≋ {n} (λ r → sumVec-scale m a (λ x → g (r ∷ x)))) (sym (*-distribˡ-sum {n} a (λ r → sumVec m (λ x → g (r ∷ x)))))
+sumVec-cong {n} = WordSum.Laws.cong setoid (sumVec-rules {n}) (λ _ → sum-cong-≋ {n})
 
 sum-product : ∀ {n} m (f : Fin m → Fin n → Carrier) →
   sumVec m (λ x → prod (λ i → f i (x i))) ≈ prod (λ i → sum (f i))
-sum-product ℕ.zero f = refl
-sum-product {n} (ℕ.suc m) f = begin
-  sum (λ r → sumVec m (λ x → f zero r * prod (λ i → f (suc i) (x i))))
-    ≈⟨ sum-cong-≋ {n} (λ r → trans (sumVec-scale m (f zero r) _) (*-congˡ (sum-product m (λ i → f (suc i))))) ⟩
-  sum (λ r → f zero r * prod (λ i → sum (f (suc i))))
-    ≈⟨ *-distribʳ-sum {n} (prod (λ i → sum (f (suc i)))) (f zero) ⟨
-  sum (f zero) * prod (λ i → sum (f (suc i))) ∎
+sum-product {n} = WordProduct.sum-product (sumVec-rules {n}) (sum-cong-≋ {n}) (*-distribˡ-sum {n}) (*-distribʳ-sum {n})
+  (λ g x → prod (λ i → g i (x i))) (λ _ → refl) (λ _ _ _ → refl)
 
 private
   prod-zero : ∀ {m} (f : Fin m → Carrier) j → f j ≈ 0# → prod f ≈ 0#
