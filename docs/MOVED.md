@@ -4,6 +4,7 @@ Modules of agda-math at commit `555f999` that now live elsewhere. The last colum
 
 | Module | Now in | New name | Names not in the new module, or note |
 |---|---|---|---|
+| `Algebra.FiniteField.Frobenius` (removed on 28 December 2026 as a duplicate; last present at `5abf03a`) | agda-linear-algebra | `LinearAlgebra.FiniteFieldFrobenius` | `frobenius` has the same statement |
 | `Algebra.AbelSummation` | agda-linear-algebra | same |  |
 | `Algebra.AbelSummationExample` | agda-linear-algebra | same |  |
 | `Algebra.Alternating` | agda-linear-algebra | same |  |

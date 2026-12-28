@@ -18,7 +18,7 @@
 -- Hence H ≈ quotient W, which is the identity above.
 -- Each Aᵣ·Fᵣ is a list of shifted, scaled copies of Fᵣ (`mulS`), i.e. a
 -- row combination of a Macaulay matrix (`Certificate.Macaulay`).
--- The reduction uses x^q = x, proved in `Algebra.FiniteField.Frobenius`.
+-- The reduction uses x^q = x, proved in `LinearAlgebra.FiniteFieldFrobenius` (agda-linear-algebra).
 -- The construction enumerates all qᵏ points; it shows completeness, not
 -- an efficient certificate search.
 -- Reference: N. Alon, Combinatorial Nullstellensatz, Combin. Probab.
@@ -41,7 +41,7 @@ module Certificate.FiniteNullstellensatz {q : ℕ}
   (1≢0 : 𝟙 ≢ 𝟘)
   where
 
-open import Algebra.FiniteField.Frobenius isField inverse 1≢0 using (frobenius)
+open import LinearAlgebra.FiniteFieldFrobenius isField inverse 1≢0 using (frobenius)
 open import Data.Nat.Base as ℕ using (zero; suc; _≤_; s≤s; z≤n)
 import Data.Nat.Properties as ℕP
 import Data.Fin.Base as F
